@@ -258,7 +258,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201234325'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261201234803'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -302,7 +302,7 @@ function toast(msg, bad = false){
 function seed(){
   const s1 = uid(), s2 = uid();
   const c = {
-    city: uid(), cubes: uid(), lab: uid(), geo: uid(), solar: uid(), parts: uid(), bunny: uid(), ww: uid(), rk: uid()
+    city: uid(), cubes: uid(), lab: uid(), geo: uid(), solar: uid(), parts: uid(), dig: uid(), bunny: uid(), ww: uid(), rk: uid()
   };
   const ago = sec => new Date(Date.now() - sec * 1000).toISOString();
   const dev = (school_id, name, classroom, extra = {}) => ({
@@ -319,6 +319,7 @@ function seed(){
     content: [
       {id: c.geo,   school_id: null, title: 'גופים הנדסיים: מעבדת VR', type: 'webxr', url: 'builtin:geometry', category: 'מתמטיקה', description: 'מכירים 10 גופים, סופרים פאות, מקצועות וקודקודים, ופותרים חידון'},
       {id: c.solar, school_id: null, title: 'מערכת השמש', type: 'webxr', url: 'builtin:solar', category: 'מדע', description: 'השמש ו-8 כוכבי הלכת במסלול, עובדות וחידון'},
+      {id: c.dig, school_id: null, title: 'מסע במערכת העיכול', type: 'webxr', url: 'builtin:digestion', category: 'מדע', description: 'עוקבים אחרי ביס מהפה ועד המעי הגס, לומדים על 7 איברים ופותרים חידון (כיתה ה)'},
       {id: c.parts, school_id: null, title: 'חלקי הרובוט', type: 'webxr', url: 'builtin:robot-parts', category: 'רובוטיקה', description: 'בקר, מנוע, חיישנים וסוללה: מה כל חלק עושה, וחידון'},
       {id: c.lab,   school_id: null, title: 'מעבדת רובוטיקה תלת-ממדית', type: 'webxr',    url: 'builtin:robot-lab', category: 'רובוטיקה', description: 'סצנת VR לדוגמה: צובעים את הרובוט'},
       {id: c.city,  school_id: null, title: 'סיור 360: נוף עירוני',      type: 'image360', url: 'https://cdn.aframe.io/360-image-gallery-boilerplate/img/city.jpg', category: 'סיורים'},
@@ -332,11 +333,12 @@ function seed(){
       {id: 'p2', name: 'חבילת סרטונים ואתרים', description: 'סרטונים ואתר רובוכיף'}
     ],
     pc: [
-      ...[c.geo, c.solar, c.parts, c.lab, c.city, c.cubes].map(id => ({profile_id: 'p1', content_id: id})),
+      ...[c.geo, c.solar, c.parts, c.dig, c.lab, c.city, c.cubes].map(id => ({profile_id: 'p1', content_id: id})),
       ...[c.bunny, c.rk].map(id => ({profile_id: 'p2', content_id: id}))
     ],
     sp: [{school_id: s1, profile_id: 'p1'}, {school_id: s1, profile_id: 'p2'}, {school_id: s2, profile_id: 'p1'}],
     lessons: [{id: 'l1', school_id: null, name: 'שיעור גופים הנדסיים', description: 'פתיחה, מעבדה וחידון', steps: [c.bunny, c.geo]},
+              {id: 'l3', school_id: null, name: 'מערכת העיכול (כיתה ה)', description: 'סיור במערכת העיכול וחידון', steps: [c.dig]},
               {id: 'l2', school_id: null, name: 'מסע לחלל', description: 'סיור 360 ואז מערכת השמש', steps: [c.city, c.solar]}],
     activity: [], quiz: [],
     requests: [{id: 'r1', full_name: 'דנה לוי', role_title: 'רכזת טכנולוגיה', school_name: 'בית ספר הדגמה ג׳', city: 'חיפה', phone: '050-0000000', email: '', headsets: 12, message: 'נשמח להדגמה לצוות', status: 'pending', created_at: new Date().toISOString()}],
@@ -368,7 +370,7 @@ function seed(){
         const mins = 4 + Math.random() * 18;
         S0.activity.push({id: ++aid, device_id: d.id, school_id: d.school_id, content_id: ct.id, title: ct.title,
           started_at: new Date(t).toISOString(), ended_at: new Date(t + mins * 60e3).toISOString()});
-        if (['builtin:geometry', 'builtin:solar', 'builtin:robot-parts'].includes(ct.url)) {
+        if (['builtin:geometry', 'builtin:solar', 'builtin:robot-parts', 'builtin:digestion'].includes(ct.url)) {
           const total = 4 + Math.floor(Math.random() * 4);
           S0.quiz.push({id: aid, device_id: d.id, school_id: d.school_id, content_id: ct.id, title: ct.title,
             correct: Math.max(1, total - Math.floor(Math.random() * 3)), total, created_at: new Date(t + mins * 60e3).toISOString()});
@@ -382,7 +384,7 @@ function seed(){
 
 class DemoDB {
   constructor(){
-    this.key = 'rk_vr_demo_v6'; this.listeners = new Set(); this.load();
+    this.key = 'rk_vr_demo_v7'; this.listeners = new Set(); this.load();
     try { this.bc = new BroadcastChannel('rk_vr_demo'); this.bc.onmessage = () => { this.load(); this.emit(); }; } catch {}
   }
   load(){
@@ -952,6 +954,56 @@ const PARTS = {
          ['בעזרת איזה חיישן רובוט עוקב אחרי קו?', 'color'], ['איזה חיישן מרגיש התנגשות?', 'touch'], ['מה נותן אנרגיה לכל החלקים?', 'battery'], ['איזה חלק נוגע ברצפה ומזיז את הרובוט?', 'wheel']]
 };
 
+// ---------- מסע במערכת העיכול (מדע, כיתה ה) ----------
+function registerPath(){
+  if (!window.AFRAME || AFRAME.components['rk-path']) return;
+  // מזיז ישות לאורך רשימת נקודות בלולאה ("ביס" שעובר במערכת העיכול)
+  AFRAME.registerComponent('rk-path', {schema: {points: {type: 'string'}, dur: {default: 12000}},
+    init(){ this.p = this.data.points.split(';').map(t => t.trim().split(/\s+/).map(Number)); this.t = 0; },
+    tick(_, dt){ if (!dt || this.p.length < 2) return; this.t = (this.t + dt) % this.data.dur;
+      const f = this.t / this.data.dur * (this.p.length - 1), i = Math.floor(f), k = f - i, a = this.p[i], b = this.p[Math.min(i + 1, this.p.length - 1)];
+      this.el.object3D.position.set(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k); }});
+}
+const DG = (x, y, z = -2.9) => `${(0.85 + x).toFixed(2)} ${y.toFixed(2)} ${z}`;
+const DLBL = (x, y, t) => `<a-entity position="${(0.85 + x).toFixed(2)} ${y.toFixed(2)} -2.75" rk-face he-text="value:*${t}; width:0.62; height:0.17; size:150; bg:rgba(10,15,30,0.85)"></a-entity>`;
+const DIGEST = {
+  title: 'מסע במערכת העיכול', subtitle: 'עקבו אחרי הביס הכתום ולחצו על כל איבר בדרך',
+  hintTitle: 'בחרו איבר', hint: 'הביס עובר מהפה ועד המעי הגס. איפה הוא מתפרק?',
+  titlePos: '-1.25 3.85 -3.6', infoPos: '-1.85 2.35 -2.6', quizPos: '-0.5 0.95 -1.35',
+  env: `<a-sky color="#2a1030"></a-sky><a-circle rotation="-90 0 0" radius="9" color="#3a1d3f"></a-circle>
+    <a-entity light="type:ambient; intensity:0.65"></a-entity><a-entity light="type:directional; intensity:0.8" position="1 4 3"></a-entity>
+    <a-circle position="${DG(0, 3.3, -3.15)}" radius="0.4" color="#f2c9a8" material="opacity:0.22; transparent:true; shader:flat"></a-circle>
+    <a-plane position="${DG(0, 1.9, -3.15)}" width="1.5" height="2.2" color="#f2c9a8" material="opacity:0.16; transparent:true; shader:flat"></a-plane>
+    <a-plane position="${DG(0, 2.95, -3.16)}" width="0.3" height="0.3" color="#f2c9a8" material="opacity:0.16; transparent:true; shader:flat"></a-plane>`,
+  world: `
+    <a-entity class="clickable item" data-id="mouth" position="${DG(0, 3.08)}" ${hoverAnim}><a-box width="0.3" height="0.1" depth="0.12" color="#d9445a"></a-box><a-box position="0 0.04 0.02" width="0.24" height="0.03" depth="0.1" color="#fff"></a-box></a-entity>
+    <a-cylinder class="clickable item" data-id="esophagus" position="${DG(0, 2.6)}" radius="0.06" height="0.85" color="#e88a8a" ${hoverAnim}></a-cylinder>
+    <a-sphere class="clickable item" data-id="stomach" position="${DG(0.2, 2.05)}" radius="0.28" scale="1.2 0.85 0.8" color="#f07aa0" ${hoverAnim}></a-sphere>
+    <a-sphere class="clickable item" data-id="liver" position="${DG(-0.3, 2.15)}" radius="0.3" scale="1.3 0.6 0.7" color="#8a3324" ${hoverAnim}></a-sphere>
+    <a-cylinder class="clickable item" data-id="pancreas" position="${DG(0.05, 1.78)}" rotation="0 0 80" radius="0.06" height="0.6" color="#f2c46d" ${hoverAnim}></a-cylinder>
+    <a-entity class="clickable item" data-id="small" position="${DG(0, 1.22)}" ${hoverAnim}>
+      ${[[0, 0.12], [-0.17, 0], [0.17, 0], [0, -0.12], [-0.1, -0.2], [0.12, -0.22]].map(([x, y]) => `<a-torus position="${x} ${y} 0" radius="0.1" radius-tubular="0.035" color="#f5a0b4" segments-tubular="20"></a-torus>`).join('')}</a-entity>
+    <a-entity class="clickable item" data-id="large" position="${DG(0, 1.2)}" ${hoverAnim}>
+      <a-cylinder position="-0.45 0 0" radius="0.08" height="0.65" color="#c9707e"></a-cylinder>
+      <a-cylinder position="0 0.33 0" rotation="0 0 90" radius="0.08" height="0.98" color="#c9707e"></a-cylinder>
+      <a-cylinder position="0.45 0 0" radius="0.08" height="0.65" color="#c9707e"></a-cylinder>
+      <a-cylinder position="0.2 -0.36 0" rotation="0 0 60" radius="0.07" height="0.55" color="#c9707e"></a-cylinder></a-entity>
+    <a-sphere rk-path="dur: 14000; points: ${[[0, 3.08], [0, 2.95], [0, 2.25], [0.2, 2.05], [0.15, 1.95], [-0.05, 1.42], [0.15, 1.3], [-0.15, 1.2], [0.1, 1.05], [-0.45, 0.95], [-0.45, 1.53], [0.45, 1.53], [0.45, 0.95], [0.1, 0.7]].map(([x, y]) => `${(0.85 + x).toFixed(2)} ${y} -2.6`).join('; ')}" radius="0.055" color="#ff7a1a" material="emissive:#ff7a1a; emissiveIntensity:0.7"></a-sphere>
+    ${DLBL(0.48, 3.12, 'פה')}${DLBL(-0.38, 2.62, 'ושט')}${DLBL(0.82, 2.1, 'קיבה')}${DLBL(-0.95, 2.25, 'כבד')}${DLBL(0.82, 1.78, 'לבלב')}${DLBL(0.05, 0.75, 'מעי דק')}${DLBL(-0.95, 1.25, 'מעי גס')}`,
+  items: [
+    {id: 'mouth', he: 'הפה', info: ['כאן מתחיל העיכול', 'השיניים טוחנות את המזון לחתיכות קטנות', 'הרוק מרטיב אותו ומתחיל לפרק עמילן']},
+    {id: 'esophagus', he: 'הוושט', info: ['צינור שמוביל מהפה לקיבה', 'השרירים שלו דוחפים את המזון למטה בגלים', 'כך אפשר לבלוע גם כשעומדים על הראש!']},
+    {id: 'stomach', he: 'הקיבה', info: ['שק שרירי שמערבל את המזון', 'מיצי הקיבה החומציים מפרקים חלבונים', 'המזון נשאר בה כמה שעות']},
+    {id: 'liver', he: 'הכבד', info: ['האיבר הפנימי הגדול ביותר בגוף', 'מייצר מרה שעוזרת לפרק שומנים', 'המזון לא עובר דרכו, אבל הוא עוזר לעיכול']},
+    {id: 'pancreas', he: 'הלבלב', info: ['מייצר מיצים שממשיכים לפרק את המזון', 'שולח אותם אל המעי הדק', 'גם הוא עוזר מהצד, המזון לא עובר בו']},
+    {id: 'small', he: 'המעי הדק', info: ['צינור ארוך מאוד: כ-6 מטרים!', 'כאן המזון מתפרק עד הסוף', 'החומרים המזינים עוברים ממנו אל הדם']},
+    {id: 'large', he: 'המעי הגס', info: ['קולט את המים מהשאריות', 'מה שהגוף לא צריך יוצא החוצה', 'חיים בו חיידקים מועילים']}
+  ],
+  quiz: [['איפה מתחיל העיכול?', 'mouth'], ['איזה צינור מוביל את המזון מהפה לקיבה?', 'esophagus'], ['איזה איבר מערבל את המזון במיצים חומציים?', 'stomach'],
+         ['איפה עוברים החומרים המזינים אל הדם?', 'small'], ['איזה איבר קולט מים מהשאריות?', 'large'], ['איזה איבר מייצר מרה לפירוק שומנים?', 'liver'],
+         ['מהו האיבר הפנימי הגדול ביותר בגוף?', 'liver'], ['איזה איבר שולח מיצי עיכול אל המעי הדק?', 'pancreas'], ['לאן מגיע המזון מיד אחרי הוושט?', 'stomach'], ['איזה איבר באורך של כ-6 מטרים?', 'small']]
+};
+
 const ROBOT_LAB = `
 <a-scene embedded loading-screen="enabled:false" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true">
   <a-sky color="#1b2440"></a-sky>
@@ -1015,6 +1067,8 @@ async function renderContent(c, el, opts = {}){
       await loadAframe(); await buildGeometryLab(el);
     } else if (c.type === 'webxr' && u === 'builtin:solar') {
       await loadAframe(); await buildShowcase(el, SOLAR);
+    } else if (c.type === 'webxr' && u === 'builtin:digestion') {
+      await loadAframe(); registerPath(); await buildShowcase(el, DIGEST);
     } else if (c.type === 'webxr' && u === 'builtin:robot-parts') {
       await loadAframe(); await buildShowcase(el, PARTS);
     } else if (c.type === 'webxr' && u === 'builtin:robot-lab') {
@@ -1983,7 +2037,7 @@ function contentForm(c){
     <label class="f">כותרת</label><input name="title" required value="${esc(c?.title || '')}">
     <label class="f">סוג</label><select name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${c?.type === k ? 'selected' : ''}>${v.ic} ${v.he}</option>`).join('')}</select>
     <label class="f">כתובת (URL) או קוד הטמעה</label><textarea name="url" required dir="ltr" rows="2" placeholder="https://...  או  <iframe src=...>">${esc(c?.url || '')}</textarea>
-    <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
+    <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
     <label class="f">אופן פתיחה (לאתרים)</label><select name="open_mode">
       <option value="embed" ${c?.open_mode !== 'window' ? 'selected' : ''}>בתוך המערכת (הטמעה)</option>
       <option value="window" ${c?.open_mode === 'window' ? 'selected' : ''}>חלון מלא (לאתרים שחוסמים הטמעה)</option></select>
