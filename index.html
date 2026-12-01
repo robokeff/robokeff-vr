@@ -6,6 +6,13 @@
 <title>VRKeff — מערכת VR מבוקרת לבתי ספר</title>
 <meta name="description" content="VRKeff מבית רובוכיף: ניהול משקפות VR, תכנים מאושרים, מערכי שיעור וחידונים לבתי ספר.">
 <meta name="theme-color" content="#0F1526">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="VRKeff מבית רובוכיף">
+<meta property="og:title" content="VRKeff — כיתה שלמה במציאות מדומה">
+<meta property="og:description" content="מערכת VR מבוקרת לבתי ספר: תכנים מאושרים בלבד, מערכי שיעור, עולמות VR בעברית, חידונים ודוחות בזמן אמת.">
+<meta property="og:url" content="https://robokeff.github.io/robokeff-vr/">
+<meta property="og:image" content="https://robokeff.github.io/robokeff-vr/assets/icon-512.png">
+<meta property="og:locale" content="he_IL">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
@@ -182,6 +189,11 @@
   .lp-foot a{color:inherit}
   @media(max-width:600px){.cookie{left:84px;right:12px;bottom:12px}}
   @media(max-width:520px){.doc{padding:20px}.brand-logo span{display:none}}
+  .wa-float{position:fixed;bottom:18px;right:18px;z-index:96;width:58px;height:58px;border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;box-shadow:0 8px 24px rgba(0,0,0,.35);transition:transform .15s}
+  .wa-float:hover{transform:scale(1.08)}.wa-float svg{width:32px;height:32px}
+  .btn.wa{background:#25D366;border-color:#25D366;color:#063b1c;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
+  .btn.wa svg{width:22px;height:22px}
+  @media(max-width:600px){.cookie{right:84px}}
   /* ---------- מצב בהיר (דף הבית וטופס ההצטרפות) ---------- */
   .lp.light{--bg:#f5f7fc;--panel:#ffffff;--panel2:#eef1f8;--line:#d8deec;--text:#141a2e;--muted:#5a6684;
     background:radial-gradient(1200px 600px at 85% -10%,rgba(255,122,26,.16),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(77,163,255,.12),transparent 60%),#f5f7fc;color:#141a2e}
@@ -244,7 +256,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201232443'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261201232926'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1125,6 +1137,26 @@ async function startAdmin(){
   if (api.demo) setInterval(() => { if (!document.hidden) api.simTick(); }, 2500);
 }
 
+// ---------- וואטסאפ ----------
+const WA_PHONE = '972549985605';
+const SITE_URL = 'https://robokeff.github.io/robokeff-vr/';
+const WA_ICON = '<svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#fff" d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.5.7 4.8 2 6.8L3.2 29l6.8-2.1c1.9 1.1 4 1.6 6.1 1.6 7 0 12.7-5.6 12.7-12.6S23 3 16 3zm0 23.1c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4 1.2 1.3-3.9-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.6C5.5 10 10.2 5.3 16 5.3s10.5 4.7 10.5 10.4S21.8 26.1 16 26.1zm5.8-7.8c-.3-.2-1.9-.9-2.2-1s-.5-.2-.7.2-.8 1-1 1.2-.4.2-.7.1c-.3-.2-1.3-.5-2.5-1.5-.9-.8-1.5-1.8-1.7-2.1-.2-.3 0-.5.1-.6l.5-.6c.2-.2.2-.3.3-.5.1-.2 0-.4 0-.6l-1-2.4c-.3-.6-.5-.5-.7-.5h-.6c-.2 0-.6.1-.9.4-.3.3-1.2 1.1-1.2 2.7s1.2 3.1 1.4 3.4c.2.2 2.4 3.6 5.7 5 .8.3 1.4.5 1.9.7.8.2 1.5.2 2.1.1.6-.1 1.9-.8 2.2-1.5.3-.7.3-1.4.2-1.5-.1-.2-.3-.3-.6-.4z"/></svg>';
+const SHARE_TEXT = `VRKeff מבית רובוכיף: כיתה שלמה במציאות מדומה 🥽
+✅ תלמידים רואים רק תכנים מאושרים
+🧑‍🏫 מערכי שיעור שהכיתה עוברת יחד
+🌍 עולמות VR בעברית: מתמטיקה, מדע ורובוטיקה
+🏆 חידונים ודוחות למורה בזמן אמת
+${SITE_URL}`;
+const waShareHref = () => 'https://wa.me/?text=' + encodeURIComponent(SHARE_TEXT);
+const waChatHref = () => `https://wa.me/${WA_PHONE}?text=` + encodeURIComponent('שלום, אשמח לשמוע על VRKeff לבית הספר שלנו');
+const waShareBtn = (label = 'שיתוף בוואטסאפ') => `<a class="btn wa" href="${waShareHref()}" target="_blank" rel="noopener">${WA_ICON}${label}</a>`;
+function waFloat(){
+  if (document.getElementById('wa-float')) return;
+  const a = document.createElement('a'); a.id = 'wa-float'; a.className = 'wa-float';
+  a.href = waChatHref(); a.target = '_blank'; a.rel = 'noopener'; a.setAttribute('aria-label', 'שליחת הודעה בוואטסאפ לרובוכיף'); a.title = 'דברו איתנו בוואטסאפ';
+  a.innerHTML = WA_ICON; document.body.append(a);
+}
+
 function lpFoot(){
   return `<div class="lp-foot">© רובוכיף · VRKeff · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 ·
     <a href="#terms">תקנון ופרטיות</a> · <a href="#accessibility">הצהרת נגישות</a> · <a href="https://robokeff.co.il" target="_blank" rel="noopener">robokeff.co.il</a></div>`;
@@ -1293,7 +1325,7 @@ function renderLanding(){
           <span class="chip brand" style="margin-bottom:16px">VRKeff מבית רובוכיף · חינוך טכנולוגי מאז 2007</span>
           <h1>כיתה שלמה במציאות מדומה, <em>בשליטה ממסך אחד</em></h1>
           <p class="lead">מערכי שיעור מוכנים, תכני VR בעברית וחידונים שהתוצאות שלהם מגיעות למורה בזמן אמת. התלמידים רואים רק תכנים מאושרים, והמורה מפעיל את כל המשקפות בלחיצה.</p>
-          <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="#login">כניסה למנהלים</a></div>
+          <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="#login">כניסה למנהלים</a>${waShareBtn()}</div>
         </div>
         <div class="mock" aria-hidden="true">
           <div class="mh"><span class="dot on"></span>כיתה ה׳1 · שיעור גופים הנדסיים</div>
@@ -1361,7 +1393,9 @@ function renderLanding(){
         <div class="faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
       </section>
 
-      <div class="band"><h2>רוצים את המערכת בבית הספר שלכם?</h2><a class="btn" href="#join" style="text-decoration:none">להגשת בקשה</a></div>
+      <div class="band"><h2>רוצים את המערכת בבית הספר שלכם?</h2><a class="btn" href="#join" style="text-decoration:none">להגשת בקשה</a>
+        <a class="btn" href="${waChatHref()}" target="_blank" rel="noopener" style="text-decoration:none;background:#25D366;color:#063b1c">${WA_ICON.replace('#fff', '#063b1c')} דברו איתנו</a>
+        <a class="btn" href="${waShareHref()}" target="_blank" rel="noopener" style="text-decoration:none">שתפו עם חבר/ה לצוות</a></div>
       ${lpFoot()}
     </div></div>`;
   document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.go)?.scrollIntoView({behavior: 'smooth'}); });
@@ -1663,7 +1697,7 @@ function renderShell(){
   const roleSel = api.demo ? `<label class="muted" style="font-size:14px">החלף משתמש:</label>
       <select id="role" style="width:auto">${api.db.s.profiles.filter(p => p.active).map(p => `<option value="${p.user_id}">${esc(p.full_name)}</option>`).join('')}</select>` : '';
   $('#app').innerHTML = `
-    <div class="top"><div class="logo" style="display:flex;align-items:center;gap:10px"><img src="assets/icon.svg" alt="" style="width:34px;height:34px">VR<b>KEFF</b> · מערכת מבוקרת תכנים</div>
+    <div class="top"><div class="logo" style="display:flex;align-items:center;gap:10px"><img src="assets/icon.svg" alt="" style="width:34px;height:34px"><span dir="ltr">VR<b>KEFF</b></span> · מערכת מבוקרת תכנים</div>
       ${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
       <div class="sp"></div>${roleSel}
       <span class="chip ${isSuper() ? 'brand' : 'blue'}">${isSuper() ? 'מנהל-על' : 'מנהל: ' + esc(schoolName(st.me.school_id))}</span>
@@ -2303,7 +2337,7 @@ async function checkVersion(){
 setInterval(checkVersion, 60e3); setTimeout(checkVersion, 8000);
 
 /* ---------- הפעלה ---------- */
-if (MODE !== 'device') { a11yWidget(); cookieBanner(); }
+if (MODE !== 'device') { a11yWidget(); cookieBanner(); waFloat(); }
 (MODE === 'device' ? startDevice() : startAdmin()).catch(e => {
   $('#app').innerHTML = `<div class="login"><h3>שגיאה</h3><p>${esc(e.message)}</p></div>`;
 });
