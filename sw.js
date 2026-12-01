@@ -1,6 +1,6 @@
 // VRKeff service worker: קודם רשת, ואם אין חיבור — מהמטמון.
 // כך עדכונים מגיעים מיד, והאפליקציה עדיין נפתחת בלי אינטרנט.
-const CACHE = 'vrkeff-shell-v1';
+const CACHE = 'vrkeff-shell-v2';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/icon.svg', './assets/logo.svg', './assets/icon-192.png', './assets/icon-512.png'];
 
 self.addEventListener('install', e => {
@@ -15,7 +15,7 @@ self.addEventListener('fetch', e => {
   const req = e.request;
   const url = new URL(req.url);
   // רק קבצי האתר עצמו; Supabase, version.json וקבצים חיצוניים עוברים ישר לרשת
-  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('version.json') || url.pathname.endsWith('config.js')) return;
+  if (req.method !== 'GET' || url.origin !== location.origin || url.pathname.endsWith('version.json') || url.pathname.endsWith('config.js') || /\.(mp4|webm)$/.test(url.pathname) || req.headers.has('range')) return;
   e.respondWith(
     fetch(req).then(res => {
       if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
