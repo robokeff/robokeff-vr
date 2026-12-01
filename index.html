@@ -3,7 +3,13 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RoboKeff VR — מערכת מבוקרת תכנים לבתי ספר</title>
+<title>VRKeff — מערכת VR מבוקרת לבתי ספר</title>
+<meta name="description" content="VRKeff מבית רובוכיף: ניהול משקפות VR, תכנים מאושרים, מערכי שיעור וחידונים לבתי ספר.">
+<meta name="theme-color" content="#0F1526">
+<link rel="icon" href="assets/icon.svg" type="image/svg+xml">
+<link rel="icon" href="assets/icon-192.png" sizes="192x192" type="image/png">
+<link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
 <script>
@@ -153,6 +159,29 @@
   .faq details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
   .faq summary{cursor:pointer;font-weight:700;font-size:17px}.faq p{margin:10px 0 0;color:#b8c2e0;line-height:1.6}
   @media(max-width:860px){.scn,.split{grid-template-columns:minmax(0,1fr)}.split{gap:22px}}
+  /* ---------- לוגו, עוגיות, נגישות, דפי מידע ---------- */
+  .brand-logo{display:flex;align-items:center;gap:10px;text-decoration:none;color:var(--text);font-weight:800;font-size:20px;letter-spacing:.5px}
+  .brand-logo img{width:38px;height:38px}.brand-logo b{color:var(--brand)}
+  .hero-logo{width:min(220px,46vw);height:auto;display:block;margin:0 0 18px;filter:drop-shadow(0 18px 40px rgba(255,122,26,.25))}
+  .cookie{position:fixed;bottom:16px;right:16px;left:16px;max-width:720px;margin:0 auto;z-index:95;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;box-shadow:0 14px 40px rgba(0,0,0,.35);color:var(--text)}
+  .cookie p{margin:0;flex:1;min-width:220px;font-size:15px;line-height:1.5}
+  .a11y-btn{position:fixed;bottom:18px;left:18px;z-index:96;width:54px;height:54px;border-radius:50%;border:none;background:#1f6feb;color:#fff;font-size:28px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .a11y-panel{position:fixed;bottom:84px;left:18px;z-index:96;width:min(300px,calc(100vw - 36px));background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.4)}
+  .a11y-panel h4{margin:0 0 10px}.a11y-panel button{width:100%;margin-bottom:8px;text-align:right}
+  .a11y-panel button[aria-pressed="true"]{border-color:var(--brand);background:rgba(255,122,26,.15)}
+  html.a11y-big body{zoom:1.15}
+  html.a11y-contrast body{filter:contrast(1.35)}
+  html.a11y-links a{text-decoration:underline!important;outline:2px dashed #ffc53d;outline-offset:2px}
+  html.a11y-still *,html.a11y-still *::before,html.a11y-still *::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  html.a11y-font body,html.a11y-font button,html.a11y-font input{font-family:Arial,sans-serif!important;letter-spacing:.02em}
+  :focus-visible{outline:3px solid #ffc53d;outline-offset:2px}
+  .doc{max-width:860px;margin:30px auto 60px;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:30px 34px;line-height:1.75}
+  .doc h1{margin:8px 0 4px;font-size:clamp(26px,3vw,34px)}.doc h2{margin:26px 0 6px;font-size:21px}.doc p,.doc li{color:var(--text);opacity:.92}
+  .doc .upd{color:var(--muted);font-size:14px}
+  .doc .note{background:rgba(255,197,61,.1);border:1px solid rgba(255,197,61,.5);border-radius:12px;padding:10px 14px;font-size:14px}
+  .lp-foot a{color:inherit}
+  @media(max-width:600px){.cookie{left:84px;right:12px;bottom:12px}}
+  @media(max-width:520px){.doc{padding:20px}.brand-logo span{display:none}}
   /* ---------- מצב בהיר (דף הבית וטופס ההצטרפות) ---------- */
   .lp.light{--bg:#f5f7fc;--panel:#ffffff;--panel2:#eef1f8;--line:#d8deec;--text:#141a2e;--muted:#5a6684;
     background:radial-gradient(1200px 600px at 85% -10%,rgba(255,122,26,.16),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(77,163,255,.12),transparent 60%),#f5f7fc;color:#141a2e}
@@ -215,7 +244,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201231946'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261201232443'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1073,7 +1102,10 @@ async function startAdmin(){
   api = DEMO ? makeDemoApi() : await makeSupabaseApi();
   st.me = await api.me();
   if (!st.me) {
-    const route = () => { const h = location.hash; if (h === '#login') renderLogin(); else if (h === '#join') renderJoin(); else renderLanding(); window.scrollTo(0, 0); };
+    const route = () => { const h = location.hash;
+      if (h === '#login') renderLogin(); else if (h === '#join') renderJoin();
+      else if (h === '#terms') renderDoc('terms'); else if (h === '#accessibility') renderDoc('a11y');
+      else renderLanding(); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', route); return route();
   }
   if (st.me.role === 'pending' || st.me.active === false) return renderPending();
@@ -1093,6 +1125,113 @@ async function startAdmin(){
   if (api.demo) setInterval(() => { if (!document.hidden) api.simTick(); }, 2500);
 }
 
+function lpFoot(){
+  return `<div class="lp-foot">© רובוכיף · VRKeff · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 ·
+    <a href="#terms">תקנון ופרטיות</a> · <a href="#accessibility">הצהרת נגישות</a> · <a href="https://robokeff.co.il" target="_blank" rel="noopener">robokeff.co.il</a></div>`;
+}
+const DOCS = {
+  terms: {title: 'תקנון האתר, תנאי שימוש ומדיניות פרטיות', body: `
+    <p class="note">טיוטה שהוכנה כבסיס. מומלץ שעורך דין יעבור עליה לפני פרסום רשמי.</p>
+    <h2>1. כללי</h2>
+    <p>האתר והמערכת VRKeff (להלן: "המערכת") מופעלים על ידי רובוכיף (robokeff.co.il). המערכת מיועדת לבתי ספר ולמוסדות חינוך, לניהול משקפות מציאות מדומה ולהצגת תכנים לימודיים מאושרים. השימוש במערכת מהווה הסכמה לתנאים אלה. התקנון מנוסח בלשון זכר מטעמי נוחות בלבד, ומתייחס לכל המגדרים.</p>
+    <h2>2. מי רשאי להשתמש</h2>
+    <p>לוח הניהול מיועד למנהלים ולאנשי צוות שקיבלו קוד כניסה מרובוכיף. כל משתמש אחראי לשמור את קוד הכניסה שלו בסוד. משקפות התלמידים מחוברות למערכת בקוד צימוד, ואין צורך בחשבון אישי לתלמיד.</p>
+    <h2>3. שימוש במשקפות VR ובטיחות</h2>
+    <ul>
+      <li>השימוש במשקפות כפוף להנחיות היצרן, כולל גיל מינימלי. לפי הנחיות Meta, משקפות Quest 2 ו-Quest 3 מיועדות מגיל 10 עם חשבון בניהול הורה, ושאר המשקפות מגיל 13. לתלמידים צעירים יותר מומלץ להשתמש בתכנים על מסך, מחשב, טאבלט או מקרן.</li>
+      <li>המוסד החינוכי אחראי להשגחה, לאזור משחק פנוי ובטוח, לזמני שימוש קצרים ולהפסקות.</li>
+      <li>תלמיד שמרגיש לא בנוח (סחרחורת, בחילה, כאב ראש) מוריד את המשקפת מיד.</li>
+    </ul>
+    <h2>4. תכנים</h2>
+    <p>התכנים המובנים, העיצוב והקוד של המערכת שייכים לרובוכיף. מוסד חינוכי רשאי להוסיף תכנים משלו (קישורים, סרטונים, מצגות ומשחקים), והוא אחראי לכך שהם מתאימים לגיל התלמידים ושיש לו זכות להשתמש בהם. רובוכיף רשאית להסיר תוכן שאינו מתאים.</p>
+    <h2>5. פרטיות: אילו נתונים נשמרים</h2>
+    <ul>
+      <li><b>מנהלים ואנשי צוות:</b> שם, תפקיד ובית ספר. קוד הכניסה נשמר מוצפן.</li>
+      <li><b>בקשות הצטרפות:</b> שם, תפקיד, בית ספר, עיר, טלפון או אימייל, והערות. הנתונים משמשים רק ליצירת קשר ולפתיחת חשבון.</li>
+      <li><b>משקפות:</b> שם המשקפת, הכיתה, מצב חיבור וסוללה, איזה תוכן פתוח ומתי, ותוצאות חידונים. הנתונים משויכים למשקפת ולא לתלמיד מזוהה, ומשמשים לדוחות לבית הספר.</li>
+      <li>הנתונים נשמרים בשירות הענן Supabase, וכל בית ספר רואה רק את הנתונים שלו. רובוכיף לא מוכרת נתונים ולא מעבירה אותם לצד שלישי, חוץ מספקי השירות הדרושים להפעלת המערכת.</li>
+      <li>אפשר לבקש עיון בנתונים, תיקון או מחיקה דרך פרטי הקשר באתר robokeff.co.il.</li>
+    </ul>
+    <h2>6. עוגיות ואחסון מקומי</h2>
+    <p>האתר שומר בדפדפן רק מידע הכרחי לפעולתו: חיבור מנהל, חיבור משקפת, העדפת מצב בהיר או כהה, הגדרות נגישות ואישור הודעת העוגיות. האתר לא משתמש בעוגיות פרסום או מעקב.</p>
+    <h2>7. אחריות</h2>
+    <p>המערכת ניתנת כפי שהיא (AS IS). רובוכיף עושה מאמצים לזמינות ולתקינות, אבל לא מתחייבת שהשירות יפעל ללא הפסקות או תקלות. רובוכיף לא אחראית לנזק שנגרם משימוש לא בטוח במשקפות או מתכנים שהמוסד הוסיף.</p>
+    <h2>8. שינויים ויצירת קשר</h2>
+    <p>רובוכיף רשאית לעדכן את התקנון מעת לעת. הנוסח המעודכן מתפרסם בעמוד זה. לשאלות: דרך פרטי הקשר באתר robokeff.co.il.</p>`},
+  a11y: {title: 'הצהרת נגישות', body: `
+    <p class="note">טיוטה. יש להשלים את פרטי רכז הנגישות ואת תאריך הבדיקה האחרונה.</p>
+    <p>רובוכיף רואה חשיבות בהנגשת המערכת VRKeff לכלל המשתמשים, כולל אנשים עם מוגבלות, ופועלת לעמוד בתקנות שוויון זכויות לאנשים עם מוגבלות (התאמות נגישות לשירות), תשע"ג-2013, ובתקן הישראלי 5568, המבוסס על הנחיות WCAG 2.0 ברמה AA.</p>
+    <h2>מה הונגש באתר</h2>
+    <ul>
+      <li>תפריט נגישות (כפתור ♿ בפינת המסך): הגדלת טקסט, ניגודיות גבוהה, הדגשת קישורים, עצירת אנימציות וגופן קריא.</li>
+      <li>מצב בהיר ומצב כהה.</li>
+      <li>ניווט במקלדת, עם סימון בולט של הרכיב הפעיל.</li>
+      <li>מבנה כותרות מסודר, טקסט חלופי לתמונות, ותמיכה בעברית מימין לשמאל.</li>
+      <li>התאמה למסכים בגדלים שונים, כולל טלפון.</li>
+    </ul>
+    <h2>מגבלות ידועות</h2>
+    <p>חלק מתכני המציאות המדומה (סצנות תלת-ממדיות) מבוססים על חוויה חזותית ותנועה, ואינם נגישים במלואם לאנשים עם לקות ראייה או מוגבלות מוטורית. לכל תוכן כזה אנחנו משתדלים לספק הסבר מילולי, ואפשר להפעיל אותו גם על מסך רגיל עם עכבר או מגע.</p>
+    <h2>פניות בנושא נגישות</h2>
+    <p>נתקלתם בבעיית נגישות? נשמח לשמוע ולתקן. פנו אלינו דרך פרטי הקשר באתר robokeff.co.il, ונחזור אליכם בהקדם.</p>
+    <p>רכז/ת הנגישות: ____________ · טלפון: ____________ · אימייל: ____________</p>
+    <p class="upd">תאריך עדכון ההצהרה: דצמבר 2026</p>`}
+};
+function renderDoc(key){
+  document.onkeydown = null;
+  const d = DOCS[key];
+  $('#app').innerHTML = `<div class="lp">${lpNav()}<div class="lp-wrap"><article class="doc">
+    <a class="back" href="#">→ חזרה לדף הבית</a><h1>${d.title}</h1>${d.body}</article>${lpFoot()}</div></div>`;
+  wireTheme(); wirePwa();
+}
+
+// ---------- הודעת עוגיות ----------
+function cookieBanner(){
+  if (LS.get('rk_cookie_ok') || document.getElementById('cookie')) return;
+  const c = document.createElement('div'); c.className = 'cookie'; c.id = 'cookie'; c.setAttribute('role', 'dialog'); c.setAttribute('aria-label', 'הודעת עוגיות');
+  c.innerHTML = `<p>🍪 האתר שומר בדפדפן רק מידע הכרחי לפעולתו (חיבור, העדפות ונגישות), בלי עוגיות פרסום או מעקב. <a href="#terms" style="color:var(--brand2)">פרטים בתקנון</a></p>
+    <button class="btn primary" id="cookie-ok">אישור</button>`;
+  document.body.append(c);
+  c.querySelector('#cookie-ok').onclick = () => { LS.set('rk_cookie_ok', '1'); c.remove(); };
+}
+
+// ---------- תפריט נגישות ----------
+const A11Y = [['a11y-big', '🔠 הגדלת טקסט'], ['a11y-contrast', '◐ ניגודיות גבוהה'], ['a11y-links', '🔗 הדגשת קישורים'], ['a11y-still', '⏸ עצירת אנימציות'], ['a11y-font', '🅰 גופן קריא']];
+function applyA11y(){ A11Y.forEach(([k]) => document.documentElement.classList.toggle(k, LS.get(k) === '1')); }
+function a11yWidget(){
+  applyA11y();
+  if (document.getElementById('a11y-btn')) return;
+  const b = document.createElement('button'); b.className = 'a11y-btn'; b.id = 'a11y-btn'; b.textContent = '♿';
+  b.setAttribute('aria-label', 'תפריט נגישות'); b.setAttribute('aria-expanded', 'false');
+  document.body.append(b);
+  b.onclick = () => {
+    let p = document.getElementById('a11y-panel');
+    if (p) { p.remove(); b.setAttribute('aria-expanded', 'false'); return; }
+    p = document.createElement('div'); p.className = 'a11y-panel'; p.id = 'a11y-panel'; p.setAttribute('role', 'dialog'); p.setAttribute('aria-label', 'תפריט נגישות');
+    const draw = () => {
+      p.innerHTML = `<h4>תפריט נגישות</h4>${A11Y.map(([k, t]) => `<button class="btn" data-a="${k}" aria-pressed="${LS.get(k) === '1'}">${t}</button>`).join('')}
+        <button class="btn" data-a="reset">↺ איפוס</button><a href="#accessibility" style="color:var(--brand2);font-size:14px">הצהרת נגישות</a>`;
+      p.querySelectorAll('[data-a]').forEach(x => x.onclick = () => {
+        const k = x.dataset.a;
+        if (k === 'reset') A11Y.forEach(([kk]) => LS.del(kk)); else LS.set(k, LS.get(k) === '1' ? '0' : '1');
+        applyA11y(); draw();
+      });
+    };
+    draw(); document.body.append(p); b.setAttribute('aria-expanded', 'true');
+  };
+}
+
+// ---------- PWA: התקנה כאפליקציה ----------
+let pwaPrompt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); pwaPrompt = e; wirePwa(); });
+function wirePwa(){
+  const b = document.getElementById('pwa-install'); if (!b) return;
+  b.hidden = !pwaPrompt;
+  b.onclick = async () => { if (!pwaPrompt) return; pwaPrompt.prompt(); try { await pwaPrompt.userChoice; } catch {} pwaPrompt = null; b.hidden = true; };
+}
+if ('serviceWorker' in navigator && location.protocol === 'https:' && !IN_CLAUDE) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+
 // מצב בהיר/כהה לדף הבית: נשמר בדפדפן, וברירת המחדל לפי הגדרת המערכת
 function lpTheme(){
   const saved = LS.get('rk_theme'); if (saved) return saved;
@@ -1105,10 +1244,11 @@ function wireTheme(){
   if (b) b.onclick = () => { LS.set('rk_theme', lpTheme() === 'light' ? 'dark' : 'light'); lp.classList.toggle('light', lpTheme() === 'light'); b.textContent = lpTheme() === 'light' ? '🌙' : '☀️'; };
 }
 function lpNav(){
-  return `<nav class="lp-nav"><a href="#" class="logo" style="text-decoration:none;color:var(--text)">Robo<b>Keff</b> VR</a>
+  return `<nav class="lp-nav"><a href="#" class="brand-logo" aria-label="VRKeff, דף הבית"><img src="assets/icon.svg" alt=""><span>VR<b>KEFF</b></span></a>
     <a class="l" href="#" data-go="features">יכולות</a><a class="l" href="#" data-go="content">תכני VR</a>
     <a class="l" href="#" data-go="lessons">מערכי שיעור</a><a class="l" href="#" data-go="how">איך מתחילים</a><a class="l" href="#" data-go="faq">שאלות</a>
     <div style="flex:1"></div>${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
+    <button class="btn sm" id="pwa-install" hidden>📲 התקנה</button>
     <button class="thm" id="thm" title="מצב בהיר / כהה" aria-label="החלפת מצב בהיר או כהה">${lpTheme() === 'light' ? '🌙' : '☀️'}</button>
     <a class="btn" href="#login" style="text-decoration:none">התחברות</a><a class="btn primary" href="#join" style="text-decoration:none">הצטרפות</a></nav>`;
 }
@@ -1149,7 +1289,8 @@ function renderLanding(){
     <div class="lp-wrap">
       <section class="hero">
         <div>
-          <span class="chip brand" style="margin-bottom:16px">רובוכיף · חינוך טכנולוגי מאז 2007</span>
+          <img class="hero-logo" src="assets/logo.svg" alt="VRKeff מבית רובוכיף">
+          <span class="chip brand" style="margin-bottom:16px">VRKeff מבית רובוכיף · חינוך טכנולוגי מאז 2007</span>
           <h1>כיתה שלמה במציאות מדומה, <em>בשליטה ממסך אחד</em></h1>
           <p class="lead">מערכי שיעור מוכנים, תכני VR בעברית וחידונים שהתוצאות שלהם מגיעות למורה בזמן אמת. התלמידים רואים רק תכנים מאושרים, והמורה מפעיל את כל המשקפות בלחיצה.</p>
           <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="#login">כניסה למנהלים</a></div>
@@ -1221,10 +1362,10 @@ function renderLanding(){
       </section>
 
       <div class="band"><h2>רוצים את המערכת בבית הספר שלכם?</h2><a class="btn" href="#join" style="text-decoration:none">להגשת בקשה</a></div>
-      <div class="lp-foot">© רובוכיף · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 · robokeff.co.il</div>
+      ${lpFoot()}
     </div></div>`;
   document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.go)?.scrollIntoView({behavior: 'smooth'}); });
-  wireTheme();
+  wireTheme(); wirePwa();
 }
 function renderJoin(){
   document.onkeydown = null;
@@ -1246,7 +1387,7 @@ function renderJoin(){
       <button class="btn primary bigbtn" id="jsend" style="width:100%;margin-top:6px">שליחת הבקשה</button>
       <p id="jerr" style="color:var(--bad);min-height:22px"></p>
     </form></div></div></div>`;
-  wireTheme();
+  wireTheme(); wirePwa();
   $('#jsend').onclick = async () => {
     const form = $('#jfrm'); if (!form.reportValidity()) return;
     const f = Object.fromEntries(new FormData(form));
@@ -1522,7 +1663,7 @@ function renderShell(){
   const roleSel = api.demo ? `<label class="muted" style="font-size:14px">החלף משתמש:</label>
       <select id="role" style="width:auto">${api.db.s.profiles.filter(p => p.active).map(p => `<option value="${p.user_id}">${esc(p.full_name)}</option>`).join('')}</select>` : '';
   $('#app').innerHTML = `
-    <div class="top"><div class="logo">Robo<b>Keff</b> VR · מערכת מבוקרת תכנים</div>
+    <div class="top"><div class="logo" style="display:flex;align-items:center;gap:10px"><img src="assets/icon.svg" alt="" style="width:34px;height:34px">VR<b>KEFF</b> · מערכת מבוקרת תכנים</div>
       ${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
       <div class="sp"></div>${roleSel}
       <span class="chip ${isSuper() ? 'brand' : 'blue'}">${isSuper() ? 'מנהל-על' : 'מנהל: ' + esc(schoolName(st.me.school_id))}</span>
@@ -2162,6 +2303,7 @@ async function checkVersion(){
 setInterval(checkVersion, 60e3); setTimeout(checkVersion, 8000);
 
 /* ---------- הפעלה ---------- */
+if (MODE !== 'device') { a11yWidget(); cookieBanner(); }
 (MODE === 'device' ? startDevice() : startAdmin()).catch(e => {
   $('#app').innerHTML = `<div class="login"><h3>שגיאה</h3><p>${esc(e.message)}</p></div>`;
 });

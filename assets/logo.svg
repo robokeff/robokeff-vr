@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="VRKeff">
+  <defs>
+    <linearGradient id="ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#FF7A1A"/>
+      <stop offset="0.55" stop-color="#FF4FA3"/>
+      <stop offset="1" stop-color="#4DA3FF"/>
+    </linearGradient>
+    <radialGradient id="core" cx="0.5" cy="0.38" r="0.7">
+      <stop offset="0" stop-color="#25336A"/>
+      <stop offset="1" stop-color="#0B1022"/>
+    </radialGradient>
+    <linearGradient id="visor" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#FF9F4A"/>
+      <stop offset="1" stop-color="#FF7A1A"/>
+    </linearGradient>
+    <linearGradient id="lens" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#9BD2FF"/>
+      <stop offset="1" stop-color="#2E6BE6"/>
+    </linearGradient>
+  </defs>
+  <!-- טבעת חיצונית -->
+  <circle cx="256" cy="256" r="244" fill="url(#ring)"/>
+  <circle cx="256" cy="256" r="224" fill="url(#core)"/>
+  <!-- מסלול נקודות (מעגל נוירונים) -->
+  <circle cx="256" cy="256" r="196" fill="none" stroke="#4DA3FF" stroke-opacity="0.25" stroke-width="2" stroke-dasharray="2 10"/>
+  <!-- משקפת VR -->
+  <g transform="translate(256 200)">
+    <rect x="-150" y="-58" width="300" height="122" rx="50" fill="url(#visor)"/>
+    <rect x="-150" y="-58" width="300" height="30" rx="15" fill="#FFFFFF" fill-opacity="0.18"/>
+    <path d="M -34 64 Q 0 30 34 64 Z" fill="#0B1022"/>
+    <ellipse cx="-70" cy="6" rx="48" ry="34" fill="url(#lens)"/>
+    <ellipse cx="70" cy="6" rx="48" ry="34" fill="url(#lens)"/>
+    <ellipse cx="-84" cy="-4" rx="12" ry="8" fill="#FFFFFF" fill-opacity="0.75"/>
+    <ellipse cx="56" cy="-4" rx="12" ry="8" fill="#FFFFFF" fill-opacity="0.75"/>
+    <rect x="-176" y="-22" width="30" height="42" rx="10" fill="#C45A0E"/>
+    <rect x="146" y="-22" width="30" height="42" rx="10" fill="#C45A0E"/>
+  </g>
+  <!-- סמל AI: ניצוץ עם צמתים -->
+  <g transform="translate(372 108)">
+    <circle r="40" fill="#0B1022" stroke="#4DA3FF" stroke-width="5"/>
+    <path d="M 0 -26 C 4 -8 8 -4 26 0 C 8 4 4 8 0 26 C -4 8 -8 4 -26 0 C -8 -4 -4 -8 0 -26 Z" fill="#FFFFFF"/>
+    <circle cx="20" cy="-20" r="5" fill="#FF4FA3"/>
+  </g>
+  <!-- טקסט -->
+  <text x="256" y="372" text-anchor="middle" font-family="Rubik, 'Arial Black', Arial, sans-serif" font-weight="800" font-size="90" letter-spacing="3" fill="#FFFFFF">VR<tspan fill="#FF7A1A">KEFF</tspan></text>
+  <text x="256" y="420" text-anchor="middle" font-family="Rubik, Arial, sans-serif" font-weight="500" font-size="30" letter-spacing="6" fill="#93A0C4">BY ROBOKEFF</text>
+</svg>
