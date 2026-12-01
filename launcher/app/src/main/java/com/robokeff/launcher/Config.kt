@@ -6,7 +6,7 @@ package com.robokeff.launcher
 object Config {
 
     /** הכתובת שנפתחת במסך הראשי */
-    const val START_URL = "https://robokeff.co.il"
+    const val START_URL = "https://robokeff.github.io/robokeff-vr/?mode=device"
 
     /**
      * אתרים שמותר לגלוש אליהם בתוך המסך הראשי.
