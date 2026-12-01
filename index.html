@@ -153,6 +153,20 @@
   .faq details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
   .faq summary{cursor:pointer;font-weight:700;font-size:17px}.faq p{margin:10px 0 0;color:#b8c2e0;line-height:1.6}
   @media(max-width:860px){.scn,.split{grid-template-columns:minmax(0,1fr)}.split{gap:22px}}
+  /* ---------- מצב בהיר (דף הבית וטופס ההצטרפות) ---------- */
+  .lp.light{--bg:#f5f7fc;--panel:#ffffff;--panel2:#eef1f8;--line:#d8deec;--text:#141a2e;--muted:#5a6684;
+    background:radial-gradient(1200px 600px at 85% -10%,rgba(255,122,26,.16),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(77,163,255,.12),transparent 60%),#f5f7fc;color:#141a2e}
+  .lp.light .lp-nav{background:rgba(255,255,255,.88);border-bottom-color:#e3e8f2}
+  .lp.light .hero p.lead{color:#3b4566}
+  .lp.light .strip div{background:#fff;box-shadow:0 2px 10px rgba(20,26,46,.05)}
+  .lp.light .feat div,.lp.light .steps div,.lp.light .scn>div,.lp.light .fs,.lp.light .faq details{box-shadow:0 2px 12px rgba(20,26,46,.06)}
+  .lp.light .feat p,.lp.light .steps p,.lp.light .scn p,.lp.light .faq p{color:#4a5577}
+  .lp.light .chip.brand{color:#b5500b;background:rgba(255,122,26,.12)}
+  .lp.light .sec{border-top-color:#e3e8f2}
+  .lp.light input,.lp.light select,.lp.light textarea{background:#fff;color:#141a2e}
+  .lp.light .lp-foot{color:#6b7694}
+  .lp.light .mock,.lp.light .rep,.lp.light .scn .art{--text:#eef2ff;--muted:#93a0c4;--line:#2b3860;color:#eef2ff}
+  .thm{background:none;border:1px solid var(--line);border-radius:10px;padding:7px 11px;cursor:pointer;font-size:17px;line-height:1}
   .lp-foot{padding:26px 0 40px;color:var(--muted);font-size:14px;text-align:center}
   .jform{max-width:640px;margin:40px auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px}
   .jform .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -162,18 +176,18 @@
 
   /* ---------- Player (משקפת) ---------- */
   .pl{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(circle at 70% 0%,#24305a,#0b1020 60%)}
-  .pbar{display:flex;align-items:center;gap:12px;padding:8px 16px;background:rgba(10,15,30,.85);border-bottom:1px solid var(--line);user-select:none}
+  .pbar{display:flex;align-items:center;gap:16px;padding:14px 24px;background:rgba(10,15,30,.85);border-bottom:1px solid var(--line);user-select:none}
   .plogo{font-weight:700;font-size:24px;cursor:pointer}.plogo b{color:var(--brand)}
   .ptitle{flex:1;font-size:20px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .pinfo{color:var(--muted);font-size:15px}
-  .homebtn{font-size:17px;padding:8px 18px;border-radius:12px;background:var(--brand);color:#1a0d00;border:none;font-weight:700;cursor:pointer}
+  .homebtn{font-size:20px;padding:12px 26px;border-radius:14px;background:var(--brand);color:#1a0d00;border:none;font-weight:700;cursor:pointer}
   .pstage{flex:1;position:relative;overflow:auto}
   .pstage iframe,.pstage video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
   .pstage a-scene{position:absolute;inset:0;width:100%;height:100%}
-  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));grid-auto-rows:auto;gap:10px;padding:10px 16px;box-sizing:border-box}
-  .tile{background:linear-gradient(160deg,#25335e,#18213e);border:2px solid #34467c;border-radius:18px;padding:10px 8px;cursor:pointer;text-align:center;min-height:120px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:19px;font-weight:500;transition:.15s;color:var(--text)}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px;padding:30px}
+  .tile{background:linear-gradient(160deg,#25335e,#18213e);border:2px solid #34467c;border-radius:22px;padding:26px 20px;cursor:pointer;text-align:center;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:20px;font-weight:500;transition:.15s;color:var(--text)}
   .tile:hover{border-color:var(--brand);transform:translateY(-3px)}
-  .tile .ic{font-size:40px;line-height:1}
+  .tile .ic{font-size:46px}
   .tile:disabled{opacity:.35;cursor:not-allowed;transform:none}
   .lockban{margin:20px 30px 0;padding:14px 18px;border-radius:14px;background:rgba(255,197,61,.12);border:1px solid var(--warn);color:var(--warn);font-size:18px}
   .pnote{position:absolute;bottom:0;left:0;right:0;background:rgba(10,15,30,.85);padding:8px 16px;font-size:14px;color:var(--muted);text-align:center;pointer-events:none}
@@ -201,7 +215,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201231719'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261201231946'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -513,9 +527,6 @@ function makeDemoApi(){
     async activity(from){ return S().activity.filter(a => a.started_at >= from && (isSuper() || a.school_id === me().school_id)); },
     async quizResults(from){ return S().quiz.filter(a => a.created_at >= from && (isSuper() || a.school_id === me().school_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
     async notifyJoin(){},
-    async generateLesson(){ throw new Error('יצירת שיעור זמינה רק במצב מחובר'); },
-    async saveSceneLesson(){ throw new Error('שמירה זמינה רק במצב מחובר'); },
-    async sceneLessons(){ return []; },
     async ack(token, ids){
       const d = S().devices.find(x => x.device_token === token); if (!d) throw new Error('unpaired');
       let last = null;
@@ -633,10 +644,7 @@ async function makeSupabaseApi(){
     deleteLesson: id => q(sb.from('vr_lessons').delete().eq('id', id)),
     async activity(from){ try { await sb.rpc('vr_close_stale_activity'); } catch {} return q(sb.from('vr_activity').select('*').gte('started_at', from).order('started_at').limit(20000)); },
     quizResults: from => q(sb.from('vr_quiz_results').select('*').gte('created_at', from).order('created_at', {ascending: false}).limit(5000)),
-    async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} },
-    async generateLesson(body){ const {data, error} = await sb.functions.invoke('vr-ai', {body}); if (error) throw new Error('יצירת השיעור נכשלה: ' + error.message); if (data?.error) throw new Error(data.error); return data; },
-    async saveSceneLesson(row){ const {error} = await sb.from('vr_scene_lessons').insert(row); if (error) throw new Error('השמירה נכשלה: ' + error.message); },
-    async sceneLessons(){ const {data, error} = await sb.from('vr_scene_lessons').select('id,title,grade,status,school_id,created_at,data').order('created_at', {ascending: false}); if (error) throw new Error(error.message); return data || []; }
+    async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} }
   };
 }
 
@@ -1085,11 +1093,23 @@ async function startAdmin(){
   if (api.demo) setInterval(() => { if (!document.hidden) api.simTick(); }, 2500);
 }
 
+// מצב בהיר/כהה לדף הבית: נשמר בדפדפן, וברירת המחדל לפי הגדרת המערכת
+function lpTheme(){
+  const saved = LS.get('rk_theme'); if (saved) return saved;
+  try { return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch { return 'dark'; }
+}
+function wireTheme(){
+  const lp = document.querySelector('.lp'); if (!lp) return;
+  lp.classList.toggle('light', lpTheme() === 'light');
+  const b = document.getElementById('thm');
+  if (b) b.onclick = () => { LS.set('rk_theme', lpTheme() === 'light' ? 'dark' : 'light'); lp.classList.toggle('light', lpTheme() === 'light'); b.textContent = lpTheme() === 'light' ? '🌙' : '☀️'; };
+}
 function lpNav(){
   return `<nav class="lp-nav"><a href="#" class="logo" style="text-decoration:none;color:var(--text)">Robo<b>Keff</b> VR</a>
     <a class="l" href="#" data-go="features">יכולות</a><a class="l" href="#" data-go="content">תכני VR</a>
     <a class="l" href="#" data-go="lessons">מערכי שיעור</a><a class="l" href="#" data-go="how">איך מתחילים</a><a class="l" href="#" data-go="faq">שאלות</a>
     <div style="flex:1"></div>${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
+    <button class="thm" id="thm" title="מצב בהיר / כהה" aria-label="החלפת מצב בהיר או כהה">${lpTheme() === 'light' ? '🌙' : '☀️'}</button>
     <a class="btn" href="#login" style="text-decoration:none">התחברות</a><a class="btn primary" href="#join" style="text-decoration:none">הצטרפות</a></nav>`;
 }
 function renderLanding(){
@@ -1204,6 +1224,7 @@ function renderLanding(){
       <div class="lp-foot">© רובוכיף · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 · robokeff.co.il</div>
     </div></div>`;
   document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.go)?.scrollIntoView({behavior: 'smooth'}); });
+  wireTheme();
 }
 function renderJoin(){
   document.onkeydown = null;
@@ -1225,6 +1246,7 @@ function renderJoin(){
       <button class="btn primary bigbtn" id="jsend" style="width:100%;margin-top:6px">שליחת הבקשה</button>
       <p id="jerr" style="color:var(--bad);min-height:22px"></p>
     </form></div></div></div>`;
+  wireTheme();
   $('#jsend').onclick = async () => {
     const form = $('#jfrm'); if (!form.reportValidity()) return;
     const f = Object.fromEntries(new FormData(form));
@@ -1254,59 +1276,6 @@ function notifyNewRequest(n){
 
 /* ---------- שיעורים מוכנים ---------- */
 const contentById = id => st.data.content.find(c => c.id === id);
-function renderCreate(m){
-  m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">מזינים נושא וכיתה, וה-AI מחזיר טיוטה של שיעור למשקפות. המערכת בודקת אותה, ולפני שימוש עוברים על התוכן.</span></div>
-    <div class="card" style="max-width:760px">
-      <label class="f">נושא</label><input id="cTopic" placeholder="לדוגמה: סימטריה והזזה">
-      <label class="f">כיתה</label><input id="cGrade" placeholder="לדוגמה: ב׳">
-      <label class="f">מנוע AI</label><select id="cProv"><option value="anthropic">Claude</option><option value="gemini">Gemini</option><option value="openai">OpenAI</option></select>
-      <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn primary" id="cGo">צור טיוטה</button><span id="cStatus" class="muted"></span></div>
-      <div id="cOut" style="margin-top:16px"></div></div>
-    <div class="card" style="max-width:760px;margin-top:16px"><div class="t" style="font-size:18px;margin-bottom:8px">טיוטות שמורות</div><div id="cList"><span class="muted">טוען...</span></div></div>`;
-  const out = $('#cOut', m);
-  const loadList = async () => {
-    const box = $('#cList', m);
-    try {
-      const ls = await api.sceneLessons();
-      box.innerHTML = ls.length ? ls.map(l => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line, #eee)">
-          <div style="flex:1"><b>${esc(l.title)}</b> <span class="muted" style="font-size:13px">${l.grade ? 'כיתה ' + esc(l.grade) + ' · ' : ''}${(l.data?.scenes || []).length} סצנות · ${new Date(l.created_at).toLocaleDateString('he-IL')}</span></div>
-          <span class="chip ${l.status === 'published' ? 'brand' : 'blue'}">${l.status === 'published' ? 'מפורסם' : 'טיוטה'}</span></div>`).join('')
-        : '<span class="muted">עדיין אין טיוטות שמורות.</span>';
-    } catch (e) { box.innerHTML = `<span class="muted">${esc(e.message)}</span>`; }
-  };
-  loadList();
-  $('#cGo', m).onclick = async () => {
-    const topic = $('#cTopic', m).value.trim();
-    if (!topic) return toast('כתבי נושא', true);
-    const btn = $('#cGo', m); btn.disabled = true; $('#cStatus', m).textContent = 'יוצר טיוטה, זה לוקח כחצי דקה...';
-    out.innerHTML = '';
-    try {
-      const r = await api.generateLesson({topic, grade: $('#cGrade', m).value.trim(), provider: $('#cProv', m).value});
-      const problems = r.problems || [];
-      const sc = r.lesson?.scenes?.length ?? 0;
-      out.innerHTML = r.lesson
-        ? `<div class="chip ${problems.length ? 'bad' : 'brand'}" style="margin-bottom:10px">${problems.length ? 'נמצאו ' + problems.length + ' בעיות שצריך לתקן' : 'הטיוטה תקינה: ' + sc + ' סצנות'}</div>
-           ${problems.length ? `<ul class="muted" style="margin:0 0 10px;padding-inline-start:20px">${problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
-           <label class="f">הטיוטה (אפשר לערוך לפני שימוש)</label>
-           <textarea id="cJson" dir="ltr" style="width:100%;min-height:260px;font-family:monospace;font-size:13px"></textarea>
-           <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="cCopy">📋 העתק JSON</button><button class="btn primary sm" id="cSave">💾 שמור טיוטה</button></div>`
-        : `<div class="chip bad">לא התקבל JSON תקין</div><pre dir="ltr" style="white-space:pre-wrap;font-size:13px">${esc(r.raw || '')}</pre>`;
-      const ta = out.querySelector('#cJson');
-      if (ta) { ta.value = JSON.stringify(r.lesson, null, 2); out.querySelector('#cCopy').onclick = () => navigator.clipboard?.writeText(ta.value).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה', true));
-        out.querySelector('#cSave').onclick = async () => {
-          let l; try { l = JSON.parse(ta.value); } catch { return toast('ה-JSON לא תקין. תקנו אותו לפני השמירה', true); }
-          if (!l?.title || !Array.isArray(l.scenes) || !l.scenes.length) return toast('חסר כותרת או סצנות', true);
-          try {
-            await api.saveSceneLesson({school_id: st.me.school_id || null, title: l.title, grade: l.grade || null, subject: l.subject || null,
-              duration_min: Number.isFinite(+l.duration_min) ? Math.round(+l.duration_min) : null, data: l, status: 'draft'});
-            toast('נשמר כטיוטה'); loadList();
-          } catch (e) { toast(e.message, true); }
-        }; }
-      $('#cStatus', m).textContent = '';
-    } catch (e) { $('#cStatus', m).textContent = ''; toast(e.message, true); }
-    finally { btn.disabled = false; }
-  };
-}
 function renderLessons(m){
   const ls = st.data.lessons || [];
   m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">שיעור הוא רצף תכנים. בבקרה החיה בוחרים משקפות, לוחצים "התחל שיעור", ומתקדמים בין השלבים עם "הבא".</span>
@@ -1547,7 +1516,7 @@ function renderPending(){
 function renderShell(){
   const tabs = [['live', '📡 בקרה חיה'], ['devices', '🥽 משקפות'], ['content', '📚 ספריית תכנים']];
   if (isSuper()) tabs.push(['profiles', '🎒 פרופילים']);
-  tabs.push(['create', '✨ יצירת שיעור'], ['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
+  tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
   const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
   if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`]);
   const roleSel = api.demo ? `<label class="muted" style="font-size:14px">החלף משתמש:</label>
@@ -1558,7 +1527,6 @@ function renderShell(){
       <div class="sp"></div>${roleSel}
       <span class="chip ${isSuper() ? 'brand' : 'blue'}">${isSuper() ? 'מנהל-על' : 'מנהל: ' + esc(schoolName(st.me.school_id))}</span>
       <span class="muted" style="font-size:14px">${esc(st.me.full_name || '')}</span>
-      <span class="muted" dir="ltr" style="font-size:12px" title="גרסת המערכת">v${esc(APP_VERSION)}</span>
       ${api.demo ? '<button class="btn sm" id="reset">איפוס הדגמה</button>' : ''}
       <button class="btn sm" id="out">יציאה</button>
     </div>
@@ -1577,7 +1545,7 @@ async function refresh(){ await loadAll(); renderMain(); }
 
 function renderMain(){
   const m = $('#main'); if (!m) return;
-  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, create: renderCreate, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests}[st.tab] || renderLive)(m);
+  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests}[st.tab] || renderLive)(m);
 }
 
 /* ---------- בקרה חיה ---------- */
@@ -1737,16 +1705,11 @@ function deviceForm(d){
       await refresh(); showCode(codes.filter(Boolean));
     }});
 }
-document.addEventListener('click', e => {
-  const b = e.target.closest && e.target.closest('[data-copy]'); if (!b) return;
-  navigator.clipboard?.writeText(b.dataset.copy).then(() => toast('הקוד הועתק'), () => toast('ההעתקה נכשלה', true));
-});
 function showCode(codes){
   modal({title: 'קודי צימוד', body: `<p>במשקפת, פתח בדפדפן את כתובת הנגן:</p>
     <p dir="ltr" style="text-align:left"><code>${esc(playerURL())}</code></p>
     <p>והקלד את הקוד. כל קוד משמש פעם אחת בלבד.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${codes.map(c => `<div style="text-align:center"><code class="big">${esc(c)}</code><br>
-      <button class="btn sm" style="margin-top:8px" data-copy="${esc(c)}">📋 העתק קוד</button><br>
       <a class="btn sm" href="${playerTestHref(esc(c))}" target="_blank" rel="noopener" style="text-decoration:none;margin-top:8px;display:inline-block">▶ בדיקת הקוד במחשב</a></div>`).join('')}</div>`});
 }
 function showHowTo(){
@@ -2051,9 +2014,10 @@ async function startDevice(){
     if (P.cat && !cats.includes(P.cat)) P.cat = null;
     const shown = P.content.filter(c => !P.cat || (c.category || 'כללי') === P.cat);
     const tile = c => `<button class="tile" data-id="${c.id}" ${isLocked() ? 'disabled' : ''}><span class="ic">${TYPES[c.type]?.ic || '📦'}</span>${esc(c.title)}</button>`;
-    const groups = `<div class="tiles">${shown.map(tile).join('')}</div>`; // כל התכנים במסך אחד, הסינון לפי קטגוריה בשורת הכפתורים
+    const groups = P.cat || cats.length < 2 ? `<div class="tiles">${shown.map(tile).join('')}</div>`
+      : cats.map(k => `<h2 style="margin:22px 30px 0;font-size:22px;color:var(--brand2)">${esc(k)}</h2><div class="tiles" style="padding-top:14px">${P.content.filter(c => (c.category || 'כללי') === k).map(tile).join('')}</div>`).join('');
     el.innerHTML = `${isLocked() ? '<div class="lockban">🔒 המורה נעל את המסך. המתן להוראות.</div>' : ''}
-      ${cats.length > 1 ? `<div style="display:flex;gap:10px;flex-wrap:wrap;padding:8px 16px 0">${[null, ...cats].map(k =>
+      ${cats.length > 1 ? `<div style="display:flex;gap:10px;flex-wrap:wrap;padding:22px 30px 0">${[null, ...cats].map(k =>
         `<button class="btn" data-cat="${esc(k || '')}" style="font-size:19px;padding:12px 22px;border-radius:99px;${(P.cat || null) === k ? 'background:var(--brand);color:#1a0d00;border-color:var(--brand);font-weight:700' : ''}">${k ? esc(k) : 'הכל'}</button>`).join('')}</div>` : ''}
       ${P.content.length ? groups : '<div class="empty" style="margin:40px">עדיין לא אושרו תכנים למשקפת הזאת.</div>'}`;
     el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { P.cat = b.dataset.cat || null; goHome(); });
