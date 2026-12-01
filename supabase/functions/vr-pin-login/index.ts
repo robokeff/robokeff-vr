@@ -1,5 +1,5 @@
 // כניסה ללוח הניהול עם קוד בן 4 ספרות.
-// הגנה מניחוש: 5 ניסיונות שגויים מאותה כתובת IP → חסימה ל-15 דקות.
+// אין נעילה אחרי ניסיונות שגויים (לבקשת מנהל המערכת).
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const cors = {
@@ -9,8 +9,6 @@ const cors = {
 };
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors, "content-type": "application/json" } });
-
-const MAX_FAILS = 5, WINDOW_MIN = 15;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -22,19 +20,9 @@ Deno.serve(async (req) => {
     const { pin } = await req.json();
     if (!/^\d{4}$/.test(String(pin))) return json({ error: "יש להקליד 4 ספרות" }, 400);
 
-    const ip = (req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown";
-    const since = new Date(Date.now() - WINDOW_MIN * 60_000).toISOString();
-    const { count } = await admin.from("vr_login_attempts").select("id", { count: "exact", head: true })
-      .eq("ip", ip).eq("ok", false).gte("created_at", since);
-    if ((count ?? 0) >= MAX_FAILS) return json({ error: `יותר מדי ניסיונות שגויים. נסה שוב בעוד ${WINDOW_MIN} דקות.` }, 429);
-
     const { data: userId, error: lookErr } = await admin.rpc("vr_pin_lookup", { p_pin: String(pin) });
     if (lookErr) throw lookErr;
-    if (!userId) {
-      await admin.from("vr_login_attempts").insert({ ip, ok: false });
-      const left = MAX_FAILS - (count ?? 0) - 1;
-      return json({ error: left > 0 ? `קוד שגוי. נשארו ${left} ניסיונות.` : `קוד שגוי. הכניסה נחסמה ל-${WINDOW_MIN} דקות.` }, 401);
-    }
+    if (!userId) return json({ error: "קוד שגוי. נסה שוב." }, 401);
 
     // יצירת התחברות: לכל משתמש קוד יש חשבון פנימי משלו (@users.robokeff.local), שלא משמש שום מערכת אחרת.
     // בכל כניסה מקבל החשבון הפנימי סיסמה אקראית חד-פעמית, ומיד נכנסים איתה.
@@ -62,7 +50,6 @@ Deno.serve(async (req) => {
     const { data: ses, error: sErr } = await anon.auth.signInWithPassword({ email, password: pw });
     if (sErr || !ses.session) throw sErr || new Error("יצירת התחברות נכשלה");
 
-    await admin.from("vr_login_attempts").insert({ ip, ok: true });
     return json({ access_token: ses.session.access_token, refresh_token: ses.session.refresh_token });
   } catch (e) {
     console.error("pin-login failed", (e as Error)?.message || e);

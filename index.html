@@ -174,7 +174,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201120444'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261201123008'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -317,7 +317,6 @@ function makeDemoApi(){
   const roleKey = () => LS.get('rk_demo_uid') || '';
   const meUser = () => S().profiles.find(p => p.user_id === roleKey() && p.active) || null;
   const me = () => { const u = meUser(); return u ? {role: u.role, school_id: u.school_id} : {role: 'none', school_id: null}; };
-  let fails = 0;
   const pub = ({pin, ...p}) => ({...p, has_pin: !!pin});
   const pinTaken = (pin, except) => S().profiles.some(p => p.pin === pin && p.user_id !== except);
   const isSuper = () => me().role === 'super_admin';
@@ -353,10 +352,9 @@ function makeDemoApi(){
     async me(){ const u = meUser(); return u ? pub(u) : null; },
     async signOut(){ LS.del('rk_demo_uid'); },
     async pinLogin(pin){
-      if (fails >= 5) throw new Error('יותר מדי ניסיונות שגויים. נסה שוב בעוד 15 דקות.');
       const u = S().profiles.find(p => p.active && p.pin === String(pin));
-      if (!u) { fails++; throw new Error(fails >= 5 ? 'קוד שגוי. הכניסה נחסמה ל-15 דקות.' : `קוד שגוי. נשארו ${5 - fails} ניסיונות.`); }
-      fails = 0; LS.set('rk_demo_uid', u.user_id);
+      if (!u) throw new Error('קוד שגוי. נסה שוב.');
+      LS.set('rk_demo_uid', u.user_id);
     },
     users: {
       async list(){ if (!isSuper()) throw new Error('רק מנהל-על'); return S().profiles.map(pub); },
