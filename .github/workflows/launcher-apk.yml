@@ -1,0 +1,49 @@
+name: Build RoboKeff Launcher APK
+
+on:
+  push:
+    paths:
+      - 'launcher/**'
+      - '.github/workflows/launcher-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: launcher
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk RoboKeffLauncher.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RoboKeffLauncher
+          path: launcher/RoboKeffLauncher.apk
+
+      - name: Publish to release "launcher-latest"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher-latest
+          name: RoboKeff Launcher (גרסת ניסוי)
+          prerelease: true
+          body: "APK לניסוי על Meta Quest 1. הוראות התקנה: launcher/README.md"
+          files: launcher/RoboKeffLauncher.apk
