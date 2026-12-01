@@ -174,7 +174,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201114338'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261201120444'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
