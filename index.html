@@ -487,6 +487,7 @@ function makeDemoApi(){
     async quizResults(from){ return S().quiz.filter(a => a.created_at >= from && (isSuper() || a.school_id === me().school_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
     async notifyJoin(){},
     async generateLesson(){ throw new Error('יצירת שיעור זמינה רק במצב מחובר'); },
+    async saveSceneLesson(){ throw new Error('שמירה זמינה רק במצב מחובר'); },
     async ack(token, ids){
       const d = S().devices.find(x => x.device_token === token); if (!d) throw new Error('unpaired');
       let last = null;
@@ -605,7 +606,8 @@ async function makeSupabaseApi(){
     async activity(from){ try { await sb.rpc('vr_close_stale_activity'); } catch {} return q(sb.from('vr_activity').select('*').gte('started_at', from).order('started_at').limit(20000)); },
     quizResults: from => q(sb.from('vr_quiz_results').select('*').gte('created_at', from).order('created_at', {ascending: false}).limit(5000)),
     async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} },
-    async generateLesson(body){ const {data, error} = await sb.functions.invoke('vr-ai', {body}); if (error) throw new Error('יצירת השיעור נכשלה: ' + error.message); if (data?.error) throw new Error(data.error); return data; }
+    async generateLesson(body){ const {data, error} = await sb.functions.invoke('vr-ai', {body}); if (error) throw new Error('יצירת השיעור נכשלה: ' + error.message); if (data?.error) throw new Error(data.error); return data; },
+    async saveSceneLesson(row){ const {error} = await sb.from('vr_scene_lessons').insert(row); if (error) throw new Error('השמירה נכשלה: ' + error.message); }
   };
 }
 
@@ -1181,10 +1183,19 @@ function renderCreate(m){
            ${problems.length ? `<ul class="muted" style="margin:0 0 10px;padding-inline-start:20px">${problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
            <label class="f">הטיוטה (אפשר לערוך לפני שימוש)</label>
            <textarea id="cJson" dir="ltr" style="width:100%;min-height:260px;font-family:monospace;font-size:13px"></textarea>
-           <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="cCopy">📋 העתק JSON</button></div>`
+           <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="cCopy">📋 העתק JSON</button><button class="btn primary sm" id="cSave">💾 שמור טיוטה</button></div>`
         : `<div class="chip bad">לא התקבל JSON תקין</div><pre dir="ltr" style="white-space:pre-wrap;font-size:13px">${esc(r.raw || '')}</pre>`;
       const ta = out.querySelector('#cJson');
-      if (ta) { ta.value = JSON.stringify(r.lesson, null, 2); out.querySelector('#cCopy').onclick = () => navigator.clipboard?.writeText(ta.value).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה', true)); }
+      if (ta) { ta.value = JSON.stringify(r.lesson, null, 2); out.querySelector('#cCopy').onclick = () => navigator.clipboard?.writeText(ta.value).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה', true));
+        out.querySelector('#cSave').onclick = async () => {
+          let l; try { l = JSON.parse(ta.value); } catch { return toast('ה-JSON לא תקין. תקנו אותו לפני השמירה', true); }
+          if (!l?.title || !Array.isArray(l.scenes) || !l.scenes.length) return toast('חסר כותרת או סצנות', true);
+          try {
+            await api.saveSceneLesson({school_id: st.me.school_id || null, title: l.title, grade: l.grade || null, subject: l.subject || null,
+              duration_min: Number.isFinite(+l.duration_min) ? Math.round(+l.duration_min) : null, data: l, status: 'draft'});
+            toast('נשמר כטיוטה');
+          } catch (e) { toast(e.message, true); }
+        }; }
       $('#cStatus', m).textContent = '';
     } catch (e) { $('#cStatus', m).textContent = ''; toast(e.message, true); }
     finally { btn.disabled = false; }
