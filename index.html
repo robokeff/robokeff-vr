@@ -488,6 +488,7 @@ function makeDemoApi(){
     async notifyJoin(){},
     async generateLesson(){ throw new Error('יצירת שיעור זמינה רק במצב מחובר'); },
     async saveSceneLesson(){ throw new Error('שמירה זמינה רק במצב מחובר'); },
+    async sceneLessons(){ return []; },
     async ack(token, ids){
       const d = S().devices.find(x => x.device_token === token); if (!d) throw new Error('unpaired');
       let last = null;
@@ -607,7 +608,8 @@ async function makeSupabaseApi(){
     quizResults: from => q(sb.from('vr_quiz_results').select('*').gte('created_at', from).order('created_at', {ascending: false}).limit(5000)),
     async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} },
     async generateLesson(body){ const {data, error} = await sb.functions.invoke('vr-ai', {body}); if (error) throw new Error('יצירת השיעור נכשלה: ' + error.message); if (data?.error) throw new Error(data.error); return data; },
-    async saveSceneLesson(row){ const {error} = await sb.from('vr_scene_lessons').insert(row); if (error) throw new Error('השמירה נכשלה: ' + error.message); }
+    async saveSceneLesson(row){ const {error} = await sb.from('vr_scene_lessons').insert(row); if (error) throw new Error('השמירה נכשלה: ' + error.message); },
+    async sceneLessons(){ const {data, error} = await sb.from('vr_scene_lessons').select('id,title,grade,status,school_id,created_at,data').order('created_at', {ascending: false}); if (error) throw new Error(error.message); return data || []; }
   };
 }
 
@@ -1167,8 +1169,20 @@ function renderCreate(m){
       <label class="f">כיתה</label><input id="cGrade" placeholder="לדוגמה: ב׳">
       <label class="f">מנוע AI</label><select id="cProv"><option value="anthropic">Claude</option><option value="gemini">Gemini</option><option value="openai">OpenAI</option></select>
       <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn primary" id="cGo">צור טיוטה</button><span id="cStatus" class="muted"></span></div>
-      <div id="cOut" style="margin-top:16px"></div></div>`;
+      <div id="cOut" style="margin-top:16px"></div></div>
+    <div class="card" style="max-width:760px;margin-top:16px"><div class="t" style="font-size:18px;margin-bottom:8px">טיוטות שמורות</div><div id="cList"><span class="muted">טוען...</span></div></div>`;
   const out = $('#cOut', m);
+  const loadList = async () => {
+    const box = $('#cList', m);
+    try {
+      const ls = await api.sceneLessons();
+      box.innerHTML = ls.length ? ls.map(l => `<div style="display:flex;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line, #eee)">
+          <div style="flex:1"><b>${esc(l.title)}</b> <span class="muted" style="font-size:13px">${l.grade ? 'כיתה ' + esc(l.grade) + ' · ' : ''}${(l.data?.scenes || []).length} סצנות · ${new Date(l.created_at).toLocaleDateString('he-IL')}</span></div>
+          <span class="chip ${l.status === 'published' ? 'brand' : 'blue'}">${l.status === 'published' ? 'מפורסם' : 'טיוטה'}</span></div>`).join('')
+        : '<span class="muted">עדיין אין טיוטות שמורות.</span>';
+    } catch (e) { box.innerHTML = `<span class="muted">${esc(e.message)}</span>`; }
+  };
+  loadList();
   $('#cGo', m).onclick = async () => {
     const topic = $('#cTopic', m).value.trim();
     if (!topic) return toast('כתבי נושא', true);
@@ -1193,7 +1207,7 @@ function renderCreate(m){
           try {
             await api.saveSceneLesson({school_id: st.me.school_id || null, title: l.title, grade: l.grade || null, subject: l.subject || null,
               duration_min: Number.isFinite(+l.duration_min) ? Math.round(+l.duration_min) : null, data: l, status: 'draft'});
-            toast('נשמר כטיוטה');
+            toast('נשמר כטיוטה'); loadList();
           } catch (e) { toast(e.message, true); }
         }; }
       $('#cStatus', m).textContent = '';
