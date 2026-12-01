@@ -486,6 +486,7 @@ function makeDemoApi(){
     async activity(from){ return S().activity.filter(a => a.started_at >= from && (isSuper() || a.school_id === me().school_id)); },
     async quizResults(from){ return S().quiz.filter(a => a.created_at >= from && (isSuper() || a.school_id === me().school_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
     async notifyJoin(){},
+    async generateLesson(){ throw new Error('יצירת שיעור זמינה רק במצב מחובר'); },
     async ack(token, ids){
       const d = S().devices.find(x => x.device_token === token); if (!d) throw new Error('unpaired');
       let last = null;
@@ -603,7 +604,8 @@ async function makeSupabaseApi(){
     deleteLesson: id => q(sb.from('vr_lessons').delete().eq('id', id)),
     async activity(from){ try { await sb.rpc('vr_close_stale_activity'); } catch {} return q(sb.from('vr_activity').select('*').gte('started_at', from).order('started_at').limit(20000)); },
     quizResults: from => q(sb.from('vr_quiz_results').select('*').gte('created_at', from).order('created_at', {ascending: false}).limit(5000)),
-    async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} }
+    async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} },
+    async generateLesson(body){ const {data, error} = await sb.functions.invoke('vr-ai', {body}); if (error) throw new Error('יצירת השיעור נכשלה: ' + error.message); if (data?.error) throw new Error(data.error); return data; }
   };
 }
 
@@ -1156,6 +1158,38 @@ function notifyNewRequest(n){
 
 /* ---------- שיעורים מוכנים ---------- */
 const contentById = id => st.data.content.find(c => c.id === id);
+function renderCreate(m){
+  m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">מזינים נושא וכיתה, וה-AI מחזיר טיוטה של שיעור למשקפות. המערכת בודקת אותה, ולפני שימוש עוברים על התוכן.</span></div>
+    <div class="card" style="max-width:760px">
+      <label class="f">נושא</label><input id="cTopic" placeholder="לדוגמה: סימטריה והזזה">
+      <label class="f">כיתה</label><input id="cGrade" placeholder="לדוגמה: ב׳">
+      <label class="f">מנוע AI</label><select id="cProv"><option value="anthropic">Claude</option><option value="gemini">Gemini</option><option value="openai">OpenAI</option></select>
+      <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn primary" id="cGo">צור טיוטה</button><span id="cStatus" class="muted"></span></div>
+      <div id="cOut" style="margin-top:16px"></div></div>`;
+  const out = $('#cOut', m);
+  $('#cGo', m).onclick = async () => {
+    const topic = $('#cTopic', m).value.trim();
+    if (!topic) return toast('כתבי נושא', true);
+    const btn = $('#cGo', m); btn.disabled = true; $('#cStatus', m).textContent = 'יוצר טיוטה, זה לוקח כחצי דקה...';
+    out.innerHTML = '';
+    try {
+      const r = await api.generateLesson({topic, grade: $('#cGrade', m).value.trim(), provider: $('#cProv', m).value});
+      const problems = r.problems || [];
+      const sc = r.lesson?.scenes?.length ?? 0;
+      out.innerHTML = r.lesson
+        ? `<div class="chip ${problems.length ? 'bad' : 'brand'}" style="margin-bottom:10px">${problems.length ? 'נמצאו ' + problems.length + ' בעיות שצריך לתקן' : 'הטיוטה תקינה: ' + sc + ' סצנות'}</div>
+           ${problems.length ? `<ul class="muted" style="margin:0 0 10px;padding-inline-start:20px">${problems.map(p => `<li>${esc(p)}</li>`).join('')}</ul>` : ''}
+           <label class="f">הטיוטה (אפשר לערוך לפני שימוש)</label>
+           <textarea id="cJson" dir="ltr" style="width:100%;min-height:260px;font-family:monospace;font-size:13px"></textarea>
+           <div style="display:flex;gap:8px;margin-top:8px"><button class="btn sm" id="cCopy">📋 העתק JSON</button></div>`
+        : `<div class="chip bad">לא התקבל JSON תקין</div><pre dir="ltr" style="white-space:pre-wrap;font-size:13px">${esc(r.raw || '')}</pre>`;
+      const ta = out.querySelector('#cJson');
+      if (ta) { ta.value = JSON.stringify(r.lesson, null, 2); out.querySelector('#cCopy').onclick = () => navigator.clipboard?.writeText(ta.value).then(() => toast('הועתק'), () => toast('ההעתקה נכשלה', true)); }
+      $('#cStatus', m).textContent = '';
+    } catch (e) { $('#cStatus', m).textContent = ''; toast(e.message, true); }
+    finally { btn.disabled = false; }
+  };
+}
 function renderLessons(m){
   const ls = st.data.lessons || [];
   m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">שיעור הוא רצף תכנים. בבקרה החיה בוחרים משקפות, לוחצים "התחל שיעור", ומתקדמים בין השלבים עם "הבא".</span>
@@ -1396,7 +1430,7 @@ function renderPending(){
 function renderShell(){
   const tabs = [['live', '📡 בקרה חיה'], ['devices', '🥽 משקפות'], ['content', '📚 ספריית תכנים']];
   if (isSuper()) tabs.push(['profiles', '🎒 פרופילים']);
-  tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
+  tabs.push(['create', '✨ יצירת שיעור'], ['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
   const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
   if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`]);
   const roleSel = api.demo ? `<label class="muted" style="font-size:14px">החלף משתמש:</label>
@@ -1407,6 +1441,7 @@ function renderShell(){
       <div class="sp"></div>${roleSel}
       <span class="chip ${isSuper() ? 'brand' : 'blue'}">${isSuper() ? 'מנהל-על' : 'מנהל: ' + esc(schoolName(st.me.school_id))}</span>
       <span class="muted" style="font-size:14px">${esc(st.me.full_name || '')}</span>
+      <span class="muted" dir="ltr" style="font-size:12px" title="גרסת המערכת">v${esc(APP_VERSION)}</span>
       ${api.demo ? '<button class="btn sm" id="reset">איפוס הדגמה</button>' : ''}
       <button class="btn sm" id="out">יציאה</button>
     </div>
@@ -1425,7 +1460,7 @@ async function refresh(){ await loadAll(); renderMain(); }
 
 function renderMain(){
   const m = $('#main'); if (!m) return;
-  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests}[st.tab] || renderLive)(m);
+  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, create: renderCreate, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests}[st.tab] || renderLive)(m);
 }
 
 /* ---------- בקרה חיה ---------- */
@@ -1585,11 +1620,16 @@ function deviceForm(d){
       await refresh(); showCode(codes.filter(Boolean));
     }});
 }
+document.addEventListener('click', e => {
+  const b = e.target.closest && e.target.closest('[data-copy]'); if (!b) return;
+  navigator.clipboard?.writeText(b.dataset.copy).then(() => toast('הקוד הועתק'), () => toast('ההעתקה נכשלה', true));
+});
 function showCode(codes){
   modal({title: 'קודי צימוד', body: `<p>במשקפת, פתח בדפדפן את כתובת הנגן:</p>
     <p dir="ltr" style="text-align:left"><code>${esc(playerURL())}</code></p>
     <p>והקלד את הקוד. כל קוד משמש פעם אחת בלבד.</p>
     <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${codes.map(c => `<div style="text-align:center"><code class="big">${esc(c)}</code><br>
+      <button class="btn sm" style="margin-top:8px" data-copy="${esc(c)}">📋 העתק קוד</button><br>
       <a class="btn sm" href="${playerTestHref(esc(c))}" target="_blank" rel="noopener" style="text-decoration:none;margin-top:8px;display:inline-block">▶ בדיקת הקוד במחשב</a></div>`).join('')}</div>`});
 }
 function showHowTo(){
