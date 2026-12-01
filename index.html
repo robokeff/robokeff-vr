@@ -126,6 +126,33 @@
   .band .btn{background:#1a0d00;color:#fff;border:none;font-size:18px;padding:14px 26px;border-radius:14px}
   a.btn{color:var(--text)}a.btn.primary{color:#1a0d00}
   .lp{overflow-x:clip}
+  .mock .qz{float:left;color:#ffc53d;font-weight:700}
+  .mock .lsn{display:flex;align-items:center;gap:10px;background:rgba(77,163,255,.14);border:1px solid #4da3ff;border-radius:12px;padding:8px 12px;margin-bottom:12px;font-size:14px}
+  .mock .lsn .pb{flex:1;height:8px;background:#2b3860;border-radius:4px;overflow:hidden}.mock .lsn .pb i{display:block;height:100%;background:#4da3ff}
+  .mock .lsn .nx{background:var(--brand);color:#1a0d00;font-weight:700;border-radius:8px;padding:4px 10px}
+  .scn{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .scn>div{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:18px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+  .scn .art{width:100%;aspect-ratio:5/3;border-radius:14px;background:radial-gradient(circle at 50% 30%,#24305a,#0b1020);display:flex;align-items:center;justify-content:center}
+  .scn .art svg{width:88%;height:88%}.scn h3{margin:4px 0 0;font-size:20px}.scn p{margin:0;color:#b8c2e0;line-height:1.55}
+  .split{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:40px;align-items:center}
+  .chk{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:10px}.chk li{padding-inline-start:30px;position:relative;line-height:1.5}
+  .chk li::before{content:'✓';position:absolute;inset-inline-start:0;color:var(--ok);font-weight:700}
+  .flow{display:flex;flex-direction:column;align-items:stretch;gap:6px}
+  .fs{display:flex;align-items:center;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+  .fs.on{border-color:var(--blue);box-shadow:0 0 0 3px rgba(77,163,255,.2)}
+  .fn{width:32px;height:32px;border-radius:50%;background:var(--brand);color:#1a0d00;font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+  .fa{text-align:center;color:var(--muted)}
+  .rep{background:linear-gradient(160deg,#1b2648,#131b33);border:1px solid #33446f;border-radius:22px;padding:20px}
+  .rep .mh{font-weight:700}
+  .bars{display:flex;align-items:flex-end;gap:12px;height:140px;padding:0 6px 22px}
+  .bars div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+  .bars i{display:block;width:70%;background:var(--brand);border-radius:6px 6px 0 0}.bars span{position:absolute;bottom:-20px;color:var(--muted);font-size:13px}
+  .kp{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+  .kp div{background:#0f1730;border:1px solid #2b3860;border-radius:12px;padding:10px;text-align:center}.kp b{display:block;font-size:20px}.kp span{color:var(--muted);font-size:13px}
+  .faq{display:flex;flex-direction:column;gap:10px;max-width:860px}
+  .faq details{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px 18px}
+  .faq summary{cursor:pointer;font-weight:700;font-size:17px}.faq p{margin:10px 0 0;color:#b8c2e0;line-height:1.6}
+  @media(max-width:860px){.scn,.split{grid-template-columns:minmax(0,1fr)}.split{gap:22px}}
   .lp-foot{padding:26px 0 40px;color:var(--muted);font-size:14px;text-align:center}
   .jform{max-width:640px;margin:40px auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px}
   .jform .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
@@ -174,7 +201,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201123008'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261201231719'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1060,56 +1087,121 @@ async function startAdmin(){
 
 function lpNav(){
   return `<nav class="lp-nav"><a href="#" class="logo" style="text-decoration:none;color:var(--text)">Robo<b>Keff</b> VR</a>
-    <a class="l" href="#" data-go="features">יתרונות</a><a class="l" href="#" data-go="how">איך זה עובד</a>
+    <a class="l" href="#" data-go="features">יכולות</a><a class="l" href="#" data-go="content">תכני VR</a>
+    <a class="l" href="#" data-go="lessons">מערכי שיעור</a><a class="l" href="#" data-go="how">איך מתחילים</a><a class="l" href="#" data-go="faq">שאלות</a>
     <div style="flex:1"></div>${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
     <a class="btn" href="#login" style="text-decoration:none">התחברות</a><a class="btn primary" href="#join" style="text-decoration:none">הצטרפות</a></nav>`;
 }
 function renderLanding(){
   document.onkeydown = null;
-  const tiles = [['משקפת 01', 'מעבדת רובוטיקה', 1], ['משקפת 02', 'סיור 360: מערת הנטיפים', 1], ['משקפת 03', 'מעבדת רובוטיקה', 1],
-                 ['משקפת 04', 'מסך הבית', 1], ['משקפת 05', 'סרטון: איך רובוט רואה', 1], ['משקפת 06', 'לא מחוברת', 0]];
+  const tiles = [['משקפת 01', 'גופים הנדסיים', 1, '🏆 5/6'], ['משקפת 02', 'גופים הנדסיים', 1, '🏆 4/6'], ['משקפת 03', 'גופים הנדסיים', 1, ''],
+                 ['משקפת 04', 'גופים הנדסיים', 1, '🏆 6/6'], ['משקפת 05', 'מסך הבית', 1, ''], ['משקפת 06', 'לא מחוברת', 0, '']];
+  const feats = [
+    ['✅', 'תכנים מאושרים בלבד', 'רשימה לבנה לכל בית ספר. המשקפת מציגה ופותחת רק את מה שאושר, גם אם מנסים לשלוח לה משהו אחר.'],
+    ['🎒', 'פרופילי תוכן', 'חבילות תוכן לפי גיל ונושא. משייכים פרופיל לבית ספר וכל התכנים מגיעים לכל המשקפות שלו.'],
+    ['🧑‍🏫', 'מערכי שיעור', 'רצף תכנים מוכן: פתיחה, מעבדה, חידון. המורה מתחיל שיעור ומתקדם עם "הבא", וכל הכיתה עוברת יחד.'],
+    ['📡', 'בקרה חיה', 'רואים מי מחובר, מה פתוח בכל משקפת ומה מצב הסוללה. שולחים תוכן, נועלים או מחזירים למסך הבית.'],
+    ['🏆', 'חידונים בזמן אמת', 'כל תשובה בחידון מגיעה ללוח. המורה רואה את הציון של כל משקפת בזמן השיעור.'],
+    ['📊', 'דוחות שימוש', 'זמן שימוש לפי יום, תוכן ומשקפת, וממוצעי הצלחה בחידונים. ייצוא לאקסל בלחיצה.'],
+    ['🗂', 'מסך בית מסודר', 'במשקפת התכנים מחולקים לקטגוריות: מתמטיקה, מדע, רובוטיקה. כפתורים גדולים ונוחים לילדים.'],
+    ['🔔', 'זיהוי משקפות', 'לחיצה אחת מציגה את שם המשקפת בגדול על המסך שלה, עם צליל, כדי למצוא אותה מיד בכיתה.'],
+    ['🚀', 'מתעדכן לבד', 'כל שיפור במערכת מגיע לכל המשקפות אוטומטית, בלי התקנות ובלי לגעת במשקפת.']
+  ];
+  const scenes = [
+    ['מתמטיקה', 'גופים הנדסיים', '10 גופים מסתובבים סביב התלמיד: קובייה, פירמידה, תריסרון, גליל ועוד. סופרים פאות, מקצועות וקודקודים, ועוברים למצב שלד.',
+      `<svg viewBox="0 0 200 120" aria-hidden="true"><polygon points="40,85 70,70 100,85 70,100" fill="#ff9f4a"/><polygon points="40,85 70,100 70,60 40,45" fill="#ff7a1a"/><polygon points="70,100 100,85 100,45 70,60" fill="#c45a0e"/><polygon points="40,45 70,30 100,45 70,60" fill="#ffb977"/>
+       <polygon points="135,100 165,100 150,45" fill="#4da3ff"/><polygon points="150,45 165,100 178,88" fill="#2a6dc4"/><circle cx="118" cy="40" r="14" fill="#c77dff"/></svg>`],
+    ['מדע', 'מערכת השמש', 'השמש ושמונת כוכבי הלכת במסלולים אמיתיים. לוחצים על כוכב לכת ומקבלים עובדות בעברית, ובסוף חידון.',
+      `<svg viewBox="0 0 200 120" aria-hidden="true"><circle cx="100" cy="60" r="16" fill="#ffcc33"/><ellipse cx="100" cy="60" rx="45" ry="16" fill="none" stroke="#4b5a8a"/><ellipse cx="100" cy="60" rx="80" ry="34" fill="none" stroke="#4b5a8a"/>
+       <circle cx="145" cy="60" r="5" fill="#3f8cff"/><circle cx="30" cy="48" r="10" fill="#d9a066"/><circle cx="160" cy="84" r="8" fill="#e6cf8f"/><ellipse cx="160" cy="84" rx="14" ry="4" fill="none" stroke="#d8c48a"/></svg>`],
+    ['רובוטיקה', 'חלקי הרובוט', 'בקר, מנוע, גלגל, חיישני מרחק, אור ומגע, וסוללה על שולחן עבודה. מה כל חלק עושה, ואיך הם עובדים יחד.',
+      `<svg viewBox="0 0 200 120" aria-hidden="true"><rect x="20" y="88" width="160" height="10" rx="3" fill="#7a5a3a"/><rect x="30" y="70" width="40" height="16" rx="3" fill="#1f8a4c"/><rect x="40" y="65" width="14" height="6" fill="#111"/>
+       <circle cx="98" cy="76" r="11" fill="#222"/><circle cx="98" cy="76" r="5" fill="#ff7a1a"/><rect x="120" y="70" width="34" height="13" rx="2" fill="#2a6df4"/><circle cx="129" cy="76" r="4" fill="#c9ced8"/><circle cx="145" cy="76" r="4" fill="#c9ced8"/><rect x="160" y="66" width="10" height="20" rx="3" fill="#2e7d32"/></svg>`]
+  ];
+  const faq = [
+    ['צריך להתקין משהו במשקפות?', 'לא. המערכת רצה בדפדפן המובנה של משקפות Meta Quest. מחברים כל משקפת פעם אחת עם קוד צימוד.'],
+    ['אילו משקפות נתמכות?', 'Meta Quest 2, 3 ו-3S. גם Quest 1 עובדת עם רוב התכנים. בנוסף אנחנו מפתחים אפליקציית נעילה ייעודית למשקפות.'],
+    ['תלמיד יכול לצאת לאתרים אחרים?', 'המשקפת מציגה רק תכנים מאושרים, והמורה רואה בלוח כל משקפת שלא נמצאת בתוכן. אפשר גם לנעול את המשקפות על תוכן השיעור.'],
+    ['מי רואה את הנתונים של בית הספר?', 'רק מנהלי בית הספר וצוות רובוכיף. כל בית ספר רואה ושולט רק במשקפות שלו.'],
+    ['אפשר להוסיף תכנים משלנו?', 'כן. מנהל בית הספר יכול להוסיף קישורים, סרטונים, מצגות ומשחקים כמו Wordwall ו-Canva, ולשלב אותם במערכי שיעור.']
+  ];
   $('#app').innerHTML = `<div class="lp">${lpNav()}
     <div class="lp-wrap">
       <section class="hero">
         <div>
           <span class="chip brand" style="margin-bottom:16px">רובוכיף · חינוך טכנולוגי מאז 2007</span>
-          <h1>כל משקפות ה-VR של בית הספר, <em>בשליטה ממסך אחד</em></h1>
-          <p class="lead">שולחים לתלמידים רק תכנים מאושרים, רואים בכל רגע מה פתוח בכל משקפת, ומפעילים כיתה שלמה בלחיצה אחת. בלי התקנות ובלי כבלים.</p>
+          <h1>כיתה שלמה במציאות מדומה, <em>בשליטה ממסך אחד</em></h1>
+          <p class="lead">מערכי שיעור מוכנים, תכני VR בעברית וחידונים שהתוצאות שלהם מגיעות למורה בזמן אמת. התלמידים רואים רק תכנים מאושרים, והמורה מפעיל את כל המשקפות בלחיצה.</p>
           <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="#login">כניסה למנהלים</a></div>
         </div>
         <div class="mock" aria-hidden="true">
-          <div class="mh"><span class="dot on"></span>כיתה ה׳1 · 5 משקפות מחוברות</div>
-          <div class="mg">${tiles.map(([n, t, on]) => `<div class="mc" style="${on ? '' : 'opacity:.5'}"><b>${n}</b><div class="np">${on ? '▶ ' : ''}${t}</div><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : '—'}</div>`).join('')}</div>
-          <div class="bar2"><span>▶ שלח תוכן</span><span>🔒 נעל</span><span>⌂ בית</span><span>💬 הודעה</span></div>
+          <div class="mh"><span class="dot on"></span>כיתה ה׳1 · שיעור גופים הנדסיים</div>
+          <div class="lsn"><b>🧑‍🏫 שלב 2/3</b><span class="pb"><i style="width:66%"></i></span><span class="nx">הבא ▶</span></div>
+          <div class="mg">${tiles.map(([n, t, on, q]) => `<div class="mc" style="${on ? '' : 'opacity:.5'}"><b>${n}</b><div class="np">${on ? '▶ ' : ''}${t}</div><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : '—'}${q ? ` <span class="qz">${q}</span>` : ''}</div>`).join('')}</div>
+          <div class="bar2"><span>▶ שלח תוכן</span><span>🔒 נעל</span><span>⌂ בית</span><span>🔔 זהה</span></div>
         </div>
       </section>
       <div class="strip">
-        <div><b>🛡 רק מה שאישרתם</b><span>תלמיד לא רואה שום תוכן אחר</span></div>
-        <div><b>📡 בזמן אמת</b><span>מי מחובר, מה פתוח, כמה סוללה</span></div>
-        <div><b>🥽 בדפדפן המשקפת</b><span>בלי התקנת אפליקציות</span></div>
-        <div><b>🏫 לכל בית ספר</b><span>כל מנהל רואה רק את שלו</span></div>
+        <div><b>🛡 רק מה שאישרתם</b><span>רשימה לבנה לכל בית ספר</span></div>
+        <div><b>🧑‍🏫 מערכי שיעור</b><span>כל הכיתה מתקדמת יחד</span></div>
+        <div><b>🥽 3 עולמות VR בעברית</b><span>מתמטיקה, מדע ורובוטיקה</span></div>
+        <div><b>📊 דוחות וחידונים</b><span>ציונים בזמן אמת</span></div>
       </div>
+
       <section class="sec" id="features">
-        <h2>מה המערכת נותנת לבית הספר</h2><p class="sub">נבנתה על ידי רובוכיף לשיעורי VR, מדע וטכנולוגיה בכיתה.</p>
-        <div class="feat">
-          <div><span class="ic">✅</span><h3>תכנים מאושרים בלבד</h3><p>רשימה לבנה לכל בית ספר. המשקפת מציגה ופותחת רק את מה שאושר.</p></div>
-          <div><span class="ic">🎒</span><h3>חבילות תוכן מוכנות</h3><p>פרופילים של רובוכיף לפי גיל ונושא. משייכים חבילה והתכנים מגיעים לכל המשקפות.</p></div>
-          <div><span class="ic">📡</span><h3>בקרה חיה על הכיתה</h3><p>שולחים תוכן לכל הכיתה או לתלמיד אחד, מחזירים למסך הבית ושולחים הודעות.</p></div>
-          <div><span class="ic">🔒</span><h3>נעילה ומיקוד</h3><p>נועלים את המשקפות על התוכן של השיעור. המורה פותח עם קוד אישי.</p></div>
-          <div><span class="ic">🌄</span><h3>VR, 360, סרטונים ומשחקים</h3><p>סצנות VR, סיורי 360°, סרטונים, מצגות ומשחקי למידה כמו Wordwall ו-Canva.</p></div>
-          <div><span class="ic">🔔</span><h3>זיהוי משקפות בקלות</h3><p>לחיצה אחת מציגה את שם המשקפת על המסך שלה, כדי למצוא אותה מיד בכיתה.</p></div>
+        <h2>כל מה שבית הספר צריך כדי ללמד ב-VR</h2><p class="sub">נבנתה על ידי רובוכיף, מתוך שנים של שיעורי רובוטיקה וטכנולוגיה בכיתות.</p>
+        <div class="feat">${feats.map(([ic, h, p]) => `<div><span class="ic">${ic}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+      </section>
+
+      <section class="sec" id="content">
+        <h2>תכני VR מובנים, בעברית</h2><p class="sub">עולמות תלת-ממדיים שנבנו לכיתה: לוחצים, חוקרים, ופותרים חידון. עוד תכנים בדרך.</p>
+        <div class="scn">${scenes.map(([cat, h, p, svg]) => `<div><div class="art">${svg}</div><span class="chip brand">${cat}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+      </section>
+
+      <section class="sec" id="lessons">
+        <div class="split">
+          <div>
+            <h2>מערך שיעור בלחיצה אחת</h2>
+            <p class="sub" style="margin-bottom:18px">בונים פעם אחת רצף של תכנים, ומשתמשים בו בכל כיתה. בשיעור עצמו המורה לוחץ "הבא", וכל המשקפות עוברות יחד לשלב הבא.</p>
+            <ul class="chk"><li>סרטון פתיחה, מעבדת VR וחידון סיכום ברצף אחד</li><li>תכנים שלא אושרו לבית הספר מדולגים אוטומטית</li><li>תוצאות החידון של כל תלמיד מופיעות ללוח המורה</li><li>"סיום שיעור" מחזיר את כל המשקפות למסך הבית</li></ul>
+          </div>
+          <div class="flow" aria-hidden="true">
+            ${[['🎬', 'פתיחה', 'סרטון: מה זה גוף הנדסי?'], ['🥽', 'מעבדה', 'גופים הנדסיים ב-VR'], ['🏆', 'חידון', 'מי זיהה את כל הגופים?']].map(([ic, k, t], n) =>
+              `<div class="fs ${n === 1 ? 'on' : ''}"><span class="fn">${n + 1}</span><span style="font-size:28px">${ic}</span><div><b>${k}</b><div class="muted" style="font-size:14px">${t}</div></div></div>`).join('<div class="fa">↓</div>')}
+          </div>
         </div>
       </section>
+
+      <section class="sec">
+        <div class="split">
+          <div class="rep" aria-hidden="true">
+            <div class="mh" style="margin-bottom:10px">📊 שבוע אחרון · כיתה ה׳1</div>
+            <div class="bars">${[38, 62, 45, 80, 70].map((h, k) => `<div><i style="height:${h}%"></i><span>${['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳'][k]}</span></div>`).join('')}</div>
+            <div class="kp"><div><b>4:20 שע׳</b><span>זמן שימוש</span></div><div><b>86%</b><span>הצלחה בחידונים</span></div><div><b>12</b><span>משקפות פעילות</span></div></div>
+          </div>
+          <div>
+            <h2>יודעים מה קרה בכל שיעור</h2>
+            <p class="sub">כמה זמן כל כיתה הייתה בכל תוכן, אילו תכנים הכי אהובים, ואיך התלמידים הצליחו בחידונים. הדוחות מתעדכנים לבד, ואפשר לייצא אותם לאקסל בלחיצה.</p>
+          </div>
+        </div>
+      </section>
+
       <section class="sec" id="how">
         <h2>איך מתחילים</h2><p class="sub">שלושה צעדים, בלי טכנאי.</p>
         <div class="steps">
           <div><h3>מגישים בקשת הצטרפות</h3><p>ממלאים פרטים קצרים, ורובוכיף פותחת לבית הספר חשבון עם קוד כניסה אישי.</p></div>
           <div><h3>מחברים את המשקפות</h3><p>בכל משקפת פותחים את הדפדפן ומקלידים קוד צימוד חד-פעמי. זה לוקח דקה.</p></div>
-          <div><h3>מתחילים ללמד</h3><p>בוחרים תוכן ושולחים לכיתה. המשקפות נפתחות על השיעור.</p></div>
+          <div><h3>מתחילים ללמד</h3><p>בוחרים מערך שיעור או תוכן ושולחים לכיתה. המשקפות נפתחות על השיעור.</p></div>
         </div>
       </section>
+
+      <section class="sec" id="faq">
+        <h2>שאלות נפוצות</h2>
+        <div class="faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
+      </section>
+
       <div class="band"><h2>רוצים את המערכת בבית הספר שלכם?</h2><a class="btn" href="#join" style="text-decoration:none">להגשת בקשה</a></div>
-      <div class="lp-foot">© רובוכיף · חינוך לרובוטיקה, תכנות וטכנולוגיה · robokeff.co.il</div>
+      <div class="lp-foot">© רובוכיף · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 · robokeff.co.il</div>
     </div></div>`;
   document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.go)?.scrollIntoView({behavior: 'smooth'}); });
 }
