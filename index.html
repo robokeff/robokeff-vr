@@ -1,0 +1,2025 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RoboKeff VR — מערכת מבוקרת תכנים לבתי ספר</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<script>
+  /* ===== הגדרות חיבור =====
+     להשאיר ריק = מצב הדגמה (הכול נשמר בדפדפן בלבד).
+     לחיבור אמיתי: להעתיק מ-Supabase → Project Settings → API */
+  window.RK_CONFIG = {
+    SUPABASE_URL: '',
+    SUPABASE_ANON_KEY: ''
+  };
+</script>
+<!-- הגדרות החיבור נטענות מקובץ נפרד (config.js), אם הוא קיים. בלעדיו האתר עובד במצב הדגמה -->
+<script src="config.js"></script>
+<style>
+  :root{
+    --bg:#0f1526; --panel:#172038; --panel2:#1e2946; --line:#2b3860; --text:#eef2ff; --muted:#93a0c4;
+    --brand:#ff7a1a; --brand2:#ffa45c; --ok:#2fd27a; --bad:#ff5a6a; --warn:#ffc53d; --blue:#4da3ff;
+    --r:14px;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Rubik,system-ui,Arial,sans-serif}
+  button,input,select,textarea{font:inherit;color:inherit}
+  .btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;white-space:nowrap}
+  .btn:hover{border-color:var(--muted)}
+  .btn.primary{background:var(--brand);border-color:var(--brand);color:#1a0d00;font-weight:700}
+  .btn.danger{color:var(--bad)}
+  .btn.sm{padding:5px 10px;font-size:14px}
+  .btn:disabled{opacity:.4;cursor:not-allowed}
+  input,select,textarea{background:#0c1220;border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+  label.f{display:block;margin:10px 0 4px;color:var(--muted);font-size:14px}
+  .muted{color:var(--muted)}
+  .chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--panel2);border:1px solid var(--line)}
+  .chip.brand{background:rgba(255,122,26,.15);border-color:rgba(255,122,26,.5);color:var(--brand2)}
+  .chip.blue{background:rgba(77,163,255,.12);border-color:rgba(77,163,255,.4);color:#9ccbff}
+  code.big{font-size:28px;letter-spacing:6px;background:#0c1220;padding:6px 14px;border-radius:10px;border:1px dashed var(--brand);color:var(--brand2)}
+
+  /* ---------- Admin ---------- */
+  .top{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .logo{font-weight:700;font-size:20px}.logo b{color:var(--brand)}
+  .top .sp{flex:1}
+  .demo-badge{background:var(--warn);color:#2a1d00;font-weight:700;border-radius:8px;padding:3px 10px;font-size:13px}
+  .tabs{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tab{padding:10px 16px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--muted);border:1px solid transparent;border-bottom:none;white-space:nowrap}
+  .tab.on{background:var(--panel);color:var(--text);border-color:var(--line)}
+  main{padding:20px;max-width:1400px;margin:0 auto}
+  .bar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:16px}
+  .bar select{width:auto}
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+  .stat .n{font-size:28px;font-weight:700}.stat .l{color:var(--muted);font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+  .dev{position:relative;background:var(--panel);border:2px solid var(--line);border-radius:var(--r);padding:14px;cursor:pointer;display:block;transition:.15s}
+  .dev.sel{border-color:var(--brand);box-shadow:0 0 0 3px rgba(255,122,26,.2)}
+  .dev.off{opacity:.6}
+  .dev input{position:absolute;top:12px;left:12px;width:18px;height:18px;accent-color:var(--brand)}
+  .dev .dn{font-weight:700;font-size:17px}
+  .dev .now{margin:10px 0;padding:8px 10px;background:#0c1220;border-radius:10px;font-size:14px;min-height:38px}
+  .dev .st{display:flex;gap:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
+  .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-left:5px}
+  .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
+  table{width:100%;border-collapse:collapse;background:var(--panel);border-radius:var(--r);overflow:hidden}
+  th,td{padding:10px 12px;border-bottom:1px solid var(--line);text-align:right;vertical-align:middle}
+  th{color:var(--muted);font-weight:500;font-size:14px;background:var(--panel2)}
+  td .acts{display:flex;gap:6px;flex-wrap:wrap}
+  .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
+  .card .t{font-weight:700}
+  .card .u{font-size:12px;color:var(--muted);word-break:break-all;direction:ltr;text-align:left}
+  .matrix td,.matrix th{text-align:center}.matrix td:first-child,.matrix th:first-child{text-align:right}
+  .matrix input{width:20px;height:20px;accent-color:var(--brand)}
+  .empty{padding:40px;text-align:center;color:var(--muted);background:var(--panel);border:1px dashed var(--line);border-radius:var(--r)}
+  .login{max-width:380px;margin:10vh auto;background:var(--panel);padding:28px;border-radius:18px;border:1px solid var(--line)}
+
+  .modal-bg{position:fixed;inset:0;background:rgba(5,8,16,.7);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+  .modal{background:var(--panel);border:1px solid var(--line);border-radius:18px;width:min(520px,100%);max-height:90vh;display:flex;flex-direction:column}
+  .modal.wide{width:min(980px,100%)}
+  .modal h3{margin:0;padding:16px 20px;border-bottom:1px solid var(--line)}
+  .mbody{padding:6px 20px 16px;overflow:auto}
+  .mfoot{display:flex;gap:8px;padding:12px 20px;border-top:1px solid var(--line)}
+  .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px}
+  .pick button{text-align:right;padding:12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
+  .pick button:hover{border-color:var(--brand)}
+  .preview{height:60vh;border-radius:12px;overflow:hidden;background:#000;position:relative}
+  .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:12px 18px;border-radius:12px;z-index:99}
+  .toast.bad{border-color:var(--bad);color:#ffb3bb}
+
+  /* ---------- דף נחיתה ---------- */
+  .lp{min-height:100vh;background:radial-gradient(1200px 600px at 85% -10%,rgba(255,122,26,.18),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(77,163,255,.12),transparent 60%),var(--bg)}
+  .lp-nav{display:flex;align-items:center;gap:18px;padding:16px max(5vw,16px);position:sticky;top:0;background:rgba(15,21,38,.85);backdrop-filter:blur(8px);z-index:10;border-bottom:1px solid rgba(43,56,96,.6)}
+  .lp-nav a.l{color:var(--muted);text-decoration:none}.lp-nav a.l:hover{color:var(--text)}
+  .lp-wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,16px)}
+  .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center;padding:64px 0 56px}
+  .hero h1{font-size:clamp(32px,4.6vw,52px);line-height:1.08;margin:0 0 18px;text-wrap:balance}
+  .hero h1 em{font-style:normal;color:var(--brand)}
+  .hero p.lead{font-size:19px;color:#c9d2ee;line-height:1.6;margin:0 0 28px;max-width:560px}
+  .cta{display:flex;gap:12px;flex-wrap:wrap}
+  .cta .btn{font-size:18px;padding:14px 26px;border-radius:14px;text-decoration:none}
+  .mock{background:linear-gradient(160deg,#1b2648,#131b33);border:1px solid #33446f;border-radius:22px;padding:18px;box-shadow:0 30px 80px rgba(0,0,0,.45);transform:rotate(-1.5deg)}
+  .mock .mh{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-weight:700}
+  .mock .mg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+  .mock .mc{background:#0f1730;border:1px solid #2b3860;border-radius:12px;padding:10px;font-size:13px}
+  .mock .mc b{display:block;font-size:14px;margin-bottom:6px}
+  .mock .mc .np{background:#0a1022;border-radius:8px;padding:6px;margin-bottom:6px;color:#ffc28f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mock .bar2{display:flex;gap:6px;margin-top:12px}.mock .bar2 span{flex:1;text-align:center;padding:7px;border-radius:9px;background:#22305a;font-size:12px}
+  .mock .bar2 span:first-child{background:var(--brand);color:#1a0d00;font-weight:700}
+  .strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-bottom:56px}
+  .strip div{background:rgba(23,32,56,.7);border:1px solid var(--line);border-radius:16px;padding:16px}
+  .strip b{display:block;font-size:17px;margin-bottom:4px}.strip span{color:var(--muted);font-size:14px}
+  .sec{padding:56px 0;border-top:1px solid rgba(43,56,96,.6)}
+  .sec h2{font-size:clamp(26px,3vw,36px);margin:0 0 8px}.sec p.sub{color:var(--muted);margin:0 0 28px;font-size:17px}
+  .feat{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+  .feat div{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+  .feat .ic{font-size:30px}.feat h3{margin:10px 0 6px;font-size:19px}.feat p{margin:0;color:#b8c2e0;line-height:1.55}
+  .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;counter-reset:st}
+  .steps div{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px 22px 22px 22px}
+  .steps div::before{counter-increment:st;content:counter(st);position:absolute;top:-16px;right:20px;width:36px;height:36px;border-radius:50%;background:var(--brand);color:#1a0d00;font-weight:700;display:flex;align-items:center;justify-content:center;font-size:18px}
+  .steps h3{margin:10px 0 6px}.steps p{margin:0;color:#b8c2e0;line-height:1.55}
+  .band{margin:56px 0;border-radius:24px;padding:40px;background:linear-gradient(120deg,#ff7a1a,#ff9f4a);color:#1a0d00;display:flex;align-items:center;gap:24px;flex-wrap:wrap}
+  .band h2{margin:0;font-size:clamp(24px,3vw,34px);flex:1;min-width:240px}
+  .band .btn{background:#1a0d00;color:#fff;border:none;font-size:18px;padding:14px 26px;border-radius:14px}
+  a.btn{color:var(--text)}a.btn.primary{color:#1a0d00}
+  .lp{overflow-x:clip}
+  .lp-foot{padding:26px 0 40px;color:var(--muted);font-size:14px;text-align:center}
+  .jform{max-width:640px;margin:40px auto;background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:28px}
+  .jform .row2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px}
+  .back{color:var(--muted);text-decoration:none;font-size:15px}
+  @media(max-width:860px){.hero{grid-template-columns:minmax(0,1fr);padding-top:36px}.mock{transform:none}.feat,.steps{grid-template-columns:minmax(0,1fr)}.strip{grid-template-columns:repeat(2,minmax(0,1fr))}.lp-nav a.l{display:none}}
+  @media(max-width:520px){.lp-nav{gap:8px;padding:12px}.lp-nav .demo-badge{display:none}.lp-nav .btn{padding:8px 12px;font-size:15px}.lp-nav .logo{font-size:17px}.cta .btn{flex:1;text-align:center}.band{padding:26px}.jform{padding:20px}.jform .row2{grid-template-columns:minmax(0,1fr)}.mock .mg{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+  /* ---------- Player (משקפת) ---------- */
+  .pl{position:fixed;inset:0;display:flex;flex-direction:column;background:radial-gradient(circle at 70% 0%,#24305a,#0b1020 60%)}
+  .pbar{display:flex;align-items:center;gap:16px;padding:14px 24px;background:rgba(10,15,30,.85);border-bottom:1px solid var(--line);user-select:none}
+  .plogo{font-weight:700;font-size:24px;cursor:pointer}.plogo b{color:var(--brand)}
+  .ptitle{flex:1;font-size:20px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pinfo{color:var(--muted);font-size:15px}
+  .homebtn{font-size:20px;padding:12px 26px;border-radius:14px;background:var(--brand);color:#1a0d00;border:none;font-weight:700;cursor:pointer}
+  .pstage{flex:1;position:relative;overflow:auto}
+  .pstage iframe,.pstage video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+  .pstage a-scene{position:absolute;inset:0;width:100%;height:100%}
+  .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px;padding:30px}
+  .tile{background:linear-gradient(160deg,#25335e,#18213e);border:2px solid #34467c;border-radius:22px;padding:26px 20px;cursor:pointer;text-align:center;min-height:170px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;font-size:20px;font-weight:500;transition:.15s;color:var(--text)}
+  .tile:hover{border-color:var(--brand);transform:translateY(-3px)}
+  .tile .ic{font-size:46px}
+  .tile:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  .lockban{margin:20px 30px 0;padding:14px 18px;border-radius:14px;background:rgba(255,197,61,.12);border:1px solid var(--warn);color:var(--warn);font-size:18px}
+  .pnote{position:absolute;bottom:0;left:0;right:0;background:rgba(10,15,30,.85);padding:8px 16px;font-size:14px;color:var(--muted);text-align:center;pointer-events:none}
+  .pover{position:fixed;inset:0;background:rgba(5,8,16,.8);display:flex;align-items:center;justify-content:center;z-index:60}
+  .pbox{background:var(--panel);border:2px solid var(--brand);border-radius:24px;padding:32px;max-width:640px;width:92%;text-align:center;font-size:22px}
+  .keypad{display:grid;grid-template-columns:repeat(3,90px);gap:12px;justify-content:center;margin:20px 0;direction:ltr}
+  .keypad button{height:70px;font-size:28px;border-radius:16px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
+  .pair{max-width:560px;margin:8vh auto;text-align:center;background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:36px}
+  .pair input{font-size:34px;text-align:center;letter-spacing:8px;text-transform:uppercase;direction:ltr;margin:18px 0}
+  .bigbtn{font-size:22px;padding:14px 30px;border-radius:14px}
+  .playbtn{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);z-index:5;font-size:20px;padding:14px 26px;border-radius:14px}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script type="module">
+/* =====================================================================
+   RoboKeff VR Control — קובץ אחד, שני מצבים:
+   ?mode=device  → נגן קיוסק למשקפת
+   (ברירת מחדל) → לוח ניהול למנהלים
+   ===================================================================== */
+const CFG = window.RK_CONFIG || {};
+const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
+const PARAMS = new URLSearchParams(location.search);
+const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
+const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
+const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
+const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
+
+/* ---------- עזרים ---------- */
+const $ = (s, el = document) => el.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(36).slice(2) + Date.now().toString(36));
+const nowISO = () => new Date().toISOString();
+const CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const genCode = () => Array.from({length: 6}, () => CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]).join('');
+const LS = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch {} },
+  del(k){ try { localStorage.removeItem(k); } catch {} }
+};
+const isOnline = d => d.last_seen && (Date.now() - new Date(d.last_seen).getTime() < ONLINE_MS);
+const TYPES = {
+  link:     {ic:'🌐', he:'קישור / משחק'},
+  robokeff: {ic:'🤖', he:'תוכן רובוכיף'},
+  webxr:    {ic:'🥽', he:'סצנת VR (WebXR)'},
+  image360: {ic:'🌄', he:'תמונת 360°'},
+  video360: {ic:'🎥', he:'סרטון 360°'},
+  video:    {ic:'🎬', he:'סרטון'},
+  pdf:      {ic:'📄', he:'קובץ PDF'}
+};
+// כשהעמוד רץ בתוך Claude, הכתובת של המסגרת ארוכה ומשתנה בכל גרסה — משתמשים בכתובת הקבועה של העמוד
+const IN_CLAUDE = /claudeusercontent\.com$/.test(location.hostname);
+const ARTIFACT_URL = 'https://claude.ai/artifact/2Zv2nHxR7SzMoEism5yNZF';
+const playerURL = () => IN_CLAUDE ? ARTIFACT_URL + '#device' : location.origin + location.pathname + '?mode=device';
+// קישור שפותח את הנגן ומתחבר אוטומטית עם קוד הצימוד (לבדיקה במחשב)
+const playerTestHref = code => '#device-' + code;
+
+function toast(msg, bad = false){
+  const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
+  document.body.append(t); setTimeout(() => t.remove(), 3200);
+}
+
+/* =====================================================================
+   שכבת נתונים — מצב הדגמה (בדפדפן) או Supabase
+   ===================================================================== */
+function seed(){
+  const s1 = uid(), s2 = uid();
+  const c = {
+    city: uid(), cubes: uid(), lab: uid(), geo: uid(), solar: uid(), parts: uid(), bunny: uid(), ww: uid(), rk: uid()
+  };
+  const ago = sec => new Date(Date.now() - sec * 1000).toISOString();
+  const dev = (school_id, name, classroom, extra = {}) => ({
+    id: uid(), school_id, name, classroom, pairing_code: null, device_token: uid(), kiosk_pin: '1234',
+    locked: false, last_seen: nowISO(), battery: 60 + Math.floor(Math.random() * 40),
+    current_content_id: null, current_title: null, sim: true, ...extra
+  });
+  const S0 = {
+    seq: 0,
+    schools: [
+      {id: s1, name: 'בית ספר הדגמה א׳', city: 'ירושלים'},
+      {id: s2, name: 'בית ספר הדגמה ב׳', city: 'בני ברק'}
+    ],
+    content: [
+      {id: c.geo,   school_id: null, title: 'גופים הנדסיים: מעבדת VR', type: 'webxr', url: 'builtin:geometry', category: 'מתמטיקה', description: 'מכירים 10 גופים, סופרים פאות, מקצועות וקודקודים, ופותרים חידון'},
+      {id: c.solar, school_id: null, title: 'מערכת השמש', type: 'webxr', url: 'builtin:solar', category: 'מדע', description: 'השמש ו-8 כוכבי הלכת במסלול, עובדות וחידון'},
+      {id: c.parts, school_id: null, title: 'חלקי הרובוט', type: 'webxr', url: 'builtin:robot-parts', category: 'רובוטיקה', description: 'בקר, מנוע, חיישנים וסוללה: מה כל חלק עושה, וחידון'},
+      {id: c.lab,   school_id: null, title: 'מעבדת רובוטיקה תלת-ממדית', type: 'webxr',    url: 'builtin:robot-lab', category: 'רובוטיקה', description: 'סצנת VR לדוגמה: צובעים את הרובוט'},
+      {id: c.city,  school_id: null, title: 'סיור 360: נוף עירוני',      type: 'image360', url: 'https://cdn.aframe.io/360-image-gallery-boilerplate/img/city.jpg', category: 'סיורים'},
+      {id: c.cubes, school_id: null, title: 'סיור 360: חלל קוביות',      type: 'image360', url: 'https://cdn.aframe.io/360-image-gallery-boilerplate/img/cubes.jpg', category: 'סיורים'},
+      {id: c.bunny, school_id: null, title: 'סרטון לדוגמה',              type: 'video',    url: 'https://www.w3schools.com/html/mov_bbb.mp4', category: 'סרטונים'},
+      {id: c.rk,    school_id: null, title: 'אתר רובוכיף',               type: 'robokeff', url: 'https://robokeff.co.il'},
+      {id: c.ww,    school_id: s2,   title: 'חידון Wordwall של בית הספר', type: 'link',    url: 'https://wordwall.net/'}
+    ],
+    cprofiles: [
+      {id: 'p1', name: 'חבילת VR בסיסית', description: 'סצנות VR וסיורי 360 לכל בתי הספר'},
+      {id: 'p2', name: 'חבילת סרטונים ואתרים', description: 'סרטונים ואתר רובוכיף'}
+    ],
+    pc: [
+      ...[c.geo, c.solar, c.parts, c.lab, c.city, c.cubes].map(id => ({profile_id: 'p1', content_id: id})),
+      ...[c.bunny, c.rk].map(id => ({profile_id: 'p2', content_id: id}))
+    ],
+    sp: [{school_id: s1, profile_id: 'p1'}, {school_id: s1, profile_id: 'p2'}, {school_id: s2, profile_id: 'p1'}],
+    lessons: [{id: 'l1', school_id: null, name: 'שיעור גופים הנדסיים', description: 'פתיחה, מעבדה וחידון', steps: [c.bunny, c.geo]},
+              {id: 'l2', school_id: null, name: 'מסע לחלל', description: 'סיור 360 ואז מערכת השמש', steps: [c.city, c.solar]}],
+    activity: [], quiz: [],
+    requests: [{id: 'r1', full_name: 'דנה לוי', role_title: 'רכזת טכנולוגיה', school_name: 'בית ספר הדגמה ג׳', city: 'חיפה', phone: '050-0000000', email: '', headsets: 12, message: 'נשמח להדגמה לצוות', status: 'pending', created_at: new Date().toISOString()}],
+    allowed: [
+      {school_id: s2, content_id: c.ww}
+    ],
+    devices: [
+      dev(s1, 'משקפת 01', 'כיתה ה׳1'), dev(s1, 'משקפת 02', 'כיתה ה׳1'), dev(s1, 'משקפת 03', 'כיתה ה׳1'),
+      dev(s1, 'משקפת 04', 'כיתה ו׳2', {sim: false, last_seen: ago(3600), battery: 12}),
+      dev(s1, 'משקפת 05 (אמיתית)', 'כיתה ו׳2', {sim: false, device_token: null, pairing_code: 'DEMO42', last_seen: null, battery: null}),
+      dev(s2, 'משקפת A', 'מעבדה'), dev(s2, 'משקפת B', 'מעבדה')
+    ],
+    commands: [],
+    profiles: [
+      {user_id: 'u1', full_name: 'ברוך — מנהל ראשי', role: 'super_admin', school_id: null, pin: '0000', active: true},
+      {user_id: 'u2', full_name: 'מנהלת בית ספר א׳', role: 'school_admin', school_id: s1, pin: '1111', active: true},
+      {user_id: 'u3', full_name: 'מנהל בית ספר ב׳', role: 'school_admin', school_id: s2, pin: '2222', active: true}
+    ]
+  };
+  // היסטוריה לדוגמה לדוחות: 14 ימים אחורה
+  let aid = 0;
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  for (let day = 14; day >= 1; day--) {
+    if ([5, 6].includes(new Date(Date.now() - day * 864e5).getDay())) continue; // בלי שישי-שבת
+    for (const d of S0.devices.filter(d => d.sim)) {
+      let t = Date.now() - day * 864e5 - (6 - Math.random()) * 3600e3;
+      for (let k = 0; k < 2 + Math.floor(Math.random() * 3); k++) {
+        const ct = pick(S0.content.filter(x => !x.school_id || x.school_id === d.school_id));
+        const mins = 4 + Math.random() * 18;
+        S0.activity.push({id: ++aid, device_id: d.id, school_id: d.school_id, content_id: ct.id, title: ct.title,
+          started_at: new Date(t).toISOString(), ended_at: new Date(t + mins * 60e3).toISOString()});
+        if (['builtin:geometry', 'builtin:solar', 'builtin:robot-parts'].includes(ct.url)) {
+          const total = 4 + Math.floor(Math.random() * 4);
+          S0.quiz.push({id: aid, device_id: d.id, school_id: d.school_id, content_id: ct.id, title: ct.title,
+            correct: Math.max(1, total - Math.floor(Math.random() * 3)), total, created_at: new Date(t + mins * 60e3).toISOString()});
+        }
+        t += (mins + 2) * 60e3;
+      }
+    }
+  }
+  return S0;
+}
+
+class DemoDB {
+  constructor(){
+    this.key = 'rk_vr_demo_v6'; this.listeners = new Set(); this.load();
+    try { this.bc = new BroadcastChannel('rk_vr_demo'); this.bc.onmessage = () => { this.load(); this.emit(); }; } catch {}
+  }
+  load(){
+    const raw = LS.get(this.key);
+    try { this.s = raw ? JSON.parse(raw) : null; } catch { this.s = null; }
+    if (!this.s) { this.s = this.s || seed(); LS.set(this.key, JSON.stringify(this.s)); }
+  }
+  save(){ LS.set(this.key, JSON.stringify(this.s)); try { this.bc && this.bc.postMessage(1); } catch {} this.emit(); }
+  emit(){ this.listeners.forEach(f => { try { f(); } catch {} }); }
+  reset(){ this.s = seed(); this.save(); }
+}
+
+function makeDemoApi(){
+  const db = new DemoDB();
+  const S = () => db.s;
+  const roleKey = () => LS.get('rk_demo_uid') || '';
+  const meUser = () => S().profiles.find(p => p.user_id === roleKey() && p.active) || null;
+  const me = () => { const u = meUser(); return u ? {role: u.role, school_id: u.school_id} : {role: 'none', school_id: null}; };
+  let fails = 0;
+  const pub = ({pin, ...p}) => ({...p, has_pin: !!pin});
+  const pinTaken = (pin, except) => S().profiles.some(p => p.pin === pin && p.user_id !== except);
+  const isSuper = () => me().role === 'super_admin';
+  const effAllowed = sid => {
+    const set = new Set(S().allowed.filter(a => a.school_id === sid).map(a => a.content_id));
+    const ps = S().sp.filter(x => x.school_id === sid).map(x => x.profile_id);
+    S().pc.filter(x => ps.includes(x.profile_id)).forEach(x => set.add(x.content_id));
+    return set;
+  };
+  const mine = row => isSuper() || row.school_id === me().school_id;
+  // רישום פעילות: כשהתוכן הפתוח במשקפת משתנה
+  const logActivity = (d, cid, title) => {
+    const s = S(); s.activity = s.activity || [];
+    const open = s.activity.find(a => a.device_id === d.id && !a.ended_at);
+    if ((d.current_content_id || null) !== cid || (cid && !open)) {
+      if (open) open.ended_at = nowISO();
+      if (cid) s.activity.push({id: Date.now() + Math.random(), device_id: d.id, school_id: d.school_id, content_id: cid, title, started_at: nowISO(), ended_at: null});
+    }
+  };
+  const deviceView = d => {
+    const sc = S().schools.find(s => s.id === d.school_id);
+    return {
+      device: {id: d.id, name: d.name, classroom: d.classroom, locked: d.locked, kiosk_pin: d.kiosk_pin},
+      school: sc ? {id: sc.id, name: sc.name} : null,
+      content: [...effAllowed(d.school_id)].map(id => S().content.find(c => c.id === id)).filter(Boolean)
+        .sort((a, b) => (a.category || 'ת').localeCompare(b.category || 'ת', 'he') || a.title.localeCompare(b.title, 'he')),
+      commands: S().commands.filter(c => c.device_id === d.id && !c.acked_at)
+    };
+  };
+  return {
+    demo: true, db,
+    roleKey, setRole(uid){ LS.set('rk_demo_uid', uid); db.emit(); },
+    async me(){ const u = meUser(); return u ? pub(u) : null; },
+    async signOut(){ LS.del('rk_demo_uid'); },
+    async pinLogin(pin){
+      if (fails >= 5) throw new Error('יותר מדי ניסיונות שגויים. נסה שוב בעוד 15 דקות.');
+      const u = S().profiles.find(p => p.active && p.pin === String(pin));
+      if (!u) { fails++; throw new Error(fails >= 5 ? 'קוד שגוי. הכניסה נחסמה ל-15 דקות.' : `קוד שגוי. נשארו ${5 - fails} ניסיונות.`); }
+      fails = 0; LS.set('rk_demo_uid', u.user_id);
+    },
+    users: {
+      async list(){ if (!isSuper()) throw new Error('רק מנהל-על'); return S().profiles.map(pub); },
+      async create(u){
+        if (!isSuper()) throw new Error('רק מנהל-על');
+        if (!/^\d{4}$/.test(u.pin || '')) throw new Error('הקוד חייב להיות 4 ספרות');
+        if (pinTaken(u.pin)) throw new Error('הקוד כבר בשימוש אצל משתמש אחר');
+        S().profiles.push({user_id: uid(), full_name: u.full_name, role: u.role, school_id: u.school_id || null, pin: u.pin, active: true}); db.save();
+      },
+      async update(u){
+        if (!isSuper()) throw new Error('רק מנהל-על');
+        const p = S().profiles.find(x => x.user_id === u.user_id);
+        if (u.user_id === roleKey() && ((u.role && u.role !== 'super_admin') || u.active === false)) throw new Error('אי אפשר להוריד הרשאות או להשבית את המשתמש שלך עצמך');
+        if (u.pin) { if (!/^\d{4}$/.test(u.pin)) throw new Error('הקוד חייב להיות 4 ספרות'); if (pinTaken(u.pin, u.user_id)) throw new Error('הקוד כבר בשימוש אצל משתמש אחר'); p.pin = u.pin; }
+        for (const k of ['full_name', 'role', 'active']) if (u[k] !== undefined) p[k] = u[k];
+        if ('school_id' in u) p.school_id = u.school_id || null;
+        db.save();
+      },
+      async remove(id){ if (id === roleKey()) throw new Error('אי אפשר למחוק את המשתמש שלך עצמך'); S().profiles = S().profiles.filter(p => p.user_id !== id); db.save(); }
+    },
+    async schools(){ return S().schools.filter(s => isSuper() || s.id === me().school_id); },
+    async saveSchool(x){
+      if (!isSuper()) throw new Error('אין הרשאה');
+      let id = x.id;
+      if (id) Object.assign(S().schools.find(s => s.id === id), {name: x.name, city: x.city});
+      else { id = uid(); S().schools.push({id, name: x.name, city: x.city}); }
+      db.save(); return {id};
+    },
+    async deleteSchool(id){
+      if (!isSuper()) throw new Error('אין הרשאה');
+      const s = S(); s.schools = s.schools.filter(x => x.id !== id);
+      s.devices = s.devices.filter(d => d.school_id !== id); s.allowed = s.allowed.filter(a => a.school_id !== id);
+      s.content = s.content.filter(c => c.school_id !== id); db.save();
+    },
+    async devices(){ return S().devices.filter(mine); },
+    async addDevice(d){
+      if (!mine(d)) throw new Error('אין הרשאה לבית ספר זה');
+      const row = {id: uid(), kiosk_pin: '1234', ...d, pairing_code: genCode(), device_token: null, locked: false, last_seen: null, battery: null, current_title: null, sim: false};
+      S().devices.push(row); db.save(); return row;
+    },
+    async updateDevice(id, p){ const d = S().devices.find(x => x.id === id); if (!d || !mine(d)) throw new Error('אין הרשאה'); Object.assign(d, p); db.save(); },
+    async deleteDevice(id){ S().devices = S().devices.filter(d => !(d.id === id && mine(d))); db.save(); },
+    async deleteDevices(ids){ S().devices = S().devices.filter(d => !(ids.includes(d.id) && mine(d))); db.save(); },
+    async cprofiles(){ return S().cprofiles.filter(p => isSuper() || S().sp.some(x => x.profile_id === p.id && x.school_id === me().school_id)); },
+    async profileContent(){ const vis = new Set((await this.cprofiles()).map(p => p.id)); return S().pc.filter(x => vis.has(x.profile_id)); },
+    async schoolProfiles(){ return S().sp.filter(x => isSuper() || x.school_id === me().school_id); },
+    async saveCProfile(p){
+      if (!isSuper()) throw new Error('רק מנהל-על');
+      const s = S(); let id = p.id;
+      if (id) Object.assign(s.cprofiles.find(x => x.id === id), {name: p.name, description: p.description || ''});
+      else { id = uid(); s.cprofiles.push({id, name: p.name, description: p.description || ''}); }
+      s.pc = s.pc.filter(x => x.profile_id !== id).concat(p.content_ids.map(c => ({profile_id: id, content_id: c})));
+      s.sp = s.sp.filter(x => x.profile_id !== id).concat(p.school_ids.map(sc => ({school_id: sc, profile_id: id})));
+      db.save(); return {id};
+    },
+    async deleteCProfile(id){ if (!isSuper()) throw new Error('רק מנהל-על'); const s = S(); s.cprofiles = s.cprofiles.filter(x => x.id !== id); s.pc = s.pc.filter(x => x.profile_id !== id); s.sp = s.sp.filter(x => x.profile_id !== id); db.save(); },
+    async submitJoin(r){
+      if (!r.full_name?.trim() || !r.school_name?.trim()) throw new Error('יש למלא שם ובית ספר');
+      if (!r.phone?.trim() && !r.email?.trim()) throw new Error('יש להשאיר טלפון או אימייל');
+      S().requests = S().requests || [];
+      S().requests.push({id: uid(), ...r, headsets: +r.headsets || null, status: 'pending', created_at: nowISO()}); db.save();
+    },
+    async joinRequests(){ if (!isSuper()) return []; return [...(S().requests || [])].sort((a, b) => b.created_at.localeCompare(a.created_at)); },
+    async updateJoin(id, patch){ if (!isSuper()) throw new Error('רק מנהל-על'); Object.assign(S().requests.find(r => r.id === id), patch, {handled_at: nowISO()}); db.save(); },
+    async deleteJoin(id){ if (!isSuper()) throw new Error('רק מנהל-על'); S().requests = S().requests.filter(r => r.id !== id); db.save(); },
+    async setSchoolProfile(sid, pid, on){ if (!isSuper()) throw new Error('רק מנהל-על'); const s = S(); s.sp = s.sp.filter(x => !(x.school_id === sid && x.profile_id === pid)); if (on) s.sp.push({school_id: sid, profile_id: pid}); db.save(); },
+    async repairDevice(id){
+      const d = S().devices.find(x => x.id === id); if (!d || !mine(d)) throw new Error('אין הרשאה');
+      Object.assign(d, {pairing_code: genCode(), device_token: null, sim: false, last_seen: null}); db.save(); return d.pairing_code;
+    },
+    async content(){ return S().content.filter(c => isSuper() || !c.school_id || c.school_id === me().school_id); },
+    async saveContent(c){
+      if (!isSuper()) { if (!c.school_id || c.school_id !== me().school_id) throw new Error('מנהל בית ספר יכול לערוך רק תכנים של בית הספר שלו'); }
+      let id = c.id;
+      const row = {school_id: c.school_id || null, title: c.title, type: c.type, url: c.url, description: c.description || '', open_mode: c.open_mode || 'embed', category: (c.category || '').trim() || null};
+      if (id) Object.assign(S().content.find(x => x.id === id), row); else { id = uid(); S().content.push({id, ...row}); }
+      db.save(); return {id};
+    },
+    async deleteContent(id){
+      const c = S().content.find(x => x.id === id);
+      if (!c || (!isSuper() && c.school_id !== me().school_id)) throw new Error('אין הרשאה');
+      const s = S(); s.content = s.content.filter(x => x.id !== id); s.allowed = s.allowed.filter(a => a.content_id !== id); s.pc = s.pc.filter(x => x.content_id !== id); db.save();
+    },
+    async allowedAll(){ return S().allowed.filter(a => isSuper() || a.school_id === me().school_id); },
+    async setAllowed(sid, cid, on){
+      if (!isSuper() && sid !== me().school_id) throw new Error('אין הרשאה');
+      const s = S(); s.allowed = s.allowed.filter(a => !(a.school_id === sid && a.content_id === cid));
+      if (on) s.allowed.push({school_id: sid, content_id: cid}); db.save();
+    },
+    async send(ids, type, payload = {}){
+      const vis = new Set(S().devices.filter(mine).map(d => d.id));
+      ids.filter(id => vis.has(id)).forEach(id => S().commands.push({id: ++S().seq, device_id: id, type, payload, created_at: nowISO(), acked_at: null}));
+      db.save();
+    },
+    async checkEmbed(url){ return isKnownBlocker(url) ? {embeddable: false, reason: 'ידוע שהאתר חוסם הטמעה'} : null; },
+    subscribe(fn){ db.listeners.add(fn); const t = setInterval(fn, 4000); return () => { db.listeners.delete(fn); clearInterval(t); }; },
+
+    /* --- API של המשקפת --- */
+    async pair(code){
+      db.load();
+      const d = S().devices.find(x => x.pairing_code && x.pairing_code === String(code).trim().toUpperCase());
+      if (!d) throw new Error('קוד צימוד לא תקין');
+      Object.assign(d, {pairing_code: null, device_token: uid(), last_seen: nowISO(), user_agent: navigator.userAgent, sim: false});
+      db.save(); return {token: d.device_token, device_id: d.id};
+    },
+    async sync(token, st){
+      db.load();
+      const d = S().devices.find(x => x.device_token === token);
+      if (!d) throw new Error('unpaired');
+      logActivity(d, st.content_id || null, st.title || null);
+      Object.assign(d, {last_seen: nowISO(), battery: st.battery ?? d.battery, current_content_id: st.content_id || null, current_title: st.title || null});
+      db.save(); return deviceView(d);
+    },
+    async reportQuiz(token, r){
+      const d = S().devices.find(x => x.device_token === token); if (!d) throw new Error('unpaired');
+      const q = S().quiz, last = [...q].reverse().find(x => x.device_id === d.id && x.content_id === r.content_id && Date.now() - new Date(x.created_at) < 600e3 && x.total < r.total);
+      if (last) Object.assign(last, {correct: r.correct, total: r.total, created_at: nowISO()});
+      else q.push({id: Date.now(), device_id: d.id, school_id: d.school_id, content_id: r.content_id, title: r.title, correct: r.correct, total: r.total, created_at: nowISO()});
+      d.last_quiz = `${r.correct}/${r.total}`; db.save();
+    },
+    async lessons(){ return (S().lessons || []).filter(l => isSuper() || !l.school_id || l.school_id === me().school_id); },
+    async saveLesson(l){
+      if (!isSuper() && (!l.school_id || l.school_id !== me().school_id)) throw new Error('אפשר לערוך רק שיעורים של בית הספר שלך');
+      const row = {name: l.name, description: l.description || '', school_id: l.school_id || null, steps: l.steps};
+      if (l.id) Object.assign(S().lessons.find(x => x.id === l.id), row); else S().lessons.push({id: uid(), ...row});
+      db.save();
+    },
+    async deleteLesson(id){ const l = S().lessons.find(x => x.id === id); if (!l || (!isSuper() && l.school_id !== me().school_id)) throw new Error('אין הרשאה'); S().lessons = S().lessons.filter(x => x.id !== id); db.save(); },
+    async activity(from){ return S().activity.filter(a => a.started_at >= from && (isSuper() || a.school_id === me().school_id)); },
+    async quizResults(from){ return S().quiz.filter(a => a.created_at >= from && (isSuper() || a.school_id === me().school_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
+    async notifyJoin(){},
+    async ack(token, ids){
+      const d = S().devices.find(x => x.device_token === token); if (!d) throw new Error('unpaired');
+      let last = null;
+      S().commands.forEach(c => { if (c.device_id === d.id && ids.includes(c.id)) { c.acked_at = nowISO(); if (c.type === 'lock' || c.type === 'unlock') last = c.type; } });
+      if (last) d.locked = last === 'lock';
+      db.save();
+    },
+
+    /* --- סימולציה: משקפות מדומות מגיבות לפקודות --- */
+    simTick(){
+      const s = S(); let changed = false;
+      for (const d of s.devices.filter(d => d.sim)) {
+        for (const c of s.commands.filter(c => c.device_id === d.id && !c.acked_at)) {
+          c.acked_at = nowISO();
+          if (c.type === 'open') { const ct = s.content.find(x => x.id === c.payload.content_id); if (ct) { logActivity(d, ct.id, ct.title); d.current_content_id = ct.id; d.current_title = ct.title; } }
+          if (c.type === 'home') { logActivity(d, null, null); d.current_content_id = null; d.current_title = null; }
+          if (c.type === 'lock') d.locked = true;
+          if (c.type === 'unlock') d.locked = false;
+        }
+        d.last_seen = nowISO();
+        if (Math.random() < 0.08) d.battery = Math.max(5, (d.battery ?? 90) - 1);
+        changed = true;
+      }
+      if (s.commands.length > 500) s.commands = s.commands.slice(-300);
+      if (changed) db.save();
+    }
+  };
+}
+
+async function makeSupabaseApi(){
+  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
+  const q = async p => { const {data, error} = await p; if (error) throw new Error(error.message); return data; };
+  return {
+    demo: false, sb,
+    async me(){
+      const {data: {user}} = await sb.auth.getUser(); if (!user) return null;
+      const p = await q(sb.from('vr_profiles').select('user_id, email, full_name, role, school_id, active').eq('user_id', user.id).maybeSingle());
+      return {email: user.email, role: 'pending', school_id: null, ...(p || {})};
+    },
+    signOut: () => sb.auth.signOut(),
+    async pinLogin(pin){
+      const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/vr-pin-login`, {method: 'POST',
+        headers: {'content-type': 'application/json', apikey: CFG.SUPABASE_ANON_KEY, authorization: `Bearer ${CFG.SUPABASE_ANON_KEY}`},
+        body: JSON.stringify({pin})});
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok || !d.access_token) throw new Error(d.error || 'הכניסה נכשלה');
+      await q(sb.auth.setSession({access_token: d.access_token, refresh_token: d.refresh_token}));
+    },
+    schools: () => q(sb.from('vr_schools').select('*').order('name')),
+    saveSchool: s => s.id ? q(sb.from('vr_schools').update({name: s.name, city: s.city}).eq('id', s.id).select('id').single())
+                          : q(sb.from('vr_schools').insert({name: s.name, city: s.city}).select('id').single()),
+    submitJoin: r => q(sb.rpc('vr_submit_join', {p_full_name: r.full_name, p_role: r.role_title || null, p_school: r.school_name, p_city: r.city || null,
+      p_phone: r.phone || null, p_email: r.email || null, p_headsets: +r.headsets || null, p_message: r.message || null})),
+    joinRequests: () => q(sb.from('vr_join_requests').select('*').order('created_at', {ascending: false})),
+    updateJoin: (id, patch) => q(sb.from('vr_join_requests').update({...patch, handled_at: new Date().toISOString()}).eq('id', id)),
+    deleteJoin: id => q(sb.from('vr_join_requests').delete().eq('id', id)),
+    deleteSchool: id => q(sb.from('vr_schools').delete().eq('id', id)),
+    devices: () => q(sb.from('vr_devices').select('*').order('name')),
+    addDevice: d => q(sb.from('vr_devices').insert({...d, pairing_code: genCode()}).select().single()),
+    updateDevice: (id, p) => q(sb.from('vr_devices').update(p).eq('id', id)),
+    deleteDevice: id => q(sb.from('vr_devices').delete().eq('id', id)),
+    deleteDevices: ids => q(sb.from('vr_devices').delete().in('id', ids)),
+    cprofiles: () => q(sb.from('vr_content_profiles').select('*').order('name')),
+    profileContent: () => q(sb.from('vr_profile_content').select('*')),
+    schoolProfiles: () => q(sb.from('vr_school_profiles').select('*')),
+    async saveCProfile(p){
+      const row = {name: p.name, description: p.description || null};
+      let id = p.id;
+      if (id) await q(sb.from('vr_content_profiles').update(row).eq('id', id));
+      else id = (await q(sb.from('vr_content_profiles').insert(row).select('id').single())).id;
+      await q(sb.from('vr_profile_content').delete().eq('profile_id', id));
+      if (p.content_ids.length) await q(sb.from('vr_profile_content').insert(p.content_ids.map(content_id => ({profile_id: id, content_id}))));
+      await q(sb.from('vr_school_profiles').delete().eq('profile_id', id));
+      if (p.school_ids.length) await q(sb.from('vr_school_profiles').insert(p.school_ids.map(school_id => ({profile_id: id, school_id}))));
+      return {id};
+    },
+    deleteCProfile: id => q(sb.from('vr_content_profiles').delete().eq('id', id)),
+    setSchoolProfile: (s, p, on) => on ? q(sb.from('vr_school_profiles').upsert({school_id: s, profile_id: p}))
+                                       : q(sb.from('vr_school_profiles').delete().eq('school_id', s).eq('profile_id', p)),
+    async repairDevice(id){ const code = genCode(); await q(sb.from('vr_devices').update({pairing_code: code, device_token: null}).eq('id', id)); return code; },
+    content: () => q(sb.from('vr_content').select('*').order('title')),
+    async saveContent(c){
+      const row = {school_id: c.school_id || null, title: c.title, type: c.type, url: c.url, description: c.description || null, open_mode: c.open_mode || 'embed', category: (c.category || '').trim() || null};
+      return c.id ? q(sb.from('vr_content').update(row).eq('id', c.id).select('id').single())
+                  : q(sb.from('vr_content').insert(row).select('id').single());
+    },
+    deleteContent: id => q(sb.from('vr_content').delete().eq('id', id)),
+    allowedAll: () => q(sb.from('vr_school_content').select('*')),
+    setAllowed: (s, c, on) => on ? q(sb.from('vr_school_content').upsert({school_id: s, content_id: c}))
+                                 : q(sb.from('vr_school_content').delete().eq('school_id', s).eq('content_id', c)),
+    send: (ids, type, payload = {}) => q(sb.from('vr_commands').insert(ids.map(device_id => ({device_id, type, payload})))),
+    users: (() => {
+      const call = async body => {
+        const {data, error} = await sb.functions.invoke('vr-admin-users', {body});
+        if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
+        return data;
+      };
+      return {
+        list: async () => (await call({action: 'list'})).users,
+        create: u => call({action: 'create', ...u}),
+        update: u => call({action: 'update', ...u}),
+        remove: id => call({action: 'delete', user_id: id})
+      };
+    })(),
+    async checkEmbed(url){ const {data, error} = await sb.functions.invoke('vr-check-embed', {body: {url}}); return error ? null : data; },
+    subscribe(fn){ const t = setInterval(fn, 4000); return () => clearInterval(t); },
+    pair: code => q(sb.rpc('vr_device_pair', {p_code: code, p_user_agent: navigator.userAgent})),
+    sync: (token, s) => q(sb.rpc('vr_device_sync', {p_token: token, p_battery: s.battery ?? null, p_content_id: s.content_id || null, p_title: s.title || null})),
+    ack: (token, ids) => q(sb.rpc('vr_device_ack', {p_token: token, p_ids: ids})),
+    reportQuiz: (token, r) => q(sb.rpc('vr_device_report', {p_token: token, p_content_id: r.content_id || null, p_title: r.title || null, p_correct: r.correct, p_total: r.total})),
+    lessons: () => q(sb.from('vr_lessons').select('*').order('name')),
+    saveLesson: l => { const row = {name: l.name, description: l.description || null, school_id: l.school_id || null, steps: l.steps};
+      return l.id ? q(sb.from('vr_lessons').update(row).eq('id', l.id)) : q(sb.from('vr_lessons').insert(row)); },
+    deleteLesson: id => q(sb.from('vr_lessons').delete().eq('id', id)),
+    async activity(from){ try { await sb.rpc('vr_close_stale_activity'); } catch {} return q(sb.from('vr_activity').select('*').gte('started_at', from).order('started_at').limit(20000)); },
+    quizResults: from => q(sb.from('vr_quiz_results').select('*').gte('created_at', from).order('created_at', {ascending: false}).limit(5000)),
+    async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} }
+  };
+}
+
+/* =====================================================================
+   הצגת תוכן (משותף לנגן ולתצוגה מקדימה בלוח)
+   ===================================================================== */
+let aframePromise = null;
+function loadAframe(){
+  if (window.AFRAME) return Promise.resolve();
+  if (!aframePromise) aframePromise = new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/aframe@1.6.0/dist/aframe-v1.6.0.min.js';
+    s.onload = res; s.onerror = () => rej(new Error('טעינת מנוע ה-VR נכשלה')); document.head.append(s);
+  });
+  return aframePromise;
+}
+function exitVR(root = document){ const sc = root.querySelector('a-scene'); try { if (sc && sc.is && sc.is('vr-mode')) sc.exitVR(); } catch {} }
+
+/* =====================================================================
+   סצנה מובנית: גופים הנדסיים (builtin:geometry)
+   ===================================================================== */
+// טקסט עברי ב-VR: מצויר על canvas (הגופנים המובנים של A-Frame לא תומכים בעברית)
+function registerHebrewText(){
+  if (!window.AFRAME || AFRAME.components['he-text']) return;
+  AFRAME.registerComponent('he-text', {
+    schema: {value: {default: ''}, width: {default: 1.6}, height: {default: 0.4}, size: {default: 70},
+             color: {default: '#ffffff'}, bg: {default: 'rgba(15,21,38,0.88)'}, border: {default: ''}},
+    init(){ this.draw = this.draw.bind(this); if (document.fonts?.ready) document.fonts.ready.then(this.draw); },
+    update(){ this.draw(); },
+    draw(){
+      const d = this.data, W = 1024, H = Math.max(64, Math.round(W * d.height / d.width));
+      const cv = this.cv || (this.cv = document.createElement('canvas')); cv.width = W; cv.height = H;
+      const g = cv.getContext('2d'); g.clearRect(0, 0, W, H);
+      const r = Math.min(60, H / 4);
+      g.beginPath(); g.moveTo(r, 0); g.arcTo(W, 0, W, H, r); g.arcTo(W, H, 0, H, r); g.arcTo(0, H, 0, 0, r); g.arcTo(0, 0, W, 0, r); g.closePath();
+      if (d.bg !== 'none') { g.fillStyle = d.bg; g.fill(); }
+      if (d.border) { g.lineWidth = 10; g.strokeStyle = d.border; g.stroke(); }
+      const lines = String(d.value).split('|');
+      g.fillStyle = d.color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
+      const lh = d.size * 1.3, top = H / 2 - (lines.length - 1) * lh / 2;
+      lines.forEach((ln, i) => {
+        const bold = ln.startsWith('*'); const t = bold ? ln.slice(1) : ln;
+        g.font = `${bold ? 700 : 500} ${bold ? d.size * 1.15 : d.size}px Rubik, Arial, sans-serif`;
+        g.fillText(t, W / 2, top + i * lh, W - 60);
+      });
+      if (!this.mesh) {
+        this.tex = new THREE.CanvasTexture(cv);
+        this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(d.width, d.height), new THREE.MeshBasicMaterial({map: this.tex, transparent: true}));
+        this.el.setObject3D('mesh', this.mesh);
+      } else { this.mesh.geometry.dispose(); this.mesh.geometry = new THREE.PlaneGeometry(d.width, d.height); }
+      this.tex.needsUpdate = true;
+    },
+    remove(){ this.el.removeObject3D('mesh'); this.tex?.dispose(); }
+  });
+}
+
+const SOLIDS = [
+  {id: 'cube', he: 'קובייה', prim: 'a-box', attrs: 'width="0.55" height="0.55" depth="0.55"', color: '#ff7a1a', f: 6, e: 12, v: 8,
+   info: 'כל 6 הפאות הן ריבועים שווים', vol: 'נפח = צלע × צלע × צלע'},
+  {id: 'cuboid', he: 'תיבה', prim: 'a-box', attrs: 'width="0.8" height="0.45" depth="0.4"', color: '#4da3ff', f: 6, e: 12, v: 8,
+   info: '6 פאות מלבניות, כל פאה מול פאה זהה', vol: 'נפח = אורך × רוחב × גובה'},
+  {id: 'pyramid', he: 'פירמידה מרובעת', prim: 'a-cone', attrs: 'radius-bottom="0.45" radius-top="0" height="0.7" segments-radial="4" segments-height="1"', color: '#ffc53d', f: 5, e: 8, v: 5,
+   info: 'בסיס ריבועי ו-4 פאות משולשות', vol: 'נפח = ⅓ × שטח בסיס × גובה'},
+  {id: 'prism', he: 'מנסרה משולשת', prim: 'a-cylinder', attrs: 'radius="0.4" height="0.7" segments-radial="3" segments-height="1"', color: '#2fd27a', f: 5, e: 9, v: 6,
+   info: '2 בסיסים משולשים ו-3 פאות מלבניות', vol: 'נפח = שטח בסיס × גובה'},
+  {id: 'tetra', he: 'ארבעון', prim: 'a-tetrahedron', attrs: 'radius="0.45"', color: '#c77dff', f: 4, e: 6, v: 4,
+   info: '4 פאות שהן משולשים שווי צלעות', vol: 'הגוף המשוכלל הפשוט ביותר'},
+  {id: 'octa', he: 'תמניון', prim: 'a-octahedron', attrs: 'radius="0.42"', color: '#ff5a8a', f: 8, e: 12, v: 6,
+   info: '8 פאות משולשות, כמו שתי פירמידות מודבקות', vol: 'אחד מ-5 הגופים המשוכללים'},
+  {id: 'dodeca', he: 'תריסרון', prim: 'a-dodecahedron', attrs: 'radius="0.42"', color: '#00c2c7', f: 12, e: 30, v: 20,
+   info: '12 פאות שכל אחת מהן מחומש', vol: 'אחד מ-5 הגופים המשוכללים'},
+  {id: 'cylinder', he: 'גליל', prim: 'a-cylinder', attrs: 'radius="0.32" height="0.7" segments-radial="28" segments-height="1"', color: '#8bd450', curved: '2 בסיסים עגולים ומעטפת מעוגלת',
+   info: 'אין לו קודקודים. יש לו 2 קווי מפגש מעגליים', vol: 'נפח = π × רדיוס² × גובה'},
+  {id: 'cone', he: 'חרוט', prim: 'a-cone', attrs: 'radius-bottom="0.4" radius-top="0" height="0.7" segments-radial="28" segments-height="1"', color: '#ff9f4a', curved: 'בסיס עגול אחד ומעטפת מעוגלת',
+   info: 'יש לו קודקוד אחד (החוד)', vol: 'נפח = ⅓ × π × רדיוס² × גובה'},
+  {id: 'sphere', he: 'כדור', prim: 'a-sphere', attrs: 'radius="0.38" segments-width="28" segments-height="18"', color: '#7aa2ff', curved: 'משטח מעוגל אחד בלבד',
+   info: 'כל נקודה על הכדור באותו מרחק מהמרכז', vol: 'נפח = ⁴⁄₃ × π × רדיוס³'}
+];
+const QUIZ = [
+  ['איזה גוף יש לו 6 פאות ריבועיות שוות?', 'cube'], ['איזה גוף בנוי מבסיס ריבועי ו-4 משולשים?', 'pyramid'],
+  ['לאיזה גוף אין אף פאה שטוחה?', 'sphere'], ['איזה גוף יש לו 12 פאות שהן מחומשים?', 'dodeca'],
+  ['איזה גוף יש לו 2 בסיסים משולשים?', 'prism'], ['איזה גוף יש לו בדיוק 4 פאות?', 'tetra'],
+  ['לאיזה גוף יש בסיס עגול וחוד אחד?', 'cone'], ['איזה גוף נראה כמו פחית שתייה?', 'cylinder']
+];
+
+async function buildGeometryLab(el){
+  registerHebrewText();
+  try { await document.fonts?.load('700 40px Rubik'); } catch {}
+  const N = SOLIDS.length, R = 3.1, span = 150;
+  const pos = i => { const a = (-span / 2 + i * span / (N - 1)) * Math.PI / 180; return {x: R * Math.sin(a), z: -R * Math.cos(a), rot: -a * 180 / Math.PI}; };
+  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true">
+    <a-sky color="#16204a"></a-sky>
+    <a-circle rotation="-90 0 0" radius="9" color="#22305e"></a-circle>
+    <a-ring rotation="-90 0 0" radius-inner="3.0" radius-outer="3.25" position="0 0.01 0" color="#ff7a1a" opacity="0.35"></a-ring>
+    <a-entity light="type:ambient; intensity:0.55"></a-entity>
+    <a-entity light="type:directional; intensity:0.9" position="1 4 2"></a-entity>
+    <a-entity light="type:point; intensity:0.4; color:#ffb070" position="0 2.5 -1"></a-entity>
+    <a-entity position="0 3.75 -3.8" he-text="value:*גופים הנדסיים · מעבדת VR|כוונו את הבקר לגוף ולחצו כדי ללמוד עליו; width:3.2; height:0.62; size:58; border:#ff7a1a"></a-entity>
+    <a-entity id="gInfo" position="0 2.3 -2.7" he-text="value:*בחרו גוף|ספירת פאות, מקצועות וקודקודים תופיע כאן; width:2.4; height:0.8; size:52"></a-entity>
+    ${SOLIDS.map((sd, i) => { const p = pos(i); return `
+      <a-entity position="${p.x.toFixed(3)} 0 ${p.z.toFixed(3)}" rotation="0 ${p.rot.toFixed(1)} 0">
+        <a-cylinder radius="0.32" height="0.85" position="0 0.425 0" color="#2d3b6b"></a-cylinder>
+        <a-entity position="0 1.35 0"><${sd.prim} class="clickable solid" data-id="${sd.id}" ${sd.attrs} color="${sd.color}"
+           material="flatShading:${sd.curved ? 'false' : 'true'}; roughness:0.45; metalness:0.1"
+           animation="property: rotation; to: 0 360 0; loop: true; dur: ${11000 + i * 700}; easing: linear"
+           animation__e="property: scale; to: 1.18 1.18 1.18; startEvents: mouseenter; dur: 160"
+           animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 160"></${sd.prim}></a-entity>
+        <a-entity position="0 0.62 0.33" he-text="value:${sd.he}; width:0.7; height:0.2; size:78; bg:rgba(10,15,30,0.75)"></a-entity>
+      </a-entity>`; }).join('')}
+    ${[['wire', 'שלד / מלא', -0.95], ['spin', 'עצור / סובב', 0], ['quiz', 'מצב חידון', 0.95]].map(([k, t, x]) =>
+      `<a-entity class="clickable gbtn" data-btn="${k}" position="${(x * 0.75).toFixed(2)} 0.95 -1.35" rotation="-30 0 0" he-text="value:${t}; width:0.6; height:0.18; size:80; bg:rgba(255,122,26,0.95); color:#1a0d00"
+        animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>`).join('')}
+    <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0"></a-entity>
+    <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 12"></a-entity>
+    <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 12"></a-entity>
+  </a-scene>`;
+
+  const info = el.querySelector('#gInfo');
+  const say = (v, border = '') => { info.setAttribute('he-text', 'value', v); info.setAttribute('he-text', 'border', border); };
+  let selected = null, wire = false, spinning = true, quiz = null, score = 0, asked = 0;
+  const desc = sd => sd.curved
+    ? `*${sd.he}|${sd.curved}|${sd.info}|${sd.vol}`
+    : `*${sd.he}|פאות: ${sd.f}   ·   מקצועות: ${sd.e}   ·   קודקודים: ${sd.v}|${sd.info}|${sd.vol}`;
+  const nextQ = () => {
+    const pool = QUIZ.filter(q => q !== quiz); quiz = pool[Math.floor(Math.random() * pool.length)];
+    say(`*חידון  (${score}/${asked})|${quiz[0]}|כוונו ולחצו על הגוף הנכון`, '#ffc53d');
+  };
+  el.querySelectorAll('.solid').forEach(s => s.addEventListener('click', () => {
+    const sd = SOLIDS.find(x => x.id === s.dataset.id);
+    if (selected && selected !== s) selected.setAttribute('material', 'emissive', '#000');
+    selected = s; s.setAttribute('material', 'emissive', '#333');
+    if (quiz) {
+      asked++;
+      if (sd.id === quiz[1]) { score++; say(`*✓ נכון! זה ${sd.he}|${sd.curved ? sd.curved : `פאות ${sd.f} · מקצועות ${sd.e} · קודקודים ${sd.v}`}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
+      else { const right = SOLIDS.find(x => x.id === quiz[1]); say(`*לא בדיוק: זה ${sd.he}|התשובה הנכונה: ${right.he}|השאלה הבאה בעוד רגע…`, '#ff5a6a'); }
+      document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: score, total: asked}}));
+      setTimeout(() => { if (quiz) nextQ(); }, 2600);
+    } else say(desc(sd));
+  }));
+  el.querySelectorAll('.gbtn').forEach(b => b.addEventListener('click', () => {
+    const k = b.dataset.btn;
+    if (k === 'wire') { wire = !wire; el.querySelectorAll('.solid').forEach(s => s.setAttribute('material', 'wireframe', wire));
+      say(wire ? '*מצב שלד|רואים את המקצועות והקודקודים של כל גוף|נסו לספור אותם!' : '*מצב מלא|לחצו על גוף כדי ללמוד עליו'); }
+    if (k === 'spin') { spinning = !spinning; el.querySelectorAll('.solid').forEach(s => s.components.animation?.[spinning ? 'play' : 'pause']()); }
+    if (k === 'quiz') { if (quiz) { quiz = null; say(`*החידון הסתיים|ענית נכון על ${score} מתוך ${asked}|כל הכבוד!`, '#2fd27a'); } else { score = 0; asked = 0; nextQ(); } }
+  }));
+}
+
+/* =====================================================================
+   סצנות "תצוגה": פריטים שלוחצים עליהם + חידון (מערכת השמש, חלקי הרובוט)
+   ===================================================================== */
+function registerFace(){
+  if (!window.AFRAME || AFRAME.components['rk-face']) return;
+  // שלט שתמיד פונה למצלמה
+  AFRAME.registerComponent('rk-face', {tick(){ const cam = this.el.sceneEl?.camera; if (!cam) return;
+    const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
+}
+async function buildShowcase(el, cfg){
+  registerHebrewText(); registerFace();
+  try { await document.fonts?.load('700 40px Rubik'); } catch {}
+  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true">
+    ${cfg.env}
+    <a-entity position="${cfg.titlePos}" he-text="value:*${cfg.title}|${cfg.subtitle}; width:3.4; height:0.62; size:56; border:#ff7a1a"></a-entity>
+    <a-entity id="sInfo" position="${cfg.infoPos}" he-text="value:*${cfg.hintTitle}|${cfg.hint}; width:2.7; height:0.85; size:48"></a-entity>
+    ${cfg.world}
+    <a-entity class="clickable" data-btn="quiz" position="${cfg.quizPos || '0 0.95 -1.35'}" rotation="${cfg.quizRot || '-30 0 0'}"
+      he-text="value:מצב חידון; width:0.6; height:0.18; size:80; bg:rgba(255,122,26,0.95); color:#1a0d00"
+      animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
+    <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0"></a-entity>
+    <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 20"></a-entity>
+    <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 20"></a-entity>
+  </a-scene>`;
+  const info = el.querySelector('#sInfo');
+  const say = (v, border = '') => { info.setAttribute('he-text', 'value', v); info.setAttribute('he-text', 'border', border); };
+  let quiz = null, score = 0, asked = 0;
+  const nextQ = () => { const pool = cfg.quiz.filter(q => q !== quiz); quiz = pool[Math.floor(Math.random() * pool.length)];
+    say(`*חידון  (${score}/${asked})|${quiz[0]}|כוונו ולחצו על התשובה`, '#ffc53d'); };
+  el.querySelectorAll('.item').forEach(it => it.addEventListener('click', () => {
+    const d = cfg.items.find(x => x.id === it.dataset.id); if (!d) return;
+    if (quiz) {
+      asked++;
+      if (d.id === quiz[1]) { score++; say(`*✓ נכון! ${d.he}|${d.info[0]}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
+      else { const r = cfg.items.find(x => x.id === quiz[1]); say(`*לא בדיוק: זה ${d.he}|התשובה הנכונה: ${r.he}|השאלה הבאה בעוד רגע…`, '#ff5a6a'); }
+      document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: score, total: asked}}));
+      setTimeout(() => { if (quiz) nextQ(); }, 2600);
+    } else say(`*${d.he}|${d.info.join('|')}`);
+  }));
+  el.querySelector('[data-btn=quiz]').addEventListener('click', () => {
+    if (quiz) { quiz = null; say(`*החידון הסתיים|ענית נכון על ${score} מתוך ${asked}|כל הכבוד!`, '#2fd27a'); }
+    else { score = 0; asked = 0; nextQ(); }
+  });
+}
+const hoverAnim = `animation__e="property: scale; to: 1.15 1.15 1.15; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"`;
+
+// ---------- מערכת השמש ----------
+const PLANETS = [
+  ['mercury', 'כוכב חמה', 0.11, '#b9a89a', 1.5, 6, ['הקרוב ביותר לשמש', 'שנה אחת שם = 88 ימים בלבד', 'אין לו אוויר לנשימה וגם לא ירחים']],
+  ['venus', 'נוגה', 0.19, '#e8c27a', 2.0, 9, ['כוכב הלכת החם ביותר: כ-465 מעלות', 'עטוף בעננים סמיכים', 'מסתובב סביב עצמו בכיוון הפוך']],
+  ['earth', 'כדור הארץ', 0.2, '#3f8cff', 2.6, 12, ['הבית שלנו', 'כוכב הלכת היחיד שידוע שיש בו חיים', 'שנה = 365 ימים, ויש לו ירח אחד']],
+  ['mars', 'מאדים', 0.15, '#d1553a', 3.2, 16, ['"הכוכב האדום": האדמה שלו מכילה חלודה', 'יש בו הר הגעש הגבוה ביותר במערכת השמש', 'רובוטים מהארץ חוקרים אותו עכשיו']],
+  ['jupiter', 'צדק', 0.5, '#d9a066', 4.2, 24, ['כוכב הלכת הגדול ביותר', 'ענק גזים, אין לו קרקע לעמוד עליה', 'הכתם האדום שלו הוא סערה ענקית']],
+  ['saturn', 'שבתאי', 0.42, '#e6cf8f', 5.3, 30, ['מפורסם בזכות הטבעות שלו', 'הטבעות עשויות קרח ואבנים', 'ענק גזים קל כל כך שהיה צף על מים']],
+  ['uranus', 'אורנוס', 0.3, '#8fe0e6', 6.2, 38, ['מסתובב "על הצד", כמעט שוכב', 'ענק קרח בצבע תכלת', 'קר מאוד: יותר ממינוס 200 מעלות']],
+  ['neptune', 'נפטון', 0.29, '#4a6dff', 7.0, 46, ['כוכב הלכת הרחוק ביותר מהשמש', 'יש בו את הרוחות החזקות ביותר', 'שנה אחת שם = 165 שנים שלנו']]
+];
+const SOLAR = {
+  title: 'מערכת השמש', subtitle: 'כוונו את הבקר לכוכב לכת ולחצו כדי ללמוד עליו',
+  hintTitle: 'בחרו כוכב לכת', hint: 'או לחצו על השמש',
+  titlePos: '0 4.7 -9', infoPos: '0 3.0 -3.3', quizPos: '0 0.9 -1.4',
+  env: `<a-sky color="#03040d"></a-sky>
+    ${Array.from({length: 160}, () => { const a = Math.random() * Math.PI * 2, e = Math.random() * 1.3 - 0.2, r = 40;
+      return `<a-sphere radius="${(0.05 + Math.random() * 0.1).toFixed(2)}" color="#ffffff" material="shader:flat" position="${(r * Math.cos(e) * Math.sin(a)).toFixed(1)} ${(r * Math.sin(e)).toFixed(1)} ${(r * Math.cos(e) * Math.cos(a)).toFixed(1)}"></a-sphere>`; }).join('')}
+    <a-entity light="type:ambient; intensity:0.25"></a-entity>`,
+  world: `<a-entity position="0 1.2 -9">
+      <a-sphere class="clickable item" data-id="sun" radius="0.95" color="#ffcc33" material="shader:flat" ${hoverAnim}></a-sphere>
+      <a-entity light="type:point; intensity:2.2; distance:40; decay:1" position="0 0 0"></a-entity>
+      ${PLANETS.map(([id, he, r, col, orbit, dur]) => `
+        <a-ring rotation="-90 0 0" radius-inner="${orbit - 0.01}" radius-outer="${orbit + 0.01}" color="#4b5a8a" material="shader:flat; side:double; opacity:0.6"></a-ring>
+        <a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: ${dur * 1000}; easing: linear" rotation="0 ${Math.floor(Math.random() * 360)} 0">
+          <a-entity position="${orbit} 0 0">
+            <a-sphere class="clickable item" data-id="${id}" radius="${r}" color="${col}" segments-width="32" segments-height="20" ${hoverAnim}></a-sphere>
+            ${id === 'saturn' ? `<a-ring rotation="-70 0 0" radius-inner="${r * 1.3}" radius-outer="${r * 2.1}" color="#d8c48a" material="side:double; opacity:0.8"></a-ring>` : ''}
+            <a-entity rk-face position="0 ${r + 0.28} 0" he-text="value:${he}; width:0.9; height:0.24; size:80; bg:rgba(10,15,30,0.7)"></a-entity>
+          </a-entity>
+        </a-entity>`).join('')}
+    </a-entity>`,
+  items: [{id: 'sun', he: 'השמש', info: ['כוכב: כדור ענק של גז בוער', 'כל כוכבי הלכת מקיפים אותה', 'אפשר להכניס בתוכה יותר ממיליון כדורי ארץ']},
+          ...PLANETS.map(([id, he, , , , , info]) => ({id, he, info}))],
+  quiz: [['איזה כוכב לכת הוא הגדול ביותר?', 'jupiter'], ['איזה כוכב לכת הכי קרוב לשמש?', 'mercury'], ['איזה כוכב נקרא "הכוכב האדום"?', 'mars'],
+         ['לאיזה כוכב לכת יש טבעות מפורסמות?', 'saturn'], ['על איזה כוכב לכת אנחנו גרים?', 'earth'], ['איזה כוכב לכת הוא החם ביותר?', 'venus'],
+         ['איזה כוכב לכת הכי רחוק מהשמש?', 'neptune'], ['איזה כוכב לכת מסתובב "על הצד"?', 'uranus'], ['מה נמצא במרכז מערכת השמש?', 'sun']]
+};
+
+// ---------- חלקי הרובוט ----------
+const PART = (id, x, inner) => `<a-entity position="${x} 1.0 -1.65"><a-entity class="clickable item" data-id="${id}" scale="1.25 1.25 1.25" ${hoverAnim}>${inner}</a-entity></a-entity>`;
+const PARTS_DEF = [
+  ['controller', 'בקר', -1.05, `<a-box width="0.36" height="0.05" depth="0.26" color="#1f8a4c"></a-box><a-box position="-0.05 0.04 0" width="0.12" height="0.03" depth="0.12" color="#111"></a-box><a-box position="0.11 0.035 0.07" width="0.06" height="0.02" depth="0.05" color="#c0c0c0"></a-box><a-box position="0.11 0.035 -0.07" width="0.05" height="0.03" depth="0.06" color="#222"></a-box>`,
+   ['המוח של הרובוט', 'מריץ את התוכנית שכתבנו ומחליט מה לעשות', 'מקבל מידע מהחיישנים ונותן פקודות למנועים']],
+  ['motor', 'מנוע', -0.7, `<a-cylinder radius="0.07" height="0.2" rotation="0 0 90" color="#8a93a6"></a-cylinder><a-cylinder radius="0.012" height="0.08" rotation="0 0 90" position="0.14 0 0" color="#ddd"></a-cylinder>`,
+   ['הופך חשמל לתנועה', 'מסובב גלגלים, זרועות ומדחפים', 'הבקר קובע כמה מהר ולאיזה כיוון']],
+  ['wheel', 'גלגל', -0.35, `<a-torus radius="0.1" radius-tubular="0.035" color="#222" segments-tubular="32"></a-torus><a-cylinder radius="0.07" height="0.05" rotation="90 0 0" color="#ff7a1a"></a-cylinder>`,
+   ['מעביר את תנועת המנוע לרצפה', 'גלגלים גדולים = יותר מהירות', 'שני גלגלים שמסתובבים שונה = הרובוט פונה']],
+  ['ultrasonic', 'חיישן מרחק', 0, `<a-box width="0.22" height="0.08" depth="0.03" color="#2a6df4"></a-box><a-cylinder radius="0.03" height="0.04" rotation="90 0 0" position="-0.055 0 0.03" color="#c9ced8"></a-cylinder><a-cylinder radius="0.03" height="0.04" rotation="90 0 0" position="0.055 0 0.03" color="#c9ced8"></a-cylinder>`,
+   ['שולח צליל ומקשיב להד שלו', 'לפי הזמן שעבר הוא יודע כמה רחוק המכשול', 'כמו עטלף או דולפין']],
+  ['color', 'חיישן אור וצבע', 0.35, `<a-box width="0.1" height="0.1" depth="0.1" color="#e8e8e8"></a-box><a-sphere radius="0.025" position="0 -0.05 0.03" color="#ff3355" material="emissive:#ff3355; emissiveIntensity:0.8"></a-sphere>`,
+   ['מזהה כמה אור יש ואיזה צבע', 'בעזרתו רובוט יכול לעקוב אחרי קו שחור', 'אפשר לתכנת: "כשרואים אדום, עוצרים"']],
+  ['touch', 'חיישן מגע', 0.7, `<a-box width="0.1" height="0.08" depth="0.08" color="#e8e8e8"></a-box><a-cylinder radius="0.03" height="0.04" rotation="90 0 0" position="0 0 0.05" color="#e53935"></a-cylinder>`,
+   ['מרגיש כשלוחצים עליו', 'למשל כשהרובוט נתקע בקיר', 'יש לו רק שני מצבים: לחוץ או לא לחוץ']],
+  ['battery', 'סוללה', 1.05, `<a-cylinder radius="0.05" height="0.22" rotation="0 0 90" color="#2e7d32"></a-cylinder><a-cylinder radius="0.02" height="0.03" rotation="0 0 90" position="0.125 0 0" color="#ccc"></a-cylinder>`,
+   ['מספקת את האנרגיה לכל החלקים', 'בלי סוללה טעונה שום דבר לא זז', 'יש לה צד פלוס וצד מינוס']]
+];
+const PARTS = {
+  title: 'חלקי הרובוט', subtitle: 'כוונו ולחצו על חלק כדי לגלות מה הוא עושה',
+  hintTitle: 'בחרו חלק מהשולחן', hint: 'כל רובוט בנוי מבקר, מנועים, חיישנים ומקור אנרגיה',
+  titlePos: '0 3.75 -4.2', infoPos: '0 2.35 -2.9', quizPos: '-1.05 1.55 -1.15', quizRot: '0 40 0',
+  env: `<a-sky color="#1a2340"></a-sky><a-plane rotation="-90 0 0" width="20" height="20" color="#2a3556"></a-plane>
+    <a-entity light="type:ambient; intensity:0.6"></a-entity><a-entity light="type:directional; intensity:0.8" position="1 4 2"></a-entity>
+    <a-box position="0 0.45 -1.65" width="2.8" height="0.9" depth="0.7" color="#7a5a3a"></a-box>`,
+  world: PARTS_DEF.map(([id, he, x, inner]) => PART(id, x, inner) +
+    `<a-entity position="${x} 1.28 -1.65" rk-face he-text="value:${he}; width:0.42; height:0.12; size:72; bg:rgba(10,15,30,0.75)"></a-entity>`).join(''),
+  items: PARTS_DEF.map(([id, he, , , info]) => ({id, he, info})),
+  quiz: [['איזה חלק הוא "המוח" של הרובוט?', 'controller'], ['איזה חלק הופך חשמל לתנועה?', 'motor'], ['איזה חיישן יודע כמה רחוק הקיר?', 'ultrasonic'],
+         ['בעזרת איזה חיישן רובוט עוקב אחרי קו?', 'color'], ['איזה חיישן מרגיש התנגשות?', 'touch'], ['מה נותן אנרגיה לכל החלקים?', 'battery'], ['איזה חלק נוגע ברצפה ומזיז את הרובוט?', 'wheel']]
+};
+
+const ROBOT_LAB = `
+<a-scene embedded loading-screen="enabled:false" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true">
+  <a-sky color="#1b2440"></a-sky>
+  <a-plane rotation="-90 0 0" width="30" height="30" color="#2c3a5e"></a-plane>
+  <a-entity light="type:ambient; intensity:0.6"></a-entity>
+  <a-entity light="type:directional; intensity:0.9" position="2 4 1"></a-entity>
+  <a-entity position="0 0 -3" animation="property: rotation; to: 0 360 0; loop: true; dur: 14000; easing: linear">
+    <a-box class="rb" position="0 1 0" width="1" height="1.2" depth="0.6" color="#ff7a1a"></a-box>
+    <a-box class="rb" position="0 1.95 0" width="0.7" height="0.6" depth="0.5" color="#ff7a1a"></a-box>
+    <a-sphere position="-0.15 2 0.26" radius="0.07" color="#ffffff"></a-sphere>
+    <a-sphere position="0.15 2 0.26" radius="0.07" color="#ffffff"></a-sphere>
+    <a-cylinder position="0 2.4 0" radius="0.03" height="0.3" color="#cccccc"></a-cylinder>
+    <a-sphere position="0 2.58 0" radius="0.07" color="#ff3333" animation="property: material.color; to: #33ff66; dir: alternate; loop: true; dur: 700"></a-sphere>
+    <a-box class="rb" position="-0.7 1.1 0" width="0.2" height="0.8" depth="0.2" color="#ff7a1a"></a-box>
+    <a-box class="rb" position="0.7 1.1 0" width="0.2" height="0.8" depth="0.2" color="#ff7a1a"></a-box>
+    <a-cylinder position="-0.4 0.25 0" radius="0.25" height="0.15" rotation="0 0 90" color="#222"></a-cylinder>
+    <a-cylinder position="0.4 0.25 0" radius="0.25" height="0.15" rotation="0 0 90" color="#222"></a-cylinder>
+  </a-entity>
+  <a-box class="clickable" data-c="#ff7a1a" position="-1.8 1.2 -2.2" width=".4" height=".4" depth=".4" color="#ff7a1a" animation__e="property: scale; to: 1.25 1.25 1.25; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"></a-box>
+  <a-box class="clickable" data-c="#4da3ff" position="-1.2 1.2 -2.2" width=".4" height=".4" depth=".4" color="#4da3ff" animation__e="property: scale; to: 1.25 1.25 1.25; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"></a-box>
+  <a-box class="clickable" data-c="#2fd27a" position="1.2 1.2 -2.2" width=".4" height=".4" depth=".4" color="#2fd27a" animation__e="property: scale; to: 1.25 1.25 1.25; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"></a-box>
+  <a-box class="clickable" data-c="#c77dff" position="1.8 1.2 -2.2" width=".4" height=".4" depth=".4" color="#c77dff" animation__e="property: scale; to: 1.25 1.25 1.25; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"></a-box>
+  <a-text value="Point and click a color to paint the robot" position="0 3.3 -3" align="center" color="#ffffff" width="5"></a-text>
+  <a-entity camera look-controls position="0 1.6 0"></a-entity>
+  <a-entity laser-controls="hand: right" raycaster="objects: .clickable"></a-entity>
+  <a-entity laser-controls="hand: left" raycaster="objects: .clickable"></a-entity>
+</a-scene>`;
+
+/* ---------- המרת קישורים לקישור הטמעה (embed) ----------
+   מקבל גם קוד הטמעה מלא (<iframe src="...">) ומחלץ ממנו את הכתובת */
+function extractSrc(s){
+  const m = String(s || '').match(/<iframe[^>]*\ssrc=["']([^"']+)["']/i);
+  return (m ? m[1] : String(s || '')).trim().replace(/&amp;/g, '&');
+}
+function toEmbedUrl(raw){
+  const u = extractSrc(raw); let x;
+  try { x = new URL(u); } catch { return u; }
+  const h = x.hostname.replace(/^(www|m)\./, ''), path = x.pathname;
+  if (h === 'youtube.com' && path === '/watch' && x.searchParams.get('v')) return `https://www.youtube.com/embed/${x.searchParams.get('v')}`;
+  if (h === 'youtube.com' && path.startsWith('/shorts/')) return `https://www.youtube.com/embed/${path.split('/')[2]}`;
+  if (h === 'youtu.be') return `https://www.youtube.com/embed/${path.slice(1)}`;
+  if (h === 'vimeo.com' && /^\/\d+/.test(path)) return `https://player.vimeo.com/video/${path.split('/')[1]}`;
+  if (h === 'docs.google.com') {
+    if (/\/presentation\/d\//.test(path)) return u.replace(/\/(edit|pub|present)([?#].*)?$/, '/embed');
+    if (/\/forms\/d\//.test(path)) { x.searchParams.set('embedded', 'true'); return x.toString(); }
+    if (/\/(document|spreadsheets)\/d\//.test(path)) return u.replace(/\/(edit|view)([?#].*)?$/, '/preview');
+  }
+  if (h === 'drive.google.com' && /\/file\/d\//.test(path)) return u.replace(/\/(view|edit)([?#].*)?$/, '/preview');
+  if (h === 'canva.com' && /\/design\/[^/]+\/[^/]+\/view$/.test(path) && !x.searchParams.has('embed')) return u.replace(/(\/view)([?#].*)?$/, '$1?embed');
+  return u;
+}
+// אתרים שידוע שחוסמים הטמעה → מוצע להם "חלון מלא"
+const KNOWN_BLOCKERS = ['gimkit.com'];
+const isKnownBlocker = u => { try { const h = new URL(u).hostname.replace(/^www\./, ''); return KNOWN_BLOCKERS.some(b => h === b || h.endsWith('.' + b)); } catch { return false; } };
+
+async function renderContent(c, el, opts = {}){
+  exitVR(el); el.innerHTML = '';
+  const u = toEmbedUrl(c.url || '');
+  try {
+    if (c.type === 'webxr' && u === 'builtin:geometry') {
+      await loadAframe(); await buildGeometryLab(el);
+    } else if (c.type === 'webxr' && u === 'builtin:solar') {
+      await loadAframe(); await buildShowcase(el, SOLAR);
+    } else if (c.type === 'webxr' && u === 'builtin:robot-parts') {
+      await loadAframe(); await buildShowcase(el, PARTS);
+    } else if (c.type === 'webxr' && u === 'builtin:robot-lab') {
+      await loadAframe(); el.innerHTML = ROBOT_LAB;
+      el.querySelectorAll('.clickable').forEach(b => b.addEventListener('click', () =>
+        el.querySelectorAll('.rb').forEach(p => p.setAttribute('color', b.dataset.c))));
+    } else if (c.type === 'image360') {
+      await loadAframe();
+      el.innerHTML = `<a-scene embedded loading-screen="enabled:false">
+        <a-assets timeout="20000"><img id="sky360" src="${esc(u)}" crossorigin="anonymous"></a-assets>
+        <a-sky src="#sky360" rotation="0 -90 0"></a-sky>
+        <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0"></a-entity></a-scene>`;
+    } else if (c.type === 'video360') {
+      await loadAframe();
+      el.innerHTML = `<a-scene embedded loading-screen="enabled:false">
+        <a-assets timeout="20000"><video id="v360" src="${esc(u)}" crossorigin="anonymous" loop playsinline webkit-playsinline muted autoplay></video></a-assets>
+        <a-videosphere src="#v360" rotation="0 -90 0"></a-videosphere>
+        <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0"></a-entity></a-scene>
+        <button class="btn primary playbtn">▶ הפעלה עם קול</button>`;
+      const b = el.querySelector('.playbtn');
+      b.onclick = () => { const v = el.querySelector('#v360'); v.muted = false; v.play(); b.remove(); };
+    } else if (c.open_mode === 'window' && ['link', 'robokeff', 'pdf'].includes(c.type)) {
+      // אתר שחוסם הטמעה: נפתח בחלון נפרד. פתיחה אוטומטית רק אחרי לחיצה (הדפדפן חוסם חלונות קופצים)
+      el.innerHTML = `<div class="pair" style="margin-top:6vh"><div style="font-size:54px">🔗</div>
+        <p style="font-size:22px">${esc(c.title)}</p><p class="muted">התוכן הזה נפתח בחלון נפרד.<br>בסיום חוזרים לכאן.</p>
+        <button class="btn primary bigbtn" data-win>פתח את התוכן</button></div>`;
+      const go = () => opts.onWindow ? opts.onWindow(u) : window.open(u, '_blank');
+      el.querySelector('[data-win]').onclick = go;
+      if (opts.gesture) go();
+    } else if (c.type === 'video' && !/youtube\.com\/embed|player\.vimeo\.com/.test(u)) {
+      el.innerHTML = `<video src="${esc(u)}" controls autoplay playsinline></video>`;
+    } else {
+      el.innerHTML = `<iframe src="${esc(u)}" allow="xr-spatial-tracking; fullscreen; autoplay; accelerometer; gyroscope; camera; microphone" allowfullscreen referrerpolicy="no-referrer-when-downgrade"></iframe>
+        ${opts.admin && (c.type === 'link' || c.type === 'robokeff') ? '<div class="pnote">נשאר ריק? האתר חוסם הטמעה. הדבק קוד הטמעה (embed) או בחר "חלון מלא" בעריכת התוכן.</div>' : ''}`;
+    }
+  } catch (e) {
+    el.innerHTML = `<div class="empty" style="margin:30px">שגיאה בטעינת התוכן: ${esc(e.message)}</div>`;
+  }
+}
+
+/* =====================================================================
+   לוח ניהול
+   ===================================================================== */
+let api;
+const st = {tab: 'live', school: 'all', klass: 'all', sel: new Set(), dsel: new Set(), me: null,
+            data: {schools: [], devices: [], content: [], allowed: [], cprofiles: [], pc: [], sp: [], requests: [], lessons: []}, lesson: null};
+// תכנים מותרים לבית ספר = מהפרופילים שלו + תוספות ישירות
+const schoolProfIds = sid => st.data.sp.filter(x => x.school_id === sid).map(x => x.profile_id);
+function allowedSet(sid){
+  const set = new Set(st.data.allowed.filter(a => a.school_id === sid).map(a => a.content_id));
+  const ps = schoolProfIds(sid); st.data.pc.filter(x => ps.includes(x.profile_id)).forEach(x => set.add(x.content_id));
+  return set;
+}
+const viaProfiles = (sid, cid) => schoolProfIds(sid).map(pid => st.data.cprofiles.find(p => p.id === pid))
+  .filter(p => p && st.data.pc.some(x => x.profile_id === p.id && x.content_id === cid));
+
+function modal({title, body, okText = 'שמור', onOk, wide = false, noFoot = false}){
+  const w = document.createElement('div'); w.className = 'modal-bg';
+  w.innerHTML = `<div class="modal ${wide ? 'wide' : ''}"><h3>${esc(title)}</h3>
+    <div class="mbody"><form onsubmit="return false">${body}</form></div>
+    ${noFoot ? '' : `<div class="mfoot">${onOk ? `<button class="btn primary" data-ok>${esc(okText)}</button>` : ''}<button class="btn" data-x>סגור</button></div>`}</div>`;
+  document.body.append(w);
+  const close = () => { exitVR(w); w.remove(); };
+  w.addEventListener('click', e => { if (e.target === w || e.target.closest('[data-x]')) close(); });
+  const ok = w.querySelector('[data-ok]');
+  if (ok) ok.onclick = async () => {
+    const form = w.querySelector('form'); if (!form.reportValidity()) return;
+    const f = Object.fromEntries(new FormData(form));
+    ok.disabled = true;
+    try { if ((await onOk(f, w)) !== false) close(); } catch (e) { toast(e.message, true); }
+    ok.disabled = false;
+  };
+  const first = w.querySelector('input,select,textarea'); if (first) setTimeout(() => first.focus(), 50);
+  return {el: w, close};
+}
+const confirmBox = text => new Promise(res => {
+  const m = modal({title: 'אישור', body: `<p>${esc(text)}</p>`, okText: 'כן, המשך', onOk: () => { res(true); }});
+  m.el.querySelector('[data-x]').addEventListener('click', () => res(false));
+});
+
+const isSuper = () => st.me?.role === 'super_admin';
+const schoolName = id => st.data.schools.find(s => s.id === id)?.name || '—';
+const schoolOpts = (sel, withAll = false) =>
+  (withAll ? `<option value="all">כל בתי הספר</option>` : '') +
+  st.data.schools.map(s => `<option value="${s.id}" ${s.id === sel ? 'selected' : ''}>${esc(s.name)}</option>`).join('');
+
+async function loadAll(){
+  const soft = p => p.catch(() => []); // לפני שהטבלאות החדשות קיימות — לא להפיל את הלוח
+  const [schools, devices, content, allowed, cprofiles, pc, sp] = await Promise.all([api.schools(), api.devices(), api.content(), api.allowedAll(),
+    soft(api.cprofiles()), soft(api.profileContent()), soft(api.schoolProfiles())]);
+  const requests = isSuper() ? await soft(api.joinRequests()) : [];
+  const lessons = await soft(api.lessons());
+  st.data = {schools, devices, content, allowed, cprofiles, pc, sp, requests, lessons};
+  if (st.school !== 'all' && !schools.some(s => s.id === st.school)) st.school = 'all';
+  if (!isSuper() && schools[0]) st.school = schools[0].id;
+}
+
+async function startAdmin(){
+  api = DEMO ? makeDemoApi() : await makeSupabaseApi();
+  st.me = await api.me();
+  if (!st.me) {
+    const route = () => { const h = location.hash; if (h === '#login') renderLogin(); else if (h === '#join') renderJoin(); else renderLanding(); window.scrollTo(0, 0); };
+    window.addEventListener('hashchange', route); return route();
+  }
+  if (st.me.role === 'pending' || st.me.active === false) return renderPending();
+  await loadAll(); renderShell(); renderMain();
+  let pending = false;
+  api.subscribe(async () => {
+    if (pending) return; pending = true;
+    try {
+      const before = (st.data.requests || []).filter(r => r.status === 'pending').length;
+      await loadAll();
+      const after = (st.data.requests || []).filter(r => r.status === 'pending').length;
+      if (isSuper() && after > before) notifyNewRequest(after - before);
+      if (['live', 'devices'].includes(st.tab) && !document.querySelector('.modal-bg')) renderMain();
+    }
+    catch {} finally { pending = false; }
+  });
+  if (api.demo) setInterval(() => { if (!document.hidden) api.simTick(); }, 2500);
+}
+
+function lpNav(){
+  return `<nav class="lp-nav"><a href="#" class="logo" style="text-decoration:none;color:var(--text)">Robo<b>Keff</b> VR</a>
+    <a class="l" href="#" data-go="features">יתרונות</a><a class="l" href="#" data-go="how">איך זה עובד</a>
+    <div style="flex:1"></div>${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
+    <a class="btn" href="#login" style="text-decoration:none">התחברות</a><a class="btn primary" href="#join" style="text-decoration:none">הצטרפות</a></nav>`;
+}
+function renderLanding(){
+  document.onkeydown = null;
+  const tiles = [['משקפת 01', 'מעבדת רובוטיקה', 1], ['משקפת 02', 'סיור 360: מערת הנטיפים', 1], ['משקפת 03', 'מעבדת רובוטיקה', 1],
+                 ['משקפת 04', 'מסך הבית', 1], ['משקפת 05', 'סרטון: איך רובוט רואה', 1], ['משקפת 06', 'לא מחוברת', 0]];
+  $('#app').innerHTML = `<div class="lp">${lpNav()}
+    <div class="lp-wrap">
+      <section class="hero">
+        <div>
+          <span class="chip brand" style="margin-bottom:16px">רובוכיף · חינוך טכנולוגי מאז 2007</span>
+          <h1>כל משקפות ה-VR של בית הספר, <em>בשליטה ממסך אחד</em></h1>
+          <p class="lead">שולחים לתלמידים רק תכנים מאושרים, רואים בכל רגע מה פתוח בכל משקפת, ומפעילים כיתה שלמה בלחיצה אחת. בלי התקנות ובלי כבלים.</p>
+          <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="#login">כניסה למנהלים</a></div>
+        </div>
+        <div class="mock" aria-hidden="true">
+          <div class="mh"><span class="dot on"></span>כיתה ה׳1 · 5 משקפות מחוברות</div>
+          <div class="mg">${tiles.map(([n, t, on]) => `<div class="mc" style="${on ? '' : 'opacity:.5'}"><b>${n}</b><div class="np">${on ? '▶ ' : ''}${t}</div><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : '—'}</div>`).join('')}</div>
+          <div class="bar2"><span>▶ שלח תוכן</span><span>🔒 נעל</span><span>⌂ בית</span><span>💬 הודעה</span></div>
+        </div>
+      </section>
+      <div class="strip">
+        <div><b>🛡 רק מה שאישרתם</b><span>תלמיד לא רואה שום תוכן אחר</span></div>
+        <div><b>📡 בזמן אמת</b><span>מי מחובר, מה פתוח, כמה סוללה</span></div>
+        <div><b>🥽 בדפדפן המשקפת</b><span>בלי התקנת אפליקציות</span></div>
+        <div><b>🏫 לכל בית ספר</b><span>כל מנהל רואה רק את שלו</span></div>
+      </div>
+      <section class="sec" id="features">
+        <h2>מה המערכת נותנת לבית הספר</h2><p class="sub">נבנתה על ידי רובוכיף לשיעורי VR, מדע וטכנולוגיה בכיתה.</p>
+        <div class="feat">
+          <div><span class="ic">✅</span><h3>תכנים מאושרים בלבד</h3><p>רשימה לבנה לכל בית ספר. המשקפת מציגה ופותחת רק את מה שאושר.</p></div>
+          <div><span class="ic">🎒</span><h3>חבילות תוכן מוכנות</h3><p>פרופילים של רובוכיף לפי גיל ונושא. משייכים חבילה והתכנים מגיעים לכל המשקפות.</p></div>
+          <div><span class="ic">📡</span><h3>בקרה חיה על הכיתה</h3><p>שולחים תוכן לכל הכיתה או לתלמיד אחד, מחזירים למסך הבית ושולחים הודעות.</p></div>
+          <div><span class="ic">🔒</span><h3>נעילה ומיקוד</h3><p>נועלים את המשקפות על התוכן של השיעור. המורה פותח עם קוד אישי.</p></div>
+          <div><span class="ic">🌄</span><h3>VR, 360, סרטונים ומשחקים</h3><p>סצנות VR, סיורי 360°, סרטונים, מצגות ומשחקי למידה כמו Wordwall ו-Canva.</p></div>
+          <div><span class="ic">🔔</span><h3>זיהוי משקפות בקלות</h3><p>לחיצה אחת מציגה את שם המשקפת על המסך שלה, כדי למצוא אותה מיד בכיתה.</p></div>
+        </div>
+      </section>
+      <section class="sec" id="how">
+        <h2>איך מתחילים</h2><p class="sub">שלושה צעדים, בלי טכנאי.</p>
+        <div class="steps">
+          <div><h3>מגישים בקשת הצטרפות</h3><p>ממלאים פרטים קצרים, ורובוכיף פותחת לבית הספר חשבון עם קוד כניסה אישי.</p></div>
+          <div><h3>מחברים את המשקפות</h3><p>בכל משקפת פותחים את הדפדפן ומקלידים קוד צימוד חד-פעמי. זה לוקח דקה.</p></div>
+          <div><h3>מתחילים ללמד</h3><p>בוחרים תוכן ושולחים לכיתה. המשקפות נפתחות על השיעור.</p></div>
+        </div>
+      </section>
+      <div class="band"><h2>רוצים את המערכת בבית הספר שלכם?</h2><a class="btn" href="#join" style="text-decoration:none">להגשת בקשה</a></div>
+      <div class="lp-foot">© רובוכיף · חינוך לרובוטיקה, תכנות וטכנולוגיה · robokeff.co.il</div>
+    </div></div>`;
+  document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.go)?.scrollIntoView({behavior: 'smooth'}); });
+}
+function renderJoin(){
+  document.onkeydown = null;
+  $('#app').innerHTML = `<div class="lp">${lpNav()}<div class="lp-wrap"><div class="jform" id="jf">
+    <a class="back" href="#">→ חזרה לדף הבית</a>
+    <h2 style="margin:10px 0 4px">בקשת הצטרפות</h2>
+    <p class="muted" style="margin:0 0 8px">הבקשה מגיעה למנהל המערכת ברובוכיף. אחרי האישור תקבלו קוד כניסה אישי.</p>
+    <form id="jfrm" onsubmit="return false">
+      <div class="row2"><div><label class="f">שם מלא *</label><input name="full_name" required maxlength="100"></div>
+        <div><label class="f">תפקיד</label><select name="role_title"><option>מנהל/ת בית ספר</option><option>רכז/ת טכנולוגיה</option><option>מורה</option><option>אחר</option></select></div></div>
+      <div class="row2"><div><label class="f">שם בית הספר *</label><input name="school_name" required maxlength="150"></div>
+        <div><label class="f">עיר</label><input name="city" maxlength="80"></div></div>
+      <div class="row2"><div><label class="f">טלפון</label><input name="phone" type="tel" dir="ltr" maxlength="30"></div>
+        <div><label class="f">אימייל</label><input name="email" type="email" dir="ltr" maxlength="120"></div></div>
+      <label class="f">כמה משקפות יש בבית הספר (בערך)?</label><input name="headsets" type="number" min="0" max="10000">
+      <label class="f">הערות</label><textarea name="message" rows="3" maxlength="1000"></textarea>
+      <input name="website" tabindex="-1" autocomplete="off" style="position:absolute;left:-9999px;width:1px;height:1px" aria-hidden="true">
+      <p class="muted" style="font-size:13px">* שדה חובה. יש להשאיר טלפון או אימייל כדי שנוכל לחזור אליכם.</p>
+      <button class="btn primary bigbtn" id="jsend" style="width:100%;margin-top:6px">שליחת הבקשה</button>
+      <p id="jerr" style="color:var(--bad);min-height:22px"></p>
+    </form></div></div></div>`;
+  $('#jsend').onclick = async () => {
+    const form = $('#jfrm'); if (!form.reportValidity()) return;
+    const f = Object.fromEntries(new FormData(form));
+    if (f.website) return; // מלכודת לרובוטים
+    if (!f.phone.trim() && !f.email.trim()) { $('#jerr').textContent = 'יש להשאיר טלפון או אימייל'; return; }
+    $('#jsend').disabled = true; $('#jerr').textContent = '';
+    try {
+      await api.submitJoin(f); api.notifyJoin();
+      $('#jf').innerHTML = `<div style="text-align:center;padding:20px 0"><div style="font-size:56px">✅</div><h2>הבקשה נשלחה!</h2>
+        <p class="muted">תודה ${esc(f.full_name)}. מנהל המערכת יבדוק את הבקשה ויחזור אליכם עם קוד כניסה.</p>
+        <a class="btn" href="#" style="text-decoration:none">חזרה לדף הבית</a></div>`;
+    } catch (e) { $('#jerr').textContent = e.message; $('#jsend').disabled = false; }
+  };
+}
+
+/* ---------- התראה על בקשה חדשה ---------- */
+function beep(){
+  try { const a = new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.18].forEach((t, i) => { const g = a.createGain(), o = a.createOscillator(); o.frequency.value = i ? 1046 : 784; o.connect(g); g.connect(a.destination);
+      g.gain.setValueAtTime(0.2, a.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + t + 0.25); o.start(a.currentTime + t); o.stop(a.currentTime + t + 0.25); }); } catch {}
+}
+function notifyNewRequest(n){
+  beep(); toast(`📥 ${n === 1 ? 'בקשת הצטרפות חדשה' : n + ' בקשות הצטרפות חדשות'}`);
+  try { if (Notification.permission === 'granted') new Notification('RoboKeff VR', {body: n === 1 ? 'התקבלה בקשת הצטרפות חדשה' : `התקבלו ${n} בקשות הצטרפות חדשות`}); } catch {}
+  renderShell(); renderMain();
+}
+
+/* ---------- שיעורים מוכנים ---------- */
+const contentById = id => st.data.content.find(c => c.id === id);
+function renderLessons(m){
+  const ls = st.data.lessons || [];
+  m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">שיעור הוא רצף תכנים. בבקרה החיה בוחרים משקפות, לוחצים "התחל שיעור", ומתקדמים בין השלבים עם "הבא".</span>
+      <button class="btn primary" id="add">+ שיעור חדש</button></div>
+    ${ls.length ? `<div class="cgrid">${ls.map(l => {
+      const canEdit = isSuper() || l.school_id === st.me.school_id;
+      return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><div class="t" style="flex:1;font-size:18px">🧑‍🏫 ${esc(l.name)}</div>
+          <span class="chip ${l.school_id ? 'blue' : 'brand'}">${l.school_id ? esc(schoolName(l.school_id)) : 'כללי'}</span></div>
+        ${l.description ? `<div class="muted" style="font-size:14px">${esc(l.description)}</div>` : ''}
+        <ol style="margin:4px 0;padding-inline-start:20px;line-height:1.8">${l.steps.map(id => { const c = contentById(id); return `<li>${c ? `${TYPES[c.type]?.ic || ''} ${esc(c.title)}` : '<span class="muted">תוכן שנמחק</span>'}</li>`; }).join('')}</ol>
+        ${canEdit ? `<div style="display:flex;gap:6px;margin-top:auto"><button class="btn sm" data-edit="${l.id}">עריכה</button><button class="btn sm danger" data-del="${l.id}">מחיקה</button></div>` : ''}</div>`;
+    }).join('')}</div>` : '<div class="empty">עדיין אין שיעורים.</div>'}`;
+  $('#add', m).onclick = () => lessonForm();
+  m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => lessonForm(ls.find(l => l.id === b.dataset.edit)));
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את השיעור?')) { try { await api.deleteLesson(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
+}
+function lessonForm(l){
+  let steps = [...(l?.steps || [])];
+  const mm = modal({title: l ? 'עריכת שיעור' : 'שיעור חדש', wide: true, okText: 'שמור שיעור', body: `
+    <label class="f">שם השיעור</label><input name="name" required value="${esc(l?.name || '')}" placeholder="לדוגמה: גופים הנדסיים לכיתה ה׳">
+    <label class="f">תיאור (לא חובה)</label><input name="description" value="${esc(l?.description || '')}">
+    ${isSuper() ? `<label class="f">שייך ל</label><select name="school_id"><option value="">כללי (כל בתי הספר)</option>${schoolOpts(l?.school_id)}</select>` : ''}
+    <label class="f">שלבי השיעור (לפי הסדר)</label><div data-steps></div>
+    <div style="display:flex;gap:8px;margin-top:8px"><select data-addsel>${st.data.content.map(c => `<option value="${c.id}">${TYPES[c.type]?.ic || ''} ${esc(c.title)}</option>`).join('')}</select>
+      <button type="button" class="btn" data-add>+ הוסף שלב</button></div>`,
+    onOk: async f => {
+      if (!steps.length) throw new Error('יש להוסיף לפחות שלב אחד');
+      await api.saveLesson({id: l?.id, name: f.name, description: f.description, school_id: isSuper() ? (f.school_id || null) : st.me.school_id, steps});
+      await refresh(); toast('השיעור נשמר');
+    }});
+  const box = mm.el.querySelector('[data-steps]');
+  const draw = () => {
+    box.innerHTML = steps.length ? steps.map((id, i) => { const c = contentById(id); return `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#0c1220;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
+      <b style="color:var(--brand2);width:24px">${i + 1}</b><span style="flex:1">${c ? `${TYPES[c.type]?.ic || ''} ${esc(c.title)}` : 'תוכן שנמחק'}</span>
+      <button type="button" class="btn sm" data-up="${i}" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-down="${i}" ${i < steps.length - 1 ? '' : 'disabled'}>↓</button>
+      <button type="button" class="btn sm danger" data-rm="${i}">✕</button></div>`; }).join('') : '<p class="muted">עדיין אין שלבים.</p>';
+    box.querySelectorAll('[data-up]').forEach(b => b.onclick = () => { const i = +b.dataset.up; [steps[i - 1], steps[i]] = [steps[i], steps[i - 1]]; draw(); });
+    box.querySelectorAll('[data-down]').forEach(b => b.onclick = () => { const i = +b.dataset.down; [steps[i + 1], steps[i]] = [steps[i], steps[i + 1]]; draw(); });
+    box.querySelectorAll('[data-rm]').forEach(b => b.onclick = () => { steps.splice(+b.dataset.rm, 1); draw(); });
+  };
+  mm.el.querySelector('[data-add]').onclick = () => { steps.push(mm.el.querySelector('[data-addsel]').value); draw(); };
+  draw();
+}
+function pickLesson(ids){
+  const schools = [...new Set(ids.map(id => st.data.devices.find(d => d.id === id)?.school_id))];
+  const ls = (st.data.lessons || []).filter(l => !l.school_id || schools.every(s => s === l.school_id));
+  const mm = modal({title: `התחלת שיעור ב-${ids.length} משקפות`, body: ls.length ? `<div class="pick">${ls.map(l => {
+      const blocked = l.steps.filter(id => !schools.every(s => allowedSet(s).has(id))).length;
+      return `<button type="button" data-lid="${l.id}"><div style="font-size:24px">🧑‍🏫</div><b>${esc(l.name)}</b><div class="muted" style="font-size:12px">${l.steps.length} שלבים${blocked ? ` · ${blocked} לא מאושרים ידלגו` : ''}</div></button>`;
+    }).join('')}</div>` : '<div class="empty">אין שיעורים זמינים. אפשר ליצור בלשונית "שיעורים".</div>'});
+  mm.el.querySelectorAll('[data-lid]').forEach(b => b.onclick = async () => {
+    const l = ls.find(x => x.id === b.dataset.lid);
+    const steps = l.steps.filter(id => schools.every(s => allowedSet(s).has(id)) && contentById(id));
+    if (!steps.length) return toast('אף שלב בשיעור לא מאושר למשקפות האלה', true);
+    st.lesson = {name: l.name, steps, i: 0, ids}; mm.close(); await lessonGo(0);
+  });
+}
+async function lessonGo(i){
+  const L = st.lesson; if (!L) return;
+  L.i = Math.max(0, Math.min(L.steps.length - 1, i));
+  await api.send(L.ids, 'open', {content_id: L.steps[L.i]});
+  toast(`שלב ${L.i + 1}: ${contentById(L.steps[L.i])?.title}`); renderMain();
+}
+function lessonBar(){
+  const L = st.lesson; if (!L) return '';
+  const c = contentById(L.steps[L.i]);
+  return `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:linear-gradient(90deg,rgba(77,163,255,.18),rgba(77,163,255,.05));border:1px solid var(--blue);border-radius:14px;padding:12px 16px;margin-bottom:16px">
+    <b>🧑‍🏫 ${esc(L.name)}</b><span class="muted">${L.ids.length} משקפות</span>
+    <div style="display:flex;gap:4px">${L.steps.map((_, k) => `<span style="width:26px;height:8px;border-radius:4px;background:${k <= L.i ? 'var(--blue)' : 'var(--line)'}"></span>`).join('')}</div>
+    <span>שלב ${L.i + 1}/${L.steps.length}: <b>${esc(c?.title || '')}</b></span><div style="flex:1"></div>
+    <button class="btn" data-ls="prev" ${L.i ? '' : 'disabled'}>◀ הקודם</button>
+    <button class="btn primary" data-ls="next" ${L.i < L.steps.length - 1 ? '' : 'disabled'}>הבא ▶</button>
+    <button class="btn" data-ls="end">סיום שיעור</button></div>`;
+}
+function wireLessonBar(m){
+  m.querySelectorAll('[data-ls]').forEach(b => b.onclick = async () => {
+    const k = b.dataset.ls, L = st.lesson;
+    if (k === 'prev') await lessonGo(L.i - 1);
+    if (k === 'next') await lessonGo(L.i + 1);
+    if (k === 'end') { if (await confirmBox('לסיים את השיעור ולהחזיר את המשקפות למסך הבית?')) { await api.send(L.ids, 'home'); st.lesson = null; renderMain(); toast('השיעור הסתיים'); } }
+  });
+}
+
+/* ---------- דוחות ---------- */
+const fmtMin = m => m < 60 ? `${Math.round(m)} דק׳` : `${Math.floor(m / 60)} שע׳ ${Math.round(m % 60)} דק׳`;
+async function renderReports(m){
+  st.rep = st.rep || {days: 7};
+  const from = new Date(Date.now() - st.rep.days * 864e5); from.setHours(0, 0, 0, 0);
+  m.innerHTML = '<div class="muted">טוען דוח…</div>';
+  let act = [], qz = [];
+  try { [act, qz] = await Promise.all([api.activity(from.toISOString()), api.quizResults(from.toISOString())]); }
+  catch (e) { m.innerHTML = `<div class="empty">הדוחות עדיין לא זמינים במסד הנתונים (${esc(e.message)}). צריך להריץ את עדכון מסד הנתונים.</div>`; return; }
+  const sch = st.school;
+  if (sch !== 'all') { act = act.filter(a => a.school_id === sch); qz = qz.filter(a => a.school_id === sch); }
+  const devName = id => st.data.devices.find(d => d.id === id)?.name || 'משקפת שנמחקה';
+  const lastSeen = id => st.data.devices.find(d => d.id === id)?.last_seen;
+  const dur = a => { const end = a.ended_at ? new Date(a.ended_at) : new Date(Math.min(Date.now(), new Date(lastSeen(a.device_id) || a.started_at).getTime()));
+    return Math.max(0, (end - new Date(a.started_at)) / 60000); };
+  const rows = act.map(a => ({...a, min: dur(a)})).filter(a => a.min >= 0.25);
+  const byKey = (arr, key, name) => { const mp = new Map(); arr.forEach(a => { const k = a[key] || a.title; const o = mp.get(k) || {name: name(a), n: 0, min: 0}; o.n++; o.min += a.min; mp.set(k, o); }); return [...mp.values()].sort((x, y) => y.min - x.min); };
+  const byContent = byKey(rows, 'content_id', a => contentById(a.content_id)?.title || a.title || '—');
+  const byDev = byKey(rows, 'device_id', a => devName(a.device_id));
+  const total = rows.reduce((t, a) => t + a.min, 0);
+  const qAvg = qz.length ? Math.round(100 * qz.reduce((t, q) => t + q.correct / q.total, 0) / qz.length) : null;
+  const days = {}; rows.forEach(a => { const d = a.started_at.slice(0, 10); days[d] = (days[d] || 0) + a.min; });
+  const dayKeys = Object.keys(days).sort(); const maxDay = Math.max(1, ...Object.values(days));
+  const bar = (v, max) => `<div style="background:var(--line);border-radius:6px;height:10px;min-width:60px"><div style="width:${Math.round(100 * v / max)}%;height:100%;border-radius:6px;background:var(--brand)"></div></div>`;
+  m.innerHTML = `<div class="bar">
+      <select id="rd">${[[1, 'היום'], [7, '7 ימים אחרונים'], [30, '30 ימים אחרונים'], [90, '3 חודשים']].map(([d, t]) => `<option value="${d}" ${st.rep.days == d ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      ${isSuper() && st.data.schools.length > 1 ? `<select id="fs">${schoolOpts(st.school, true)}</select>` : ''}
+      <div style="flex:1"></div><button class="btn" id="csv">⬇ ייצוא לאקסל (CSV)</button></div>
+    <div class="stats">
+      <div class="stat"><div class="n">${fmtMin(total)}</div><div class="l">זמן שימוש כולל</div></div>
+      <div class="stat"><div class="n">${rows.length}</div><div class="l">כניסות לתכנים</div></div>
+      <div class="stat"><div class="n">${new Set(rows.map(a => a.device_id)).size}</div><div class="l">משקפות פעילות</div></div>
+      <div class="stat"><div class="n" style="color:var(--ok)">${qAvg == null ? '—' : qAvg + '%'}</div><div class="l">ממוצע הצלחה בחידונים (${qz.length})</div></div>
+    </div>
+    ${dayKeys.length > 1 ? `<h3 style="margin:8px 0">שימוש לפי יום</h3><div style="display:flex;align-items:flex-end;gap:6px;height:130px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:12px 12px 26px;margin-bottom:18px;overflow-x:auto">
+      ${dayKeys.map(d => `<div style="flex:1;min-width:22px;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;position:relative" title="${d}: ${fmtMin(days[d])}">
+        <div style="width:70%;background:var(--brand);border-radius:5px 5px 0 0;height:${Math.max(3, Math.round(90 * days[d] / maxDay))}%"></div>
+        <span class="muted" style="font-size:11px;position:absolute;bottom:-20px">${d.slice(8, 10)}/${d.slice(5, 7)}</span></div>`).join('')}</div>` : ''}
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:16px">
+      <div><h3 style="margin:8px 0">לפי תוכן</h3>${byContent.length ? `<table><thead><tr><th>תוכן</th><th>כניסות</th><th>זמן</th><th style="width:30%"></th></tr></thead><tbody>
+        ${byContent.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td style="white-space:nowrap">${fmtMin(r.min)}</td><td>${bar(r.min, byContent[0].min)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">אין פעילות בתקופה.</div>'}</div>
+      <div><h3 style="margin:8px 0">לפי משקפת</h3>${byDev.length ? `<table><thead><tr><th>משקפת</th><th>כניסות</th><th>זמן</th><th style="width:30%"></th></tr></thead><tbody>
+        ${byDev.map(r => `<tr><td>${esc(r.name)}</td><td>${r.n}</td><td style="white-space:nowrap">${fmtMin(r.min)}</td><td>${bar(r.min, byDev[0].min)}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">אין פעילות בתקופה.</div>'}</div>
+    </div>
+    <h3 style="margin:22px 0 8px">תוצאות חידונים</h3>
+    ${qz.length ? `<table><thead><tr><th>מתי</th><th>משקפת</th><th>תוכן</th><th>ציון</th></tr></thead><tbody>
+      ${qz.slice(0, 200).map(q => `<tr><td style="white-space:nowrap">${new Date(q.created_at).toLocaleString('he-IL', {day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'})}</td>
+        <td>${esc(devName(q.device_id))}</td><td>${esc(contentById(q.content_id)?.title || q.title || '')}</td>
+        <td><b style="color:${q.correct / q.total >= 0.7 ? 'var(--ok)' : q.correct / q.total >= 0.4 ? 'var(--warn)' : 'var(--bad)'}">${q.correct}/${q.total}</b></td></tr>`).join('')}</tbody></table>`
+      : '<div class="empty">אין עדיין תוצאות חידונים בתקופה.</div>'}`;
+  $('#rd', m).onchange = e => { st.rep.days = +e.target.value; renderMain(); };
+  const fs = $('#fs', m); if (fs) fs.onchange = e => { st.school = e.target.value; renderMain(); };
+  $('#csv', m).onclick = async () => {
+    const q = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const lines = [['תאריך', 'שעת התחלה', 'משקפת', 'בית ספר', 'תוכן', 'דקות'].map(q).join(',')]
+      .concat(rows.map(a => { const d = new Date(a.started_at); return [d.toLocaleDateString('he-IL'), d.toLocaleTimeString('he-IL', {hour: '2-digit', minute: '2-digit'}), devName(a.device_id), schoolName(a.school_id), contentById(a.content_id)?.title || a.title, a.min.toFixed(1)].map(q).join(','); }));
+    const csv = '﻿' + lines.join('\n');
+    try {
+      if (IN_CLAUDE) throw new Error('no downloads here'); // בתצוגה של Claude אין הורדות — מעתיקים במקום
+      const url = URL.createObjectURL(new Blob([csv], {type: 'text/csv;charset=utf-8'}));
+      const a = document.createElement('a'); a.href = url; a.download = `robokeff-vr-report-${new Date().toISOString().slice(0, 10)}.csv`; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000); toast('הקובץ ירד');
+    } catch { try { await navigator.clipboard.writeText(csv); toast('הדוח הועתק, אפשר להדביק באקסל'); } catch { toast('ההורדה נחסמה כאן', true); } }
+  };
+}
+
+/* ---------- בקשות הצטרפות (מנהל-על) ---------- */
+function renderRequests(m){
+  const rs = st.data.requests || [];
+  const STAT = {pending: ['ממתינה', 'brand'], approved: ['אושרה', 'blue'], rejected: ['נדחתה', '']};
+  const perm = ('Notification' in window) ? Notification.permission : 'unsupported';
+  m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">בקשות שהגיעו מדף הנחיתה. אישור יוצר משתמש עם קוד כניסה, ואם צריך גם בית ספר חדש.</span>
+      ${perm === 'default' ? '<button class="btn" id="npermit">🔔 הפעל התראות בדפדפן</button>' : perm === 'granted' ? '<span class="chip blue">🔔 התראות בדפדפן פעילות</span>' : ''}
+      <button class="btn sm" id="wahelp">📱 התראות בוואטסאפ</button></div>
+    ${rs.length ? `<div class="cgrid">${rs.map(r => `<div class="card" style="${r.status === 'pending' ? 'border-color:var(--brand)' : 'opacity:.75'}">
+      <div style="display:flex;gap:8px;align-items:center"><div class="t" style="flex:1;font-size:17px">${esc(r.full_name)}</div><span class="chip ${STAT[r.status][1]}">${STAT[r.status][0]}</span></div>
+      <div class="muted" style="font-size:14px">${esc(r.role_title || '')}</div>
+      <div>🏫 <b>${esc(r.school_name)}</b>${r.city ? ' · ' + esc(r.city) : ''}</div>
+      ${r.phone ? `<div dir="ltr" style="text-align:right">📞 ${esc(r.phone)}</div>` : ''}${r.email ? `<div dir="ltr" style="text-align:right">✉ ${esc(r.email)}</div>` : ''}
+      ${r.headsets ? `<div>🥽 ${esc(r.headsets)} משקפות</div>` : ''}${r.message ? `<div style="font-size:14px;background:#0c1220;border-radius:10px;padding:8px">${esc(r.message)}</div>` : ''}
+      <div class="muted" style="font-size:12px">${ago(r.created_at)}</div>
+      <div style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap">
+        ${r.status === 'pending' ? `<button class="btn sm primary" data-ok-r="${r.id}">✓ אישור ויצירת משתמש</button><button class="btn sm" data-rej="${r.id}">✕ דחייה</button>` : ''}
+        <button class="btn sm danger" data-delr="${r.id}">מחיקה</button></div></div>`).join('')}</div>` : '<div class="empty">אין בקשות עדיין.</div>'}`;
+  const find = id => rs.find(r => r.id === id);
+  const np = $('#npermit', m); if (np) np.onclick = async () => { try { await Notification.requestPermission(); } catch {} renderMain(); };
+  $('#wahelp', m).onclick = () => modal({title: 'התראות על בקשות חדשות בוואטסאפ', body: `
+    <p>כשמישהו מגיש בקשה, המערכת יכולה לשלוח לך הודעת וואטסאפ דרך <b>Green API</b>.</p>
+    <ol style="line-height:1.9"><li>ב-Green API (green-api.com) פותחים מופע (instance) ומחברים אליו את הוואטסאפ ששולח ההודעות.</li>
+      <li>ב-Supabase: Edge Functions ← Secrets מוסיפים שלושה ערכים:<br>
+        <code dir="ltr">GREEN_API_ID</code> מספר המופע · <code dir="ltr">GREEN_API_TOKEN</code> הטוקן · <code dir="ltr">ADMIN_WHATSAPP</code> המספר שלך, למשל 9725XXXXXXXX</li></ol>
+    <p class="muted">בלי ההגדרה הזאת עדיין מקבלים התראה בלוח: צליל, הודעה, ומספר הבקשות ליד שם הלשונית.</p>`});
+  m.querySelectorAll('[data-ok-r]').forEach(b => b.onclick = () => approveForm(find(b.dataset.okR)));
+  m.querySelectorAll('[data-rej]').forEach(b => b.onclick = async () => { if (await confirmBox('לדחות את הבקשה?')) { await api.updateJoin(b.dataset.rej, {status: 'rejected'}); await refresh(); renderShell(); renderMain(); } });
+  m.querySelectorAll('[data-delr]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את הבקשה?')) { await api.deleteJoin(b.dataset.delr); await refresh(); renderShell(); renderMain(); } });
+}
+function approveForm(r){
+  const match = st.data.schools.find(s => s.name.trim() === r.school_name.trim());
+  const mm = modal({title: `אישור: ${r.full_name}`, okText: 'אשר וצור משתמש', body: `
+    <label class="f">שם המשתמש</label><input name="full_name" required value="${esc(r.full_name)}">
+    <label class="f">בית ספר</label><select name="school">
+      ${match ? '' : `<option value="__new" selected>➕ בית ספר חדש: ${esc(r.school_name)}${r.city ? ' (' + esc(r.city) + ')' : ''}</option>`}
+      ${st.data.schools.map(s => `<option value="${s.id}" ${match?.id === s.id ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select>
+    <label class="f">תפקיד במערכת</label><select name="role"><option value="school_admin">מנהל בית ספר</option><option value="super_admin">מנהל-על</option></select>
+    <label class="f">קוד כניסה (4 ספרות)</label><div style="display:flex;gap:8px"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required dir="ltr" value="${randPin()}" style="font-size:24px;letter-spacing:8px;text-align:center"><button type="button" class="btn" data-rand>🎲 אקראי</button></div>`,
+    onOk: async f => {
+      let school_id = f.school;
+      if (school_id === '__new') school_id = (await api.saveSchool({name: r.school_name.trim(), city: r.city || ''})).id;
+      await api.users.create({full_name: f.full_name, role: f.role, school_id: f.role === 'school_admin' ? school_id : null, pin: f.pin});
+      await api.updateJoin(r.id, {status: 'approved'});
+      await refresh(); renderShell(); renderMain();
+      const msg = `שלום ${f.full_name}, נפתח עבורך חשבון במערכת RoboKeff VR.\nכניסה: ${location.origin + location.pathname}#login\nקוד הכניסה האישי שלך: ${f.pin}`;
+      const done = modal({title: '✅ המשתמש נוצר', body: `<p>שלח למשתמש את ההודעה הזאת${r.phone ? ` (📞 <span dir="ltr">${esc(r.phone)}</span>)` : ''}${r.email ? ` (✉ <span dir="ltr">${esc(r.email)}</span>)` : ''}:</p>
+        <textarea rows="4" readonly style="font-size:15px">${esc(msg)}</textarea>
+        <button type="button" class="btn primary" data-copy style="margin-top:10px">📋 העתקה</button>`});
+      done.el.querySelector('[data-copy]').onclick = async () => { try { await navigator.clipboard.writeText(msg); toast('הועתק'); } catch { done.el.querySelector('textarea').select(); toast('סמן והעתק ידנית', true); } };
+    }});
+  mm.el.querySelector('[data-rand]').onclick = () => { mm.el.querySelector('[name=pin]').value = randPin(); };
+}
+
+function renderLogin(){
+  let v = '', busy = false;
+  $('#app').innerHTML = `<div class="login" style="text-align:center">
+    <div style="text-align:right"><a class="back" href="#">→ חזרה לדף הבית</a></div>
+    <div class="logo" style="margin:6px 0">Robo<b>Keff</b> VR</div>
+    <p class="muted" style="margin:0 0 10px">הקלד קוד כניסה בן 4 ספרות</p>
+    <div id="dots" style="display:flex;gap:14px;justify-content:center;margin:14px 0;direction:ltr">${'<span class="pd"></span>'.repeat(4)}</div>
+    <div class="keypad">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k => k === '' ? '<span></span>' : `<button data-k="${k}">${k}</button>`).join('')}</div>
+    <p id="lerr" style="color:var(--bad);min-height:22px;margin:6px 0 0"></p>
+    ${api.demo ? '<p class="muted" style="font-size:13px">הדגמה: מנהל-על 0000 · בית ספר א׳ 1111 · בית ספר ב׳ 2222</p>' : ''}
+    <p style="font-size:14px;margin-top:14px">אין לך קוד? <a href="#join" style="color:var(--brand2)">הגשת בקשת הצטרפות</a></p></div>
+    <style>.pd{width:18px;height:18px;border-radius:50%;border:2px solid var(--brand);display:inline-block}.pd.on{background:var(--brand)}</style>`;
+  const draw = () => document.querySelectorAll('.pd').forEach((d, i) => d.classList.toggle('on', i < v.length));
+  const press = async k => {
+    if (busy) return;
+    if (k === '⌫') v = v.slice(0, -1); else if (/^\d$/.test(k) && v.length < 4) v += k;
+    draw();
+    if (v.length === 4) {
+      busy = true; $('#lerr').textContent = 'בודק…';
+      try { await api.pinLogin(v); location.reload(); }
+      catch (e) { $('#lerr').textContent = e.message; v = ''; draw(); }
+      busy = false;
+    }
+  };
+  document.querySelectorAll('[data-k]').forEach(b => b.onclick = () => press(b.dataset.k));
+  document.onkeydown = e => { if (/^\d$/.test(e.key)) press(e.key); else if (e.key === 'Backspace') press('⌫'); };
+}
+function renderPending(){
+  $('#app').innerHTML = `<div class="login" style="text-align:center"><h2>אין הרשאת גישה</h2>
+    <p class="muted">המשתמש לא פעיל או שלא הוגדר לו תפקיד. פנה למנהל המערכת.</p>
+    <button class="btn" id="out">יציאה</button></div>`;
+  $('#out').onclick = async () => { await api.signOut(); location.reload(); };
+}
+
+function renderShell(){
+  const tabs = [['live', '📡 בקרה חיה'], ['devices', '🥽 משקפות'], ['content', '📚 ספריית תכנים']];
+  if (isSuper()) tabs.push(['profiles', '🎒 פרופילים']);
+  tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
+  const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
+  if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`]);
+  const roleSel = api.demo ? `<label class="muted" style="font-size:14px">החלף משתמש:</label>
+      <select id="role" style="width:auto">${api.db.s.profiles.filter(p => p.active).map(p => `<option value="${p.user_id}">${esc(p.full_name)}</option>`).join('')}</select>` : '';
+  $('#app').innerHTML = `
+    <div class="top"><div class="logo">Robo<b>Keff</b> VR · מערכת מבוקרת תכנים</div>
+      ${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
+      <div class="sp"></div>${roleSel}
+      <span class="chip ${isSuper() ? 'brand' : 'blue'}">${isSuper() ? 'מנהל-על' : 'מנהל: ' + esc(schoolName(st.me.school_id))}</span>
+      <span class="muted" style="font-size:14px">${esc(st.me.full_name || '')}</span>
+      ${api.demo ? '<button class="btn sm" id="reset">איפוס הדגמה</button>' : ''}
+      <button class="btn sm" id="out">יציאה</button>
+    </div>
+    <div class="tabs">${tabs.map(([k, l]) => `<div class="tab ${st.tab === k ? 'on' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>
+    <main id="main"></main>`;
+  document.querySelectorAll('.tab').forEach(t => t.onclick = () => { st.tab = t.dataset.tab; st.sel.clear(); renderShell(); renderMain(); });
+  $('#out').onclick = async () => { await api.signOut(); location.reload(); };
+  if (api.demo) {
+    $('#role').value = api.roleKey();
+    $('#role').onchange = async e => { api.setRole(e.target.value); st.me = await api.me(); st.school = 'all'; st.sel.clear(); if (!isSuper() && ['schools', 'users', 'profiles', 'requests'].includes(st.tab)) st.tab = 'live'; await loadAll(); renderShell(); renderMain(); };
+    $('#reset').onclick = async () => { if (await confirmBox('לאפס את נתוני ההדגמה?')) { api.db.reset(); LS.del('rk_demo_uid'); location.reload(); } };
+  }
+}
+
+async function refresh(){ await loadAll(); renderMain(); }
+
+function renderMain(){
+  const m = $('#main'); if (!m) return;
+  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests}[st.tab] || renderLive)(m);
+}
+
+/* ---------- בקרה חיה ---------- */
+function filteredDevices(){
+  return st.data.devices.filter(d => (st.school === 'all' || d.school_id === st.school) && (st.klass === 'all' || (d.classroom || '') === st.klass));
+}
+function renderLive(m){
+  const devs = filteredDevices();
+  const classes = [...new Set(st.data.devices.filter(d => st.school === 'all' || d.school_id === st.school).map(d => d.classroom || ''))].filter(Boolean).sort();
+  st.sel = new Set([...st.sel].filter(id => devs.some(d => d.id === id)));
+  const on = devs.filter(isOnline).length;
+  const busy = devs.filter(d => isOnline(d) && d.current_title).length;
+  const n = st.sel.size;
+  m.innerHTML = `
+    <div class="stats">
+      <div class="stat"><div class="n">${devs.length}</div><div class="l">משקפות</div></div>
+      <div class="stat"><div class="n" style="color:var(--ok)">${on}</div><div class="l">מחוברות עכשיו</div></div>
+      <div class="stat"><div class="n" style="color:var(--brand2)">${busy}</div><div class="l">בתוך תוכן</div></div>
+      <div class="stat"><div class="n">${devs.filter(d => d.locked).length}</div><div class="l">נעולות</div></div>
+    </div>
+    <div class="bar">
+      ${isSuper() && st.data.schools.length > 1 ? `<select id="fs">${schoolOpts(st.school, true)}</select>` : ''}
+      <select id="fk"><option value="all">כל הכיתות</option>${classes.map(c => `<option ${c === st.klass ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
+      <button class="btn sm" id="selall">${n && n === devs.filter(isOnline).length ? 'נקה בחירה' : 'בחר את כל המחוברות'}</button>
+      <span class="muted">נבחרו ${n}</span><div style="flex:1"></div>
+      <button class="btn primary" data-act="open" ${n ? '' : 'disabled'}>▶ שלח תוכן</button>
+      <button class="btn primary" data-act="lesson" ${n ? '' : 'disabled'} style="background:var(--blue);border-color:var(--blue)">🧑‍🏫 התחל שיעור</button>
+      <button class="btn" data-act="home" ${n ? '' : 'disabled'}>⌂ מסך בית</button>
+      <button class="btn" data-act="lock" ${n ? '' : 'disabled'}>🔒 נעל</button>
+      <button class="btn" data-act="unlock" ${n ? '' : 'disabled'}>🔓 שחרר</button>
+      <button class="btn" data-act="message" ${n ? '' : 'disabled'}>💬 הודעה</button>
+      <button class="btn" data-act="reload" ${n ? '' : 'disabled'}>↻ רענון</button>
+      <button class="btn" data-act="identify" ${n ? '' : 'disabled'} title="מציג את שם המשקפת בגדול על המסך שלה">🔔 זהה</button>
+    </div>
+    ${lessonBar()}
+    ${devs.length ? `<div class="grid">${devs.map(devCard).join('')}</div>` :
+      `<div class="empty">אין משקפות להצגה. אפשר להוסיף בלשונית "משקפות".</div>`}`;
+  wireLessonBar(m);
+  const fs = $('#fs', m); if (fs) fs.onchange = e => { st.school = e.target.value; st.klass = 'all'; st.sel.clear(); renderMain(); };
+  $('#fk', m).onchange = e => { st.klass = e.target.value; st.sel.clear(); renderMain(); };
+  $('#selall', m).onclick = () => { const ids = devs.filter(isOnline).map(d => d.id); if (n && n === ids.length) st.sel.clear(); else st.sel = new Set(ids); renderMain(); };
+  m.querySelectorAll('.dev input').forEach(cb => cb.onchange = () => { cb.checked ? st.sel.add(cb.value) : st.sel.delete(cb.value); renderMain(); });
+  m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
+}
+function devCard(d){
+  const on = isOnline(d), sel = st.sel.has(d.id);
+  const unpaired = !d.device_token;
+  return `<label class="dev ${on ? 'on' : 'off'} ${sel ? 'sel' : ''}">
+    <input type="checkbox" value="${d.id}" ${sel ? 'checked' : ''}>
+    <div class="dn">${esc(d.name)}</div>
+    <div class="muted" style="font-size:13px">${esc(d.classroom || '')}${isSuper() ? ' · ' + esc(schoolName(d.school_id)) : ''}${d.serial ? ' · ' + esc(d.serial) : ''}</div>
+    <div class="now">${unpaired ? `ממתינה לצימוד. קוד: <b style="color:var(--brand2);letter-spacing:2px">${esc(d.pairing_code || '')}</b>`
+      : on ? (d.current_title ? '▶ ' + esc(d.current_title) : '<span class="muted">מסך הבית</span>') : '<span class="muted">לא מחוברת</span>'}</div>
+    <div class="st"><span><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : (d.last_seen ? 'נראתה ' + ago(d.last_seen) : 'מעולם לא התחברה')}</span>
+      ${d.battery != null ? `<span>🔋 ${d.battery}%</span>` : ''}${d.locked ? '<span>🔒 נעולה</span>' : ''}${d.last_quiz ? `<span title="תוצאת החידון האחרון">🏆 ${esc(d.last_quiz)}</span>` : ''}</div></label>`;
+}
+function ago(iso){
+  const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
+  if (s < 60) return `לפני ${s} שנ׳`; if (s < 3600) return `לפני ${Math.round(s / 60)} דק׳`;
+  if (s < 86400) return `לפני ${Math.round(s / 3600)} שע׳`; return `לפני ${Math.round(s / 86400)} ימים`;
+}
+async function doAction(act){
+  const ids = [...st.sel]; if (!ids.length) return;
+  if (act === 'lesson') return pickLesson(ids);
+  const label = {home: 'חזרה למסך הבית', lock: 'נעילה', unlock: 'שחרור נעילה', reload: 'רענון', identify: 'בקשת זיהוי'}[act];
+  if (act === 'open') {
+    // רק תכנים שמאושרים לכל בתי הספר של המשקפות שנבחרו
+    const schools = [...new Set(ids.map(id => st.data.devices.find(d => d.id === id)?.school_id))];
+    const ok = st.data.content.filter(c => schools.every(s => allowedSet(s).has(c.id)));
+    const mm = modal({title: `שליחת תוכן ל-${ids.length} משקפות`, noFoot: false,
+      body: ok.length ? `<p class="muted">רק תכנים שאושרו לבית הספר מוצגים כאן.</p><div class="pick">${ok.map(c =>
+        `<button type="button" data-cid="${c.id}"><div style="font-size:26px">${TYPES[c.type]?.ic || '📦'}</div><b>${esc(c.title)}</b><div class="muted" style="font-size:12px">${TYPES[c.type]?.he || c.type}</div></button>`).join('')}</div>`
+        : `<div class="empty">אין תכנים מאושרים משותפים למשקפות שנבחרו. אפשר לאשר בלשונית "תכנים מאושרים".</div>`});
+    mm.el.querySelectorAll('[data-cid]').forEach(b => b.onclick = async () => {
+      await api.send(ids, 'open', {content_id: b.dataset.cid}); mm.close();
+      toast(`נשלח: ${st.data.content.find(c => c.id === b.dataset.cid)?.title}`);
+    });
+    return;
+  }
+  if (act === 'message') {
+    return modal({title: 'הודעה למשקפות', okText: 'שלח', body: `<label class="f">טקסט שיופיע על המסך</label><textarea name="text" rows="3" required></textarea>`,
+      onOk: async f => { await api.send(ids, 'message', {text: f.text}); toast('ההודעה נשלחה'); }});
+  }
+  await api.send(ids, act); toast(`${label} נשלחה ל-${ids.length} משקפות`);
+}
+
+/* ---------- משקפות ---------- */
+function renderDevices(m){
+  const devs = st.data.devices.filter(d => st.school === 'all' || d.school_id === st.school);
+  m.innerHTML = `<div class="bar">
+      ${isSuper() && st.data.schools.length > 1 ? `<select id="fs">${schoolOpts(st.school, true)}</select>` : ''}
+      <div style="flex:1"></div>
+      <span class="muted" style="font-size:13px">כתובת הנגן:</span><code dir="ltr" style="background:#0c1220;padding:6px 10px;border-radius:8px;font-size:13px">${esc(playerURL())}</code>
+      <button class="btn sm" id="cpurl">📋 העתקה</button>
+      <button class="btn danger" id="bulkdel" ${st.dsel.size ? '' : 'disabled'}>🗑 מחיקת נבחרות (${st.dsel.size})</button>
+      <button class="btn" id="howto">איך מחברים משקפת?</button>
+      <button class="btn" id="dummy" ${st.data.schools.length ? '' : 'disabled'}>🧪 משקפת דמה לבדיקה</button>
+      <button class="btn primary" id="add" ${st.data.schools.length ? '' : 'disabled'}>+ הוספת משקפות</button></div>
+    ${devs.length ? `<table><thead><tr><th style="width:36px"><input type="checkbox" id="dall" style="width:18px;height:18px;accent-color:var(--brand)" ${devs.length && devs.every(d => st.dsel.has(d.id)) ? 'checked' : ''}></th><th>שם</th><th>מס׳ סידורי</th><th>כיתה</th>${isSuper() ? '<th>בית ספר</th>' : ''}<th>מצב</th><th>PIN מורה</th><th></th></tr></thead><tbody>
+    ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><b>${esc(d.name)}</b>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
+      <td>${!d.device_token ? `<span class="chip brand">קוד צימוד: ${esc(d.pairing_code)}</span>
+        <a class="btn sm" href="${playerTestHref(esc(d.pairing_code))}" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px" title="פותח את נגן המשקפת בלשונית חדשה ומתחבר עם הקוד">▶ בדיקת קוד</a>` : `<span class="dot ${isOnline(d) ? 'on' : ''}"></span>${isOnline(d) ? 'מחוברת' : 'מצומדת, לא מחוברת'}`}</td>
+      <td dir="ltr" style="text-align:right">${esc(d.kiosk_pin)}</td>
+      <td><div class="acts"><button class="btn sm" data-edit="${d.id}">עריכה</button><button class="btn sm" data-pair="${d.id}">צימוד מחדש</button><button class="btn sm danger" data-del="${d.id}">מחיקה</button></div></td></tr>`).join('')}
+    </tbody></table>` : `<div class="empty">${st.data.schools.length ? 'עדיין אין משקפות. לחץ "הוספת משקפות".' : 'קודם צריך להוסיף בית ספר.'}</div>`}`;
+  const fs = $('#fs', m); if (fs) fs.onchange = e => { st.school = e.target.value; renderMain(); };
+  $('#howto', m).onclick = showHowTo;
+  $('#cpurl', m).onclick = async () => { try { await navigator.clipboard.writeText(playerURL()); toast('הכתובת הועתקה'); } catch { toast(playerURL()); } };
+  st.dsel = new Set([...st.dsel].filter(id => devs.some(d => d.id === id)));
+  const dall = $('#dall', m); if (dall) dall.onchange = () => { st.dsel = dall.checked ? new Set(devs.map(d => d.id)) : new Set(); renderMain(); };
+  m.querySelectorAll('[data-ds]').forEach(cb => cb.onchange = () => { cb.checked ? st.dsel.add(cb.dataset.ds) : st.dsel.delete(cb.dataset.ds); renderMain(); });
+  $('#bulkdel', m).onclick = async () => {
+    const ids = [...st.dsel]; if (!ids.length) return;
+    if (!await confirmBox(`למחוק ${ids.length} משקפות מהמערכת? הן ינותקו ויצטרכו קוד צימוד חדש.`)) return;
+    try { await api.deleteDevices(ids); st.dsel.clear(); await refresh(); toast(`נמחקו ${ids.length} משקפות`); } catch (e) { toast(e.message, true); }
+  };
+  $('#dummy', m).onclick = async () => {
+    const school_id = isSuper() ? (st.school !== 'all' ? st.school : st.data.schools[0]?.id) : st.me.school_id;
+    const n = st.data.devices.filter(d => /^משקפת דמה/.test(d.name)).length + 1;
+    try {
+      const row = await api.addDevice({school_id, name: `משקפת דמה ${n}`, classroom: 'בדיקה'});
+      await refresh();
+      modal({title: '🧪 משקפת דמה נוצרה', body: `<p>זה הנגן האמיתי של המשקפת, שנפתח בחלון במחשב ומחובר אוטומטית. כל מה שתשלח מהלוח יופיע בו בדיוק כמו במשקפת.</p>
+        <p style="text-align:center"><a class="btn primary bigbtn" href="#device-${esc(row.pairing_code)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">פתח את משקפת הדמה ↗</a></p>
+        <p class="muted" style="font-size:13px">משויכת ל: ${esc(schoolName(school_id))} · כיתה "בדיקה". אפשר לפתוח כמה משקפות דמה במקביל, ולמחוק אותן כשמסיימים.</p>`});
+    } catch (e) { toast(e.message, true); }
+  };
+  $('#add', m).onclick = () => deviceForm();
+  m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => deviceForm(st.data.devices.find(d => d.id === b.dataset.edit)));
+  m.querySelectorAll('[data-pair]').forEach(b => b.onclick = async () => {
+    if (!await confirmBox('המשקפת הנוכחית תנותק ותצטרך קוד חדש. להמשיך?')) return;
+    const code = await api.repairDevice(b.dataset.pair); await refresh(); showCode([code]);
+  });
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!await confirmBox('למחוק את המשקפת מהמערכת?')) return; await api.deleteDevice(b.dataset.del); await refresh();
+  });
+}
+function deviceForm(d){
+  const defSchool = d?.school_id || (st.school !== 'all' ? st.school : st.data.schools[0]?.id);
+  modal({title: d ? 'עריכת משקפת' : 'הוספת משקפות', okText: d ? 'שמור' : 'צור קודי צימוד',
+    body: `${isSuper() ? `<label class="f">בית ספר</label><select name="school_id">${schoolOpts(defSchool)}</select>` : ''}
+      <label class="f">${d ? 'שם' : 'קידומת שם'}</label><input name="name" required value="${esc(d?.name || 'משקפת')}">
+      ${d ? '' : `<label class="f">כמה משקפות להוסיף?</label><input name="count" type="number" min="1" max="60" value="1">`}
+      <label class="f">כיתה / חדר</label><input name="classroom" value="${esc(d?.classroom || '')}">
+      ${d ? `<label class="f">מספר סידורי (לא חובה)</label><input name="serial" dir="ltr" value="${esc(d.serial || '')}" placeholder="1WMHH...">
+      <p class="muted" style="font-size:12px;margin:4px 0">נמצא במשקפת: הגדרות ← מערכת ← מידע (About), או באפליקציית Meta Horizon בטלפון ← מכשירים.</p>` : ''}
+      <label class="f">PIN מורה (יציאה מנעילה במשקפת)</label><input name="kiosk_pin" inputmode="numeric" pattern="[0-9]{4,8}" value="${esc(d?.kiosk_pin || '')}" placeholder="ריק = קוד ברירת המחדל של המערכת">`,
+    onOk: async f => {
+      const school_id = isSuper() ? f.school_id : st.me.school_id;
+      const pin = f.kiosk_pin ? {kiosk_pin: f.kiosk_pin} : {};
+      if (d) { await api.updateDevice(d.id, {name: f.name, classroom: f.classroom, ...pin, school_id, serial: (f.serial || '').trim() || null}); await refresh(); return; }
+      const n = Math.max(1, Math.min(60, +f.count || 1)); const codes = [];
+      for (let i = 1; i <= n; i++) {
+        const row = await api.addDevice({school_id, name: n > 1 ? `${f.name} ${String(i).padStart(2, '0')}` : f.name, classroom: f.classroom, ...pin});
+        codes.push(row?.pairing_code);
+      }
+      await refresh(); showCode(codes.filter(Boolean));
+    }});
+}
+function showCode(codes){
+  modal({title: 'קודי צימוד', body: `<p>במשקפת, פתח בדפדפן את כתובת הנגן:</p>
+    <p dir="ltr" style="text-align:left"><code>${esc(playerURL())}</code></p>
+    <p>והקלד את הקוד. כל קוד משמש פעם אחת בלבד.</p>
+    <div style="display:flex;flex-wrap:wrap;gap:10px;justify-content:center">${codes.map(c => `<div style="text-align:center"><code class="big">${esc(c)}</code><br>
+      <a class="btn sm" href="${playerTestHref(esc(c))}" target="_blank" rel="noopener" style="text-decoration:none;margin-top:8px;display:inline-block">▶ בדיקת הקוד במחשב</a></div>`).join('')}</div>`});
+}
+function showHowTo(){
+  modal({title: 'חיבור משקפת למערכת וזיהוי משקפות', wide: true, body: `
+    <h4 style="margin:10px 0 6px">1. לפני שמתחילים: מספר על כל משקפת</h4>
+    <p style="margin:0">מדביקים על כל משקפת מדבקה עם מספר (01, 02, 03…), ונותנים לה במערכת אותו שם: "משקפת 01". כך תמיד יודעים איזו משקפת היא איזו.</p>
+    <h4 style="margin:16px 0 6px">2. חיבור משקפת (פעם אחת לכל משקפת)</h4>
+    <ol style="line-height:1.9;margin:0">
+      <li>בלשונית "משקפות" לוחצים "הוספת משקפות" ומקבלים קוד צימוד לכל משקפת.</li>
+      <li>במשקפת פותחים את <b>הדפדפן</b> (Browser) מסרגל האפליקציות.</li>
+      <li>מקלידים בשורת הכתובת: <code dir="ltr">${esc(playerURL())}</code></li>
+      ${api.demo ? '<li class="muted">שימו לב: במצב הדגמה הנתונים נשמרים רק בדפדפן שבו יצרתם אותם, ולכן קוד שנוצר במחשב לא יעבוד במשקפת. לבדיקה במחשב השתמשו בכפתור "▶ בדיקת קוד". במשקפת עצמה מקלידים DEMO42.</li>' : ''}
+      <li>מקלידים את קוד הצימוד של המשקפת. מאותו רגע שם המשקפת מופיע בראש המסך שלה, והיא מופיעה כ"מחוברת" בבקרה החיה.</li>
+      <li>כדי לא להקליד את הכתובת שוב: בדפדפן של המשקפת לוחצים על ⋮ ובוחרים <b>הוספה למועדפים</b>, או <b>התקנה / הוספה לספרייה</b> אם האפשרות מופיעה. כך הנגן נפתח כמו אפליקציה.</li>
+    </ol>
+    <h4 style="margin:16px 0 6px">3. איך יודעים איזו משקפת היא איזו</h4>
+    <ul style="line-height:1.9;margin:0">
+      <li><b>שם על המסך:</b> בכל משקפת מחוברת השם שלה מופיע כל הזמן בראש המסך.</li>
+      <li><b>כפתור 🔔 זהה:</b> בבקרה החיה בוחרים משקפת ולוחצים "זהה". על המסך שלה מופיע השם בגדול עם צליל, וכך מוצאים אותה בכיתה.</li>
+      <li><b>מספר סידורי (לא חובה):</b> בעריכת משקפת אפשר לרשום את המספר הסידורי של Meta. מוצאים אותו במשקפת ב<b>הגדרות ← מערכת ← מידע</b> (Settings ← System ← About), או באפליקציית <b>Meta Horizon</b> בטלפון ← מכשירים.</li>
+    </ul>
+    <h4 style="margin:16px 0 6px">4. טוב לדעת</h4>
+    <p style="margin:0" class="muted">בלי תוכנת ניהול חיצונית, ילד יכול לצאת מהדפדפן עם כפתור התפריט של הבקר. המשקפת תופיע אז בלוח כ"לא מחוברת", והמורה יראה את זה מיד. לחזרה פותחים את הדפדפן, והנגן ממשיך מאותו מקום ונשאר מחובר.</p>
+    ${api.demo ? `<p style="margin-top:14px"><b>לניסוי במצב הדגמה:</b> <a href="#device" target="_blank" style="color:var(--brand2)">פתח נגן משקפת בלשונית חדשה</a> והקלד את הקוד <b>DEMO42</b>.</p>` : ''}`});
+}
+
+/* ---------- ספריית תכנים ---------- */
+function renderContentTab(m){
+  const list = st.data.content;
+  m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
+    <div style="flex:1"></div><button class="btn primary" id="add">+ תוכן חדש</button></div>
+    ${list.length ? `<div class="cgrid">${list.map(c => {
+      const canEdit = isSuper() || c.school_id === st.me.school_id;
+      return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:28px">${TYPES[c.type]?.ic || '📦'}</span>
+        <div style="flex:1"><div class="t">${esc(c.title)}</div><div class="muted" style="font-size:13px">${TYPES[c.type]?.he || c.type}${c.category ? ' · ' + esc(c.category) : ''}</div></div>
+        <span class="chip ${c.school_id ? 'blue' : 'brand'}">${c.school_id ? esc(schoolName(c.school_id)) : 'כללי'}</span></div>
+        ${c.description ? `<div style="font-size:14px">${esc(c.description)}</div>` : ''}
+        <div class="u">${esc(c.url)}</div>${c.open_mode === 'window' ? '<span class="chip" style="align-self:flex-start">🔗 נפתח בחלון מלא</span>' : ''}
+        <div class="acts" style="display:flex;gap:6px;margin-top:auto"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
+        ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button><button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div>`;
+    }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
+  $('#add', m).onclick = () => contentForm();
+  m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => contentForm(list.find(c => c.id === b.dataset.edit)));
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את התוכן? הוא יוסר מכל המשקפות.')) { try { await api.deleteContent(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
+  m.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => {
+    const c = list.find(x => x.id === b.dataset.prev);
+    const site = ['link', 'robokeff', 'pdf'].includes(c.type);
+    const canEdit = isSuper() || c.school_id === st.me.school_id;
+    const url = toEmbedUrl(c.url);
+    const mm = modal({title: 'תצוגה מקדימה: ' + c.title, wide: true, body: `
+      ${site ? `<div class="bar" style="margin:8px 0">
+        <button type="button" class="btn sm" data-chk>🔍 בדוק אם האתר מאפשר הטמעה</button>
+        <a class="btn sm" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none">↗ פתח בכרטיסייה חדשה</a>
+        ${canEdit ? `<button type="button" class="btn sm" data-mode>${c.open_mode === 'window' ? '▣ החזר להטמעה בתוך המערכת' : '🔗 הגדר כחלון מלא'}</button>` : ''}
+        <span class="muted" data-res style="font-size:14px"></span></div>
+        ${api.demo ? '<p class="muted" style="font-size:13px;margin:0 0 8px">בתצוגת ההדגמה אתרים חיצוניים לא נטענים בכלל, גם כשהם מאפשרים הטמעה. הבדיקה האמיתית נעשית באתר המחובר.</p>' : ''}` : ''}
+      <div class="preview pstage"></div>`});
+    renderContent(c, $('.preview', mm.el), {admin: true});
+    const chk = mm.el.querySelector('[data-chk]');
+    if (chk) chk.onclick = async () => {
+      const res = mm.el.querySelector('[data-res]'); res.textContent = 'בודק…';
+      const r = await api.checkEmbed(url).catch(() => null);
+      if (!r) res.textContent = api.demo ? 'בדיקה אוטומטית זמינה רק באתר המחובר.' : 'לא הצלחתי לבדוק את האתר.';
+      else if (r.error) res.textContent = 'שגיאה: ' + r.error;
+      else res.innerHTML = r.embeddable ? '<b style="color:var(--ok)">✓ האתר מאפשר הטמעה</b>'
+        : `<b style="color:var(--bad)">✕ האתר חוסם הטמעה</b> (${esc(r.reason)}). מומלץ "חלון מלא" או קוד הטמעה.`;
+    };
+    const md = mm.el.querySelector('[data-mode]');
+    if (md) md.onclick = async () => {
+      try { await api.saveContent({...c, open_mode: c.open_mode === 'window' ? 'embed' : 'window'}); mm.close(); await refresh(); toast('אופן הפתיחה עודכן'); }
+      catch (e) { toast(e.message, true); }
+    };
+  });
+}
+function contentForm(c){
+  const scopeSel = isSuper()
+    ? `<label class="f">שייך ל</label><select name="school_id"><option value="">כללי (ספריית רובוכיף)</option>${schoolOpts(c?.school_id)}</select>` : '';
+  modal({title: c ? 'עריכת תוכן' : 'תוכן חדש', body: `
+    <label class="f">כותרת</label><input name="title" required value="${esc(c?.title || '')}">
+    <label class="f">סוג</label><select name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${c?.type === k ? 'selected' : ''}>${v.ic} ${v.he}</option>`).join('')}</select>
+    <label class="f">כתובת (URL) או קוד הטמעה</label><textarea name="url" required dir="ltr" rows="2" placeholder="https://...  או  <iframe src=...>">${esc(c?.url || '')}</textarea>
+    <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
+    <label class="f">אופן פתיחה (לאתרים)</label><select name="open_mode">
+      <option value="embed" ${c?.open_mode !== 'window' ? 'selected' : ''}>בתוך המערכת (הטמעה)</option>
+      <option value="window" ${c?.open_mode === 'window' ? 'selected' : ''}>חלון מלא (לאתרים שחוסמים הטמעה)</option></select>
+    <label class="f">תיאור (לא חובה)</label><input name="description" value="${esc(c?.description || '')}">
+    <label class="f">קטגוריה (למסך הבית של המשקפת)</label><input name="category" list="catlist" value="${esc(c?.category || '')}" placeholder="לדוגמה: מתמטיקה, מדע, רובוטיקה">
+    <datalist id="catlist">${[...new Set(st.data.content.map(x => x.category).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
+    ${scopeSel}
+    <p class="muted" style="font-size:13px">טיפ: למשחקי Wordwall ודומיהם עדיף להדביק את קישור ההטמעה (embed). תמונות וסרטוני 360 צריכים להיות מאתר שמאפשר CORS.</p>`,
+    onOk: async f => {
+      const school_id = isSuper() ? (f.school_id || null) : st.me.school_id;
+      f.url = toEmbedUrl(f.url);
+      if (['link', 'robokeff', 'pdf'].includes(f.type) && f.open_mode !== 'window') {
+        const chk = await api.checkEmbed(f.url).catch(() => null);
+        if (chk && chk.embeddable === false) { f.open_mode = 'window'; toast('האתר חוסם הטמעה, ולכן הוגדר לפתיחה בחלון מלא'); }
+      }
+      const r = await api.saveContent({...f, id: c?.id, school_id});
+      if (!c && school_id && r?.id) await api.setAllowed(school_id, r.id, true); // תוכן של בית ספר מאושר לו אוטומטית
+      await refresh(); toast('נשמר');
+    }});
+}
+
+/* ---------- פרופילים (חבילות תוכן) ---------- */
+function renderProfiles(m){
+  const ps = st.data.cprofiles;
+  m.innerHTML = `<div class="bar"><span class="muted">פרופיל הוא חבילת תכנים. מגדירים אותו פעם אחת ומשייכים לבתי ספר, וכל בית ספר מקבל את כל התכנים שבפרופילים שלו.</span>
+      <div style="flex:1"></div><button class="btn primary" id="add">+ פרופיל חדש</button></div>
+    ${ps.length ? `<div class="cgrid">${ps.map(p => {
+      const cs = st.data.pc.filter(x => x.profile_id === p.id).map(x => st.data.content.find(c => c.id === x.content_id)).filter(Boolean);
+      const ss = st.data.sp.filter(x => x.profile_id === p.id).map(x => st.data.schools.find(sc => sc.id === x.school_id)).filter(Boolean);
+      return `<div class="card"><div class="t" style="font-size:18px">🎒 ${esc(p.name)}</div>
+        ${p.description ? `<div class="muted" style="font-size:14px">${esc(p.description)}</div>` : ''}
+        <div style="font-size:13px" class="muted">${cs.length} תכנים</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${cs.map(c => `<span class="chip">${TYPES[c.type]?.ic || ''} ${esc(c.title)}</span>`).join('') || '<span class="muted">אין תכנים</span>'}</div>
+        <div style="font-size:13px" class="muted">משויך ל-${ss.length} בתי ספר</div>
+        <div style="display:flex;flex-wrap:wrap;gap:4px">${ss.map(sc => `<span class="chip blue">${esc(sc.name)}</span>`).join('') || '<span class="muted">לא משויך</span>'}</div>
+        <div style="display:flex;gap:6px;margin-top:auto"><button class="btn sm" data-edit="${p.id}">עריכה</button><button class="btn sm" data-dup="${p.id}">שכפול</button><button class="btn sm danger" data-del="${p.id}">מחיקה</button></div></div>`;
+    }).join('')}</div>` : '<div class="empty">עדיין אין פרופילים. לחץ "פרופיל חדש".</div>'}`;
+  $('#add', m).onclick = () => profileForm();
+  m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => profileForm(ps.find(p => p.id === b.dataset.edit)));
+  m.querySelectorAll('[data-dup]').forEach(b => b.onclick = () => { const p = ps.find(x => x.id === b.dataset.dup); profileForm({...p, id: null, name: p.name + ' (עותק)'}, p.id); });
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const p = ps.find(x => x.id === b.dataset.del);
+    if (!await confirmBox(`למחוק את הפרופיל "${p.name}"? בתי הספר המשויכים יאבדו את התכנים שהגיעו ממנו.`)) return;
+    try { await api.deleteCProfile(p.id); await refresh(); toast('הפרופיל נמחק'); } catch (e) { toast(e.message, true); }
+  });
+}
+function profileForm(p, copyFrom){
+  const src = p?.id || copyFrom;
+  const inP = new Set(st.data.pc.filter(x => x.profile_id === src).map(x => x.content_id));
+  const inS = new Set(p?.id ? st.data.sp.filter(x => x.profile_id === p.id).map(x => x.school_id) : []);
+  const general = st.data.content.filter(c => !c.school_id);
+  const mm = modal({title: p?.id ? 'עריכת פרופיל' : 'פרופיל חדש', wide: true, okText: 'שמור פרופיל', body: `
+    <label class="f">שם הפרופיל</label><input name="name" required value="${esc(p?.name || '')}" placeholder="לדוגמה: חבילת VR לכיתות ה׳-ו׳">
+    <label class="f">תיאור (לא חובה)</label><input name="description" value="${esc(p?.description || '')}">
+    <div style="display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:18px;margin-top:12px">
+      <div><div style="display:flex;align-items:center;gap:8px"><b>תכנים בפרופיל</b><span class="muted" data-cnt></span><div style="flex:1"></div>
+        <button type="button" class="btn sm" data-all>סמן הכול</button><button type="button" class="btn sm" data-none>נקה</button></div>
+        <div style="max-height:46vh;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:6px">
+        ${general.map(c => `<label style="display:flex;gap:10px;align-items:center;padding:7px 8px;border-radius:8px;cursor:pointer">
+          <input type="checkbox" name="c_${c.id}" ${inP.has(c.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)">
+          <span style="font-size:20px">${TYPES[c.type]?.ic || ''}</span><span>${esc(c.title)}</span><span class="muted" style="font-size:12px">${TYPES[c.type]?.he || ''}</span></label>`).join('') || '<p class="muted">אין תכנים כלליים בספרייה.</p>'}
+        </div><p class="muted" style="font-size:12px">בפרופיל יש רק תכנים כלליים. תוכן של בית ספר מסוים מאשרים בלשונית "תכנים לבית ספר".</p></div>
+      <div><b>בתי ספר שמקבלים את הפרופיל</b>
+        <div style="max-height:46vh;overflow:auto;margin-top:8px;border:1px solid var(--line);border-radius:10px;padding:6px">
+        ${st.data.schools.map(sc => `<label style="display:flex;gap:10px;align-items:center;padding:7px 8px;cursor:pointer">
+          <input type="checkbox" name="s_${sc.id}" ${inS.has(sc.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)">${esc(sc.name)}</label>`).join('')}
+        </div></div></div>`,
+    onOk: async f => {
+      const content_ids = Object.keys(f).filter(k => k.startsWith('c_')).map(k => k.slice(2));
+      const school_ids = Object.keys(f).filter(k => k.startsWith('s_')).map(k => k.slice(2));
+      await api.saveCProfile({id: p?.id, name: f.name, description: f.description, content_ids, school_ids});
+      await refresh(); toast('הפרופיל נשמר');
+    }});
+  const boxes = () => mm.el.querySelectorAll('input[name^="c_"]');
+  const cnt = () => { mm.el.querySelector('[data-cnt]').textContent = `(${[...boxes()].filter(b => b.checked).length} נבחרו)`; };
+  boxes().forEach(b => b.onchange = cnt); cnt();
+  mm.el.querySelector('[data-all]').onclick = () => { boxes().forEach(b => b.checked = true); cnt(); };
+  mm.el.querySelector('[data-none]').onclick = () => { boxes().forEach(b => b.checked = false); cnt(); };
+}
+
+/* ---------- תכנים לבית ספר ---------- */
+function renderPerm(m){
+  const schools = st.data.schools, content = st.data.content, ps = st.data.cprofiles;
+  const direct = (s, c) => st.data.allowed.some(a => a.school_id === s && a.content_id === c);
+  m.innerHTML = `
+    <h3 style="margin:0 0 6px">פרופילים לכל בית ספר</h3>
+    <p class="muted" style="margin:0 0 10px">${isSuper() ? 'סמן אילו פרופילים כל בית ספר מקבל.' : 'הפרופילים שרובוכיף הגדירה לבית הספר שלך.'}</p>
+    ${ps.length && schools.length ? `<table class="matrix"><thead><tr><th>בית ספר</th>${ps.map(p => `<th>🎒 ${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
+      ${schools.map(s => `<tr><td><b>${esc(s.name)}</b></td>${ps.map(p => `<td><input type="checkbox" data-sp="${s.id}" data-p="${p.id}" ${schoolProfIds(s.id).includes(p.id) ? 'checked' : ''} ${isSuper() ? '' : 'disabled'}></td>`).join('')}</tr>`).join('')}
+      </tbody></table>` : `<div class="empty">${isSuper() ? 'אין עדיין פרופילים. אפשר ליצור בלשונית "פרופילים".' : 'לא שויכו פרופילים לבית הספר.'}</div>`}
+    <h3 style="margin:26px 0 6px">כל התכנים</h3>
+    <p class="muted" style="margin:0 0 10px"><span class="chip brand">✓ פרופיל</span> = מגיע מפרופיל (משנים בפרופיל עצמו). תיבת סימון = תוספת ישירה לבית ספר מסוים, מעבר לפרופילים.</p>
+    ${content.length && schools.length ? `<table class="matrix"><thead><tr><th>תוכן</th>${schools.map(s => `<th>${esc(s.name)}</th>`).join('')}</tr></thead><tbody>
+    ${content.map(c => `<tr><td>${TYPES[c.type]?.ic || ''} ${esc(c.title)} ${c.school_id ? `<span class="chip blue">${esc(schoolName(c.school_id))}</span>` : ''}</td>
+      ${schools.map(s => {
+        if (c.school_id && c.school_id !== s.id) return '<td><span class="muted">—</span></td>';
+        const vp = viaProfiles(s.id, c.id);
+        if (vp.length) return `<td><span class="chip brand" title="מפרופיל: ${esc(vp.map(p => p.name).join(', '))}">✓ פרופיל</span></td>`;
+        return `<td><input type="checkbox" data-s="${s.id}" data-c="${c.id}" ${direct(s.id, c.id) ? 'checked' : ''}></td>`;
+      }).join('')}</tr>`).join('')}</tbody></table>` : '<div class="empty">אין עדיין תכנים או בתי ספר.</div>'}`;
+  m.querySelectorAll('input[data-sp]').forEach(cb => cb.onchange = async () => {
+    try { await api.setSchoolProfile(cb.dataset.sp, cb.dataset.p, cb.checked); await refresh(); toast(cb.checked ? 'הפרופיל שויך' : 'הפרופיל הוסר'); }
+    catch (e) { toast(e.message, true); cb.checked = !cb.checked; }
+  });
+  m.querySelectorAll('input[data-s]').forEach(cb => cb.onchange = async () => {
+    try { await api.setAllowed(cb.dataset.s, cb.dataset.c, cb.checked); await loadAll(); toast(cb.checked ? 'נוסף' : 'הוסר'); }
+    catch (e) { toast(e.message, true); cb.checked = !cb.checked; }
+  });
+}
+
+/* ---------- בתי ספר ---------- */
+function renderSchools(m){
+  m.innerHTML = `<div class="bar"><div style="flex:1"></div><button class="btn primary" id="add">+ בית ספר</button></div>
+    ${st.data.schools.length ? `<table><thead><tr><th>שם</th><th>עיר</th><th>משקפות</th><th>תכנים מאושרים</th><th></th></tr></thead><tbody>
+    ${st.data.schools.map(s => `<tr><td><b>${esc(s.name)}</b></td><td>${esc(s.city || '')}</td>
+      <td>${st.data.devices.filter(d => d.school_id === s.id).length}</td><td>${allowedSet(s.id).size}</td>
+      <td><div class="acts"><button class="btn sm" data-edit="${s.id}">עריכה</button><button class="btn sm danger" data-del="${s.id}">מחיקה</button></div></td></tr>`).join('')}
+    </tbody></table>` : '<div class="empty">אין בתי ספר.</div>'}`;
+  const form = s => modal({title: s ? 'עריכת בית ספר' : 'בית ספר חדש',
+    body: `<label class="f">שם</label><input name="name" required value="${esc(s?.name || '')}"><label class="f">עיר</label><input name="city" value="${esc(s?.city || '')}">`,
+    onOk: async f => { await api.saveSchool({...f, id: s?.id}); await refresh(); if (api.demo) renderShell(), renderMain(); }});
+  $('#add', m).onclick = () => form();
+  m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => form(st.data.schools.find(s => s.id === b.dataset.edit)));
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    if (!await confirmBox('למחוק את בית הספר וכל המשקפות שלו?')) return; await api.deleteSchool(b.dataset.del); await refresh();
+  });
+}
+
+/* ---------- משתמשים ---------- */
+const ROLE_HE = {super_admin: 'מנהל-על', school_admin: 'מנהל בית ספר', pending: 'ללא גישה'};
+const randPin = () => String(Math.floor(Math.random() * 10000)).padStart(4, '0');
+async function renderUsers(m){
+  m.innerHTML = '<div class="muted">טוען…</div>';
+  let us = []; try { us = await api.users.list(); } catch (e) { m.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
+  m.innerHTML = `<div class="bar"><span class="muted">כל משתמש נכנס עם קוד אישי בן 4 ספרות. מנהל בית ספר רואה ושולט רק בבית הספר שלו.</span>
+      <div style="flex:1"></div><button class="btn primary" id="add">+ משתמש חדש</button></div>
+    <table><thead><tr><th>שם</th><th>תפקיד</th><th>בית ספר</th><th>קוד</th><th>מצב</th><th></th></tr></thead><tbody>
+    ${us.map(u => `<tr style="${u.active ? '' : 'opacity:.5'}"><td><b>${esc(u.full_name || '—')}</b>${u.user_id === st.me.user_id ? ' <span class="chip">אתה</span>' : ''}</td>
+      <td><span class="chip ${u.role === 'super_admin' ? 'brand' : u.role === 'school_admin' ? 'blue' : ''}">${ROLE_HE[u.role] || u.role}</span></td>
+      <td>${u.role === 'school_admin' ? esc(schoolName(u.school_id)) : '—'}</td>
+      <td>${u.has_pin ? '●●●●' : '<span style="color:var(--warn)">אין קוד</span>'}</td>
+      <td>${u.active ? 'פעיל' : 'מושבת'}</td>
+      <td><div class="acts"><button class="btn sm" data-edit="${u.user_id}">עריכה</button>
+        <button class="btn sm" data-pin="${u.user_id}">החלפת קוד</button>
+        <button class="btn sm" data-act="${u.user_id}">${u.active ? 'השבתה' : 'הפעלה'}</button>
+        <button class="btn sm danger" data-del="${u.user_id}">מחיקה</button></div></td></tr>`).join('')}
+    </tbody></table>`;
+  const find = id => us.find(u => u.user_id === id);
+  const run = async (fn, msg) => { try { await fn(); toast(msg); renderMain(); } catch (e) { toast(e.message, true); } };
+  $('#add', m).onclick = () => userForm();
+  m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => userForm(find(b.dataset.edit)));
+  m.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => {
+    const u = find(b.dataset.pin);
+    const mm = modal({title: `קוד חדש ל${u.full_name || 'משתמש'}`, okText: 'שמור קוד',
+      body: `<label class="f">קוד בן 4 ספרות</label><div style="display:flex;gap:8px"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required dir="ltr" style="font-size:24px;letter-spacing:8px;text-align:center"><button type="button" class="btn" data-rand>🎲 אקראי</button></div>`,
+      onOk: async f => { await api.users.update({user_id: u.user_id, pin: f.pin}); toast(`הקוד עודכן: ${f.pin}`); renderMain(); }});
+    mm.el.querySelector('[data-rand]').onclick = () => { mm.el.querySelector('[name=pin]').value = randPin(); };
+  });
+  m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { const u = find(b.dataset.act); run(() => api.users.update({user_id: u.user_id, active: !u.active}), u.active ? 'המשתמש הושבת' : 'המשתמש הופעל'); });
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
+    const u = find(b.dataset.del);
+    if (await confirmBox(`למחוק את ${u.full_name || 'המשתמש'}? הוא לא יוכל להיכנס יותר.`)) run(() => api.users.remove(u.user_id), 'המשתמש נמחק');
+  });
+}
+function userForm(u){
+  const mm = modal({title: u ? 'עריכת משתמש' : 'משתמש חדש', okText: u ? 'שמור' : 'צור משתמש', body: `
+    <label class="f">שם מלא</label><input name="full_name" required value="${esc(u?.full_name || '')}">
+    <label class="f">תפקיד</label><select name="role">
+      <option value="school_admin" ${u?.role === 'school_admin' || !u ? 'selected' : ''}>מנהל בית ספר</option>
+      <option value="super_admin" ${u?.role === 'super_admin' ? 'selected' : ''}>מנהל-על (גישה לכל בתי הספר)</option>
+      ${u ? `<option value="pending" ${u.role === 'pending' ? 'selected' : ''}>ללא גישה</option>` : ''}</select>
+    <div data-sch><label class="f">בית ספר</label><select name="school_id">${schoolOpts(u?.school_id)}</select></div>
+    ${u ? '' : `<label class="f">קוד כניסה (4 ספרות)</label><div style="display:flex;gap:8px"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required dir="ltr" value="${randPin()}" style="font-size:24px;letter-spacing:8px;text-align:center"><button type="button" class="btn" data-rand>🎲 אקראי</button></div>
+      <p class="muted" style="font-size:13px">רשום את הקוד ומסור אותו למשתמש. אחרי השמירה הוא לא יוצג שוב.</p>`}`,
+    onOk: async f => {
+      if (f.role === 'school_admin' && !f.school_id) throw new Error('יש לבחור בית ספר');
+      const data = {full_name: f.full_name, role: f.role, school_id: f.role === 'school_admin' ? f.school_id : null};
+      if (u) await api.users.update({user_id: u.user_id, ...data});
+      else { await api.users.create({...data, pin: f.pin}); toast(`המשתמש נוצר. קוד הכניסה: ${f.pin}`); }
+      renderMain();
+    }});
+  const sync = () => { mm.el.querySelector('[data-sch]').style.display = mm.el.querySelector('[name=role]').value === 'school_admin' ? '' : 'none'; };
+  mm.el.querySelector('[name=role]').onchange = sync; sync();
+  const r = mm.el.querySelector('[data-rand]'); if (r) r.onclick = () => { mm.el.querySelector('[name=pin]').value = randPin(); };
+}
+
+/* =====================================================================
+   נגן קיוסק למשקפת
+   ===================================================================== */
+async function startDevice(){
+  api = DEMO ? makeDemoApi() : await makeSupabaseApi();
+  // משקפת דמה (נפתחת עם קוד בכתובת) שומרת את החיבור רק בלשונית שלה, כדי שכמה דמה יעבדו במקביל
+  const TS = AUTO_PAIR ? {get(k){ try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v){ try { sessionStorage.setItem(k, v); } catch {} }, del(k){ try { sessionStorage.removeItem(k); } catch {} }} : LS;
+  const P = {token: TS.get('rk_dev_token'), current: null, content: [], device: null, school: null,
+             locked: false, localUnlock: false, contentKey: '', taps: 0, tapT: 0, online: true};
+  const app = $('#app');
+
+  function shell(){
+    app.innerHTML = `<div class="pl"><div class="pbar">
+      <div class="plogo" id="logo">Robo<b>Keff</b></div><div class="ptitle" id="ptitle"></div>
+      <div class="pinfo" id="pinfo"></div><button class="homebtn" id="home">⌂ בית</button></div>
+      <div class="pstage" id="stage"></div></div>`;
+    $('#home').onclick = () => { if (!isLocked()) goHome(); };
+    $('#logo').onclick = () => {   // 5 לחיצות על הלוגו → תפריט מורה
+      const t = Date.now(); P.taps = t - P.tapT < 1500 ? P.taps + 1 : 1; P.tapT = t;
+      if (P.taps >= 5) { P.taps = 0; askPin(); }
+    };
+  }
+  const isLocked = () => P.locked && !P.localUnlock;
+  function header(){
+    if (!$('#ptitle')) return;
+    $('#ptitle').textContent = P.current ? P.current.title : (P.school?.name || '');
+    $('#pinfo').innerHTML = `${esc(P.device?.name || '')}${P.device?.classroom ? ' · ' + esc(P.device.classroom) : ''}
+      <span class="dot ${P.online ? 'on' : ''}" style="margin-right:8px"></span>${isLocked() ? ' 🔒' : ''}`;
+    $('#home').style.display = P.current && !isLocked() ? '' : 'none';
+  }
+  function goHome(){
+    closeWin(); P.current = null; const el = $('#stage'); exitVR(el);
+    const cats = [...new Set(P.content.map(c => c.category || 'כללי'))];
+    if (P.cat && !cats.includes(P.cat)) P.cat = null;
+    const shown = P.content.filter(c => !P.cat || (c.category || 'כללי') === P.cat);
+    const tile = c => `<button class="tile" data-id="${c.id}" ${isLocked() ? 'disabled' : ''}><span class="ic">${TYPES[c.type]?.ic || '📦'}</span>${esc(c.title)}</button>`;
+    const groups = P.cat || cats.length < 2 ? `<div class="tiles">${shown.map(tile).join('')}</div>`
+      : cats.map(k => `<h2 style="margin:22px 30px 0;font-size:22px;color:var(--brand2)">${esc(k)}</h2><div class="tiles" style="padding-top:14px">${P.content.filter(c => (c.category || 'כללי') === k).map(tile).join('')}</div>`).join('');
+    el.innerHTML = `${isLocked() ? '<div class="lockban">🔒 המורה נעל את המסך. המתן להוראות.</div>' : ''}
+      ${cats.length > 1 ? `<div style="display:flex;gap:10px;flex-wrap:wrap;padding:22px 30px 0">${[null, ...cats].map(k =>
+        `<button class="btn" data-cat="${esc(k || '')}" style="font-size:19px;padding:12px 22px;border-radius:99px;${(P.cat || null) === k ? 'background:var(--brand);color:#1a0d00;border-color:var(--brand);font-weight:700' : ''}">${k ? esc(k) : 'הכל'}</button>`).join('')}</div>` : ''}
+      ${P.content.length ? groups : '<div class="empty" style="margin:40px">עדיין לא אושרו תכנים למשקפת הזאת.</div>'}`;
+    el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { P.cat = b.dataset.cat || null; goHome(); });
+    el.querySelectorAll('.tile').forEach(t => t.onclick = () => { if (!isLocked()) open(P.content.find(c => c.id === t.dataset.id), true); });
+    header();
+  }
+  // תוצאות חידון מהסצנות → לוח הבקרה
+  let quizT = null;
+  document.addEventListener('rk-quiz', e => {
+    if (!P.token || !P.current) return;
+    const r = {content_id: P.current.id, title: P.current.title, correct: e.detail.correct, total: e.detail.total};
+    clearTimeout(quizT); quizT = setTimeout(() => { if (api.reportQuiz) api.reportQuiz(P.token, r).catch(() => {}); }, 800);
+  });
+  function closeWin(){ try { if (P.win && !P.win.closed) P.win.close(); } catch {} P.win = null; }
+  function openWin(url){ closeWin(); try { P.win = window.open(url, '_blank'); } catch {} }
+  function open(c, gesture = false){ if (!c) return; closeWin(); P.current = c; renderContent(c, $('#stage'), {gesture, onWindow: openWin}); header(); }
+
+  function showMessage(text){
+    const o = document.createElement('div'); o.className = 'pover';
+    o.innerHTML = `<div class="pbox"><div style="font-size:40px">💬</div><p>${esc(text)}</p><button class="btn primary bigbtn">הבנתי</button></div>`;
+    $('button', o).onclick = () => o.remove(); document.body.append(o); setTimeout(() => o.remove(), 20000);
+  }
+  function identify(){
+    const o = document.createElement('div'); o.className = 'pover'; o.style.background = 'var(--brand)';
+    o.innerHTML = `<div style="text-align:center;color:#1a0d00"><div style="font-size:42px">🔔 זו המשקפת:</div>
+      <div style="font-size:120px;font-weight:700;line-height:1.1">${esc(P.device?.name || '')}</div>
+      <div style="font-size:32px">${esc(P.device?.classroom || '')}</div></div>`;
+    document.body.append(o); o.onclick = () => o.remove(); setTimeout(() => o.remove(), 8000);
+    try { // צליל קצר (אם הדפדפן מאפשר)
+      const a = new (window.AudioContext || window.webkitAudioContext)();
+      [0, 0.35, 0.7].forEach(t => { const g = a.createGain(), os = a.createOscillator(); os.frequency.value = 880; os.connect(g); g.connect(a.destination);
+        g.gain.setValueAtTime(0.25, a.currentTime + t); g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + t + 0.3); os.start(a.currentTime + t); os.stop(a.currentTime + t + 0.3); });
+    } catch {}
+  }
+  function askPin(){
+    let v = '';
+    const o = document.createElement('div'); o.className = 'pover';
+    o.innerHTML = `<div class="pbox"><div>תפריט מורה: הקלד PIN</div><div id="pv" style="font-size:36px;letter-spacing:10px;min-height:44px;margin-top:10px"></div>
+      <div class="keypad">${[1,2,3,4,5,6,7,8,9,'✕',0,'⌫'].map(k => `<button data-k="${k}">${k}</button>`).join('')}</div>
+      <button class="btn primary bigbtn" id="pok">אישור</button></div>`;
+    document.body.append(o);
+    o.querySelectorAll('[data-k]').forEach(b => b.onclick = () => {
+      const k = b.dataset.k; if (k === '✕') return o.remove(); if (k === '⌫') v = v.slice(0, -1); else if (v.length < 8) v += k;
+      $('#pv', o).textContent = '•'.repeat(v.length);
+    });
+    $('#pok', o).onclick = () => {
+      if (v !== String(P.device?.kiosk_pin || '')) { $('#pv', o).textContent = 'שגוי'; v = ''; return; }
+      o.innerHTML = `<div class="pbox"><div style="margin-bottom:18px">תפריט מורה</div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+        <button class="btn bigbtn" id="ul">${P.localUnlock ? 'החזר נעילה' : 'שחרר נעילה במשקפת הזאת'}</button>
+        <button class="btn bigbtn" id="rl">רענון</button>
+        <button class="btn bigbtn danger" id="up">ניתוק צימוד</button>
+        <button class="btn bigbtn" id="cl">סגור</button></div></div>`;
+      $('#ul', o).onclick = () => { P.localUnlock = !P.localUnlock; o.remove(); P.current ? header() : goHome(); };
+      $('#rl', o).onclick = () => location.reload();
+      $('#up', o).onclick = () => { TS.del('rk_dev_token'); location.reload(); };
+      $('#cl', o).onclick = () => o.remove();
+    };
+  }
+
+  function pairScreen(){
+    app.innerHTML = `<div class="pl" style="overflow:auto"><div class="pair">
+      <div class="plogo" style="font-size:32px">Robo<b>Keff</b> VR</div>
+      <p style="font-size:20px">הקלד את קוד הצימוד שקיבלת מלוח הניהול</p>
+      <input id="code" maxlength="6" autocomplete="off" placeholder="ABC123">
+      <button class="btn primary bigbtn" id="go">חיבור</button>
+      <p id="err" style="color:var(--bad);min-height:24px"></p>
+      ${api.demo ? '<p class="muted">מצב הדגמה: הקוד הוא <b>DEMO42</b></p>' : ''}</div></div>`;
+    const go = async () => {
+      try {
+        const r = await api.pair($('#code').value);
+        P.token = r.token; TS.set('rk_dev_token', r.token); shell(); await tick(); if (!P.current) goHome();
+      } catch (e) { $('#err').textContent = e.message; }
+    };
+    $('#go').onclick = go; $('#code').onkeydown = e => { if (e.key === 'Enter') go(); };
+  }
+
+  let busy = false;
+  async function tick(){
+    if (!P.token || busy) return; busy = true;
+    try {
+      let battery = null;
+      try { if (navigator.getBattery) { const b = await navigator.getBattery(); battery = Math.round(b.level * 100); } } catch {}
+      const r = await api.sync(P.token, {battery, content_id: P.current?.id, title: P.current?.title});
+      const wasLocked = isLocked();
+      P.device = r.device; P.school = r.school; P.locked = !!r.device.locked; P.online = true;
+      const key = JSON.stringify(r.content.map(c => [c.id, c.title, c.url, c.type]));
+      const contentChanged = key !== P.contentKey; P.content = r.content; P.contentKey = key;
+      // תוכן שהוסר מהאישור נסגר מיד
+      if (P.current && !P.content.some(c => c.id === P.current.id)) P.current = null, goHome();
+      const ids = []; let reload = false;
+      for (const c of r.commands || []) {
+        ids.push(c.id);
+        if (c.type === 'open') { const ct = P.content.find(x => x.id === c.payload?.content_id); if (ct) open(ct); }
+        else if (c.type === 'home') { goHome(); }
+        else if (c.type === 'lock') { P.locked = true; P.localUnlock = false; }
+        else if (c.type === 'unlock') { P.locked = false; P.localUnlock = false; }
+        else if (c.type === 'message') showMessage(c.payload?.text || '');
+        else if (c.type === 'identify') identify();
+        else if (c.type === 'reload') reload = true;
+      }
+      if (ids.length) await api.ack(P.token, ids);
+      if (reload) return location.reload();
+      if (!P.current && (contentChanged || wasLocked !== isLocked())) goHome(); else header();
+    } catch (e) {
+      if (/unpaired/.test(e.message)) { TS.del('rk_dev_token'); P.token = null; pairScreen(); }
+      else { P.online = false; header(); }
+    } finally { busy = false; }
+  }
+
+  if (!P.token && AUTO_PAIR) {
+    try { const r = await api.pair(AUTO_PAIR); P.token = r.token; TS.set('rk_dev_token', r.token); } catch {}
+  }
+  if (!P.token) pairScreen(); else { shell(); goHome(); await tick(); }
+  setInterval(tick, SYNC_MS);
+}
+
+/* ---------- הפעלה ---------- */
+(MODE === 'device' ? startDevice() : startAdmin()).catch(e => {
+  $('#app').innerHTML = `<div class="login"><h3>שגיאה</h3><p>${esc(e.message)}</p></div>`;
+});
+</script>
+</body>
+</html>
