@@ -232,6 +232,7 @@
   .tile:disabled{opacity:.35;cursor:not-allowed;transform:none}
   .lockban{margin:20px 30px 0;padding:14px 18px;border-radius:14px;background:rgba(255,197,61,.12);border:1px solid var(--warn);color:var(--warn);font-size:18px}
   .pnote{position:absolute;bottom:0;left:0;right:0;background:rgba(10,15,30,.85);padding:8px 16px;font-size:14px;color:var(--muted);text-align:center;pointer-events:none}
+  .ptoast{position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:70;background:var(--warn);color:#1a0d00;font-size:24px;font-weight:700;padding:16px 28px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
   .pover{position:fixed;inset:0;background:rgba(5,8,16,.8);display:flex;align-items:center;justify-content:center;z-index:60}
   .pbox{background:var(--panel);border:2px solid var(--brand);border-radius:24px;padding:32px;max-width:640px;width:92%;text-align:center;font-size:22px}
   .keypad{display:grid;grid-template-columns:repeat(3,90px);gap:12px;justify-content:center;margin:20px 0;direction:ltr}
@@ -256,7 +257,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201232926'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261201233828'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -421,7 +422,7 @@ function makeDemoApi(){
   const deviceView = d => {
     const sc = S().schools.find(s => s.id === d.school_id);
     return {
-      device: {id: d.id, name: d.name, classroom: d.classroom, locked: d.locked, kiosk_pin: d.kiosk_pin},
+      device: {id: d.id, name: d.name, classroom: d.classroom, locked: d.locked, kiosk_pin: d.kiosk_pin, session_minutes: d.session_minutes || null},
       school: sc ? {id: sc.id, name: sc.name} : null,
       content: [...effAllowed(d.school_id)].map(id => S().content.find(c => c.id === id)).filter(Boolean)
         .sort((a, b) => (a.category || 'ת').localeCompare(b.category || 'ת', 'he') || a.title.localeCompare(b.title, 'he')),
@@ -1775,7 +1776,7 @@ function devCard(d){
     <div class="now">${unpaired ? `ממתינה לצימוד. קוד: <b style="color:var(--brand2);letter-spacing:2px">${esc(d.pairing_code || '')}</b>`
       : on ? (d.current_title ? '▶ ' + esc(d.current_title) : '<span class="muted">מסך הבית</span>') : '<span class="muted">לא מחוברת</span>'}</div>
     <div class="st"><span><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : (d.last_seen ? 'נראתה ' + ago(d.last_seen) : 'מעולם לא התחברה')}</span>
-      ${d.battery != null ? `<span>🔋 ${d.battery}%</span>` : ''}${d.locked ? '<span>🔒 נעולה</span>' : ''}${d.last_quiz ? `<span title="תוצאת החידון האחרון">🏆 ${esc(d.last_quiz)}</span>` : ''}</div></label>`;
+      ${d.battery != null ? `<span>🔋 ${d.battery}%</span>` : ''}${d.locked ? '<span>🔒 נעולה</span>' : ''}${d.session_minutes ? `<span title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.last_quiz ? `<span title="תוצאת החידון האחרון">🏆 ${esc(d.last_quiz)}</span>` : ''}</div></label>`;
 }
 function ago(iso){
   const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
@@ -1815,12 +1816,13 @@ function renderDevices(m){
       <div style="flex:1"></div>
       <span class="muted" style="font-size:13px">כתובת הנגן:</span><code dir="ltr" style="background:#0c1220;padding:6px 10px;border-radius:8px;font-size:13px">${esc(playerURL())}</code>
       <button class="btn sm" id="cpurl">📋 העתקה</button>
+      <button class="btn" id="bulktime" ${st.dsel.size ? '' : 'disabled'}>⏱ הגבלת זמן לנבחרות</button>
       <button class="btn danger" id="bulkdel" ${st.dsel.size ? '' : 'disabled'}>🗑 מחיקת נבחרות (${st.dsel.size})</button>
       <button class="btn" id="howto">איך מחברים משקפת?</button>
       <button class="btn" id="dummy" ${st.data.schools.length ? '' : 'disabled'}>🧪 משקפת דמה לבדיקה</button>
       <button class="btn primary" id="add" ${st.data.schools.length ? '' : 'disabled'}>+ הוספת משקפות</button></div>
     ${devs.length ? `<table><thead><tr><th style="width:36px"><input type="checkbox" id="dall" style="width:18px;height:18px;accent-color:var(--brand)" ${devs.length && devs.every(d => st.dsel.has(d.id)) ? 'checked' : ''}></th><th>שם</th><th>מס׳ סידורי</th><th>כיתה</th>${isSuper() ? '<th>בית ספר</th>' : ''}<th>מצב</th><th>PIN מורה</th><th></th></tr></thead><tbody>
-    ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><b>${esc(d.name)}</b>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
+    ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><b>${esc(d.name)}</b>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}${d.session_minutes ? ` <span class="chip" title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
       <td>${!d.device_token ? `<span class="chip brand">קוד צימוד: ${esc(d.pairing_code)}</span>
         <a class="btn sm" href="${playerTestHref(esc(d.pairing_code))}" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px" title="פותח את נגן המשקפת בלשונית חדשה ומתחבר עם הקוד">▶ בדיקת קוד</a>` : `<span class="dot ${isOnline(d) ? 'on' : ''}"></span>${isOnline(d) ? 'מחוברת' : 'מצומדת, לא מחוברת'}`}</td>
       <td dir="ltr" style="text-align:right">${esc(d.kiosk_pin)}</td>
@@ -1832,6 +1834,13 @@ function renderDevices(m){
   st.dsel = new Set([...st.dsel].filter(id => devs.some(d => d.id === id)));
   const dall = $('#dall', m); if (dall) dall.onchange = () => { st.dsel = dall.checked ? new Set(devs.map(d => d.id)) : new Set(); renderMain(); };
   m.querySelectorAll('[data-ds]').forEach(cb => cb.onchange = () => { cb.checked ? st.dsel.add(cb.dataset.ds) : st.dsel.delete(cb.dataset.ds); renderMain(); });
+  $('#bulktime', m).onclick = () => {
+    const ids = [...st.dsel]; if (!ids.length) return;
+    modal({title: `הגבלת זמן רצוף ל-${ids.length} משקפות`, okText: 'שמור',
+      body: `<label class="f">זמן שימוש רצוף לפני הפסקה</label><select name="session_minutes">${[[0,'ללא הגבלה'],[10,'10 דקות'],[15,'15 דקות (מומלץ לצעירים)'],[20,'20 דקות'],[30,'30 דקות'],[45,'45 דקות']].map(([v,t]) => `<option value="${v}" ${v === 15 ? 'selected' : ''}>${t}</option>`).join('')}</select>
+        <p class="muted" style="font-size:13px">כשהזמן נגמר התוכן נסגר והמשקפת עוברת להפסקה של 5 דקות. המורה יכול לדלג עם ה-PIN.</p>`,
+      onOk: async f => { const v = +f.session_minutes || null; for (const id of ids) await api.updateDevice(id, {session_minutes: v}); await refresh(); toast(`עודכנו ${ids.length} משקפות`); }});
+  };
   $('#bulkdel', m).onclick = async () => {
     const ids = [...st.dsel]; if (!ids.length) return;
     if (!await confirmBox(`למחוק ${ids.length} משקפות מהמערכת? הן ינותקו ויצטרכו קוד צימוד חדש.`)) return;
@@ -1867,10 +1876,12 @@ function deviceForm(d){
       <label class="f">כיתה / חדר</label><input name="classroom" value="${esc(d?.classroom || '')}">
       ${d ? `<label class="f">מספר סידורי (לא חובה)</label><input name="serial" dir="ltr" value="${esc(d.serial || '')}" placeholder="1WMHH...">
       <p class="muted" style="font-size:12px;margin:4px 0">נמצא במשקפת: הגדרות ← מערכת ← מידע (About), או באפליקציית Meta Horizon בטלפון ← מכשירים.</p>` : ''}
+      <label class="f">⏱ הגבלת זמן רצוף (דקות)</label><select name="session_minutes">${[[0,'ללא הגבלה'],[10,'10 דקות'],[15,'15 דקות (מומלץ לצעירים)'],[20,'20 דקות'],[30,'30 דקות'],[45,'45 דקות']].map(([v,t]) => `<option value="${v}" ${(+(d?.session_minutes || 0)) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <p class="muted" style="font-size:12px;margin:4px 0">כשהזמן נגמר התוכן נסגר והמשקפת עוברת להפסקה של 5 דקות. המורה יכול לדלג עם ה-PIN.</p>
       <label class="f">PIN מורה (יציאה מנעילה במשקפת)</label><input name="kiosk_pin" inputmode="numeric" pattern="[0-9]{4,8}" value="${esc(d?.kiosk_pin || '')}" placeholder="ריק = קוד ברירת המחדל של המערכת">`,
     onOk: async f => {
       const school_id = isSuper() ? f.school_id : st.me.school_id;
-      const pin = f.kiosk_pin ? {kiosk_pin: f.kiosk_pin} : {};
+      const pin = {...(f.kiosk_pin ? {kiosk_pin: f.kiosk_pin} : {}), session_minutes: +f.session_minutes || null};
       if (d) { await api.updateDevice(d.id, {name: f.name, classroom: f.classroom, ...pin, school_id, serial: (f.serial || '').trim() || null}); await refresh(); return; }
       const n = Math.max(1, Math.min(60, +f.count || 1)); const codes = [];
       for (let i = 1; i <= n; i++) {
@@ -2162,6 +2173,41 @@ async function startDevice(){
   const TS = AUTO_PAIR ? {get(k){ try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v){ try { sessionStorage.setItem(k, v); } catch {} }, del(k){ try { sessionStorage.removeItem(k); } catch {} }} : LS;
   const P = {token: TS.get('rk_dev_token'), current: null, content: [], device: null, school: null,
              locked: false, localUnlock: false, contentKey: '', taps: 0, tapT: 0, online: true};
+  /* ---- הגבלת זמן רצוף: סופרים זמן כשתוכן פתוח; בסוף הזמן הפסקה ---- */
+  const BREAK_MS = 5 * 60e3;
+  const T = (() => { try { return JSON.parse(sessionStorage.getItem('rk_session') || '{}'); } catch { return {}; } })();
+  T.used = T.used || 0; T.breakUntil = T.breakUntil || 0; T.homeSince = T.homeSince || Date.now();
+  const saveT = () => { try { sessionStorage.setItem('rk_session', JSON.stringify(T)); } catch {} };
+  const limitMs = () => (+P.device?.session_minutes || 0) * 60e3;
+  const onBreak = () => T.breakUntil > Date.now();
+  let lastT = Date.now();
+  function timeTick(){
+    const now = Date.now(), dt = Math.min(now - lastT, 30e3); lastT = now;
+    if (!P.token || !$('#stage')) return;
+    if (onBreak()) { breakScreen(); return; }
+    if (T.breakUntil) { T.breakUntil = 0; T.used = 0; T.warned = false; saveT(); document.querySelector('#brk')?.remove(); goHome(); }
+    if (P.current) { T.used += dt; T.homeSince = now; }
+    else if (now - T.homeSince >= BREAK_MS) T.used = 0, T.warned = false;   // מנוחה במסך הבית נחשבת הפסקה
+    const lim = limitMs();
+    if (lim && P.current && !T.warned && lim - T.used <= 60e3) { T.warned = true; toast('⏱ עוד דקה ההפסקה מתחילה'); }
+    if (lim && T.used >= lim) { T.breakUntil = now + BREAK_MS; T.used = 0; T.warned = false; goHome(); breakScreen(); }
+    saveT(); header();
+  }
+  function toast(text){
+    const o = document.createElement('div'); o.className = 'ptoast'; o.textContent = text; document.body.append(o); setTimeout(() => o.remove(), 6000);
+  }
+  function breakScreen(){
+    let o = document.querySelector('#brk');
+    if (!o) { o = document.createElement('div'); o.id = 'brk'; o.className = 'pover'; o.style.zIndex = 55; document.body.append(o);
+      o.innerHTML = `<div class="pbox" style="max-width:640px"><div style="font-size:64px">😌</div>
+        <div style="font-size:34px;font-weight:700;margin:6px 0">זמן הפסקה</div>
+        <p style="font-size:22px">הורידו בעדינות את המשקפת, מצמצו והסתכלו רחוק.</p>
+        <div id="brkt" style="font-size:64px;font-weight:700;color:var(--brand);direction:ltr"></div>
+        <button class="btn" id="brkpin" style="margin-top:14px;opacity:.6">תפריט מורה</button></div>`;
+      $('#brkpin', o).onclick = () => askPin(); }
+    const left = Math.max(0, T.breakUntil - Date.now()), m = Math.floor(left / 60e3), sec = Math.floor(left % 60e3 / 1e3);
+    $('#brkt', o).textContent = `${m}:${String(sec).padStart(2, '0')}`;
+  }
   const app = $('#app');
 
   function shell(){
@@ -2180,7 +2226,7 @@ async function startDevice(){
     if (!$('#ptitle')) return;
     $('#ptitle').textContent = P.current ? P.current.title : (P.school?.name || '');
     $('#pinfo').innerHTML = `${esc(P.device?.name || '')}${P.device?.classroom ? ' · ' + esc(P.device.classroom) : ''}
-      <span class="dot ${P.online ? 'on' : ''}" style="margin-right:8px"></span>${isLocked() ? ' 🔒' : ''}`;
+      <span class="dot ${P.online ? 'on' : ''}" style="margin-right:8px"></span>${isLocked() ? ' 🔒' : ''}${limitMs() && P.current ? ` · ⏱ ${Math.max(0, Math.ceil((limitMs() - T.used) / 60e3))} ד'` : ''}`;
     $('#home').style.display = P.current && !isLocked() ? '' : 'none';
   }
   function goHome(){
@@ -2208,7 +2254,7 @@ async function startDevice(){
   });
   function closeWin(){ try { if (P.win && !P.win.closed) P.win.close(); } catch {} P.win = null; }
   function openWin(url){ closeWin(); try { P.win = window.open(url, '_blank'); } catch {} }
-  function open(c, gesture = false){ if (!c) return; closeWin(); P.current = c; renderContent(c, $('#stage'), {gesture, onWindow: openWin}); header(); }
+  function open(c, gesture = false){ if (!c) return; if (onBreak()) return breakScreen(); closeWin(); P.current = c; renderContent(c, $('#stage'), {gesture, onWindow: openWin}); header(); }
 
   function showMessage(text){
     const o = document.createElement('div'); o.className = 'pover';
@@ -2243,11 +2289,13 @@ async function startDevice(){
       o.innerHTML = `<div class="pbox"><div style="margin-bottom:18px">תפריט מורה</div>
         <div style="display:flex;flex-direction:column;gap:12px">
         <button class="btn bigbtn" id="ul">${P.localUnlock ? 'החזר נעילה' : 'שחרר נעילה במשקפת הזאת'}</button>
+        ${onBreak() || T.used ? `<button class="btn bigbtn" id="sk">⏱ ${onBreak() ? 'סיום ההפסקה' : 'איפוס מונה הזמן'}</button>` : ''}
         <button class="btn bigbtn" id="rl">רענון</button>
         <button class="btn bigbtn danger" id="up">ניתוק צימוד</button>
         <button class="btn bigbtn" id="cl">סגור</button></div></div>`;
       $('#ul', o).onclick = () => { P.localUnlock = !P.localUnlock; o.remove(); P.current ? header() : goHome(); };
       $('#rl', o).onclick = () => location.reload();
+      const sk = $('#sk', o); if (sk) sk.onclick = () => { T.breakUntil = 0; T.used = 0; T.warned = false; saveT(); document.querySelector('#brk')?.remove(); o.remove(); goHome(); };
       $('#up', o).onclick = () => { TS.del('rk_dev_token'); location.reload(); };
       $('#cl', o).onclick = () => o.remove();
     };
@@ -2308,6 +2356,7 @@ async function startDevice(){
   }
   if (!P.token) pairScreen(); else { shell(); goHome(); await tick(); }
   setInterval(tick, SYNC_MS);
+  setInterval(timeTick, 1000);
 }
 
 /* ---------- עדכון אוטומטי ----------
