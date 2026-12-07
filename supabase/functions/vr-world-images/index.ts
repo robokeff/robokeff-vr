@@ -34,7 +34,8 @@ Subject: "${name}"${topic ? ` (topic: ${topic})` : ""}. Accurate and clear, cent
   const part = (data.candidates?.[0]?.content?.parts || []).find((p: any) => p.inlineData?.data || p.inline_data?.data);
   const inline = part?.inlineData || part?.inline_data; if (!inline) throw new Error("no image: " + (data.candidates?.[0]?.finishReason || ""));
   const type = inline.mimeType || inline.mime_type || "image/png", ext = type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : "png";
-  const bytes = Uint8Array.from(atob(inline.data), (c) => c.charCodeAt(0));
+  // decoding with fetch(data:) runs natively, so it does not eat the function's CPU time
+  const bytes = new Uint8Array(await (await fetch(`data:${type};base64,${inline.data}`)).arrayBuffer());
   const path = `img/${crypto.randomUUID()}.${ext}`;
   const up = await sb.storage.from("vr-world").upload(path, bytes, { contentType: type, upsert: false });
   if (up.error) throw new Error("storage: " + up.error.message);
@@ -44,12 +45,13 @@ const pending = (it: any) => it?.name && !it.img && !it.noimg && (Number(it.img_
 async function fill(key: string, id: string) {
   const { data: c } = await sb.from("vr_content").select("id, title, world").eq("id", id).eq("type", "world").single();
   const w = c?.world; if (!w?.items) return;
-  const todo = w.items.filter(pending).slice(0, 10); if (!todo.length) return;
+  // up to 2 pictures per run; saving the result fires the trigger again for the rest, so the world fills up round by round
+  const todo = w.items.filter(pending).slice(0, 2); if (!todo.length) return;
   // mark "in progress" so a save during drawing does not start a second round
   const now = Date.now(); w.items.forEach((it: any) => { if (todo.includes(it)) it.img_wait = now; });
   await sb.from("vr_content").update({ world: w }).eq("id", id);
   const got: Record<string, string | null> = {};
-  for (let i = 0; i < todo.length; i += 3) await Promise.all(todo.slice(i, i + 3).map(async (it: any) => {
+  await Promise.all(todo.map(async (it: any) => {
     try { got[it.id] = await draw(key, str(it.name, 60), str(w.title || c!.title, 120), str(w.style, 20)); }
     catch (e) { got[it.id] = null; await logErr("auto image failed: " + str(it.name, 60), { content_id: id, error: String((e as Error).message || e) }); }
   }));
