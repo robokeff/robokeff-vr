@@ -224,6 +224,26 @@
   .pinfo{color:var(--muted);font-size:15px}
   .homebtn{font-size:20px;padding:12px 26px;border-radius:14px;background:var(--brand);color:#1a0d00;border:none;font-weight:700;cursor:pointer}
   .pstage{flex:1;position:relative;overflow:auto}
+  .rkx-intro{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;overflow:hidden;color:#fff;text-align:center;
+    background:radial-gradient(ellipse at center, color-mix(in srgb, var(--c) 35%, #0b1020) 0%, #05070f 70%);transition:opacity .6s}
+  .rkx-intro.out{opacity:0}
+  .rkx-intro video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+  .rkx-stars{position:absolute;inset:-50%;background-image:radial-gradient(2px 2px at 20% 30%,#fff,transparent),radial-gradient(1.5px 1.5px at 70% 60%,#fff,transparent),radial-gradient(2px 2px at 40% 80%,#cfe3ff,transparent),radial-gradient(1px 1px at 85% 20%,#fff,transparent),radial-gradient(1.5px 1.5px at 10% 70%,#fff,transparent);background-size:260px 260px;animation:rkxzoom 9s linear infinite;opacity:.8}
+  @keyframes rkxzoom{from{transform:scale(1) rotate(0)}to{transform:scale(1.8) rotate(8deg)}}
+  .rkx-ic{font-size:120px;filter:drop-shadow(0 0 40px var(--c));animation:rkxpop 1.1s cubic-bezier(.3,1.6,.5,1) both,rkxfloat 3s ease-in-out 1.1s infinite alternate;z-index:1}
+  @keyframes rkxpop{from{transform:scale(0) rotate(-40deg);opacity:0}to{transform:scale(1) rotate(0);opacity:1}}
+  @keyframes rkxfloat{to{transform:translateY(-14px)}}
+  .rkx-t{font-size:clamp(34px,6vw,64px);font-weight:800;letter-spacing:.5px;text-shadow:0 0 30px var(--c);animation:rkxpop .9s .35s both;z-index:1}
+  .rkx-l{min-height:44px;font-size:clamp(20px,3vw,30px);color:#e6ecff;z-index:1;opacity:0}
+  .rkx-l.in{animation:rkxline .7s ease-out both}
+  @keyframes rkxline{from{opacity:0;transform:translateY(16px);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+  .rkx-bar{width:min(420px,70%);height:5px;border-radius:9px;background:rgba(255,255,255,.15);overflow:hidden;z-index:1}.rkx-bar i{display:block;height:100%;width:0;background:var(--c)}
+  .rkx-btns{display:flex;gap:12px;z-index:1}
+  .rkx-btns button,.rkx-intro>.rkx-skip{font:inherit;font-size:20px;font-weight:700;border:0;border-radius:14px;padding:12px 26px;cursor:pointer}
+  .rkx-go{background:var(--c);color:#0b1020}.rkx-skip{background:rgba(255,255,255,.14);color:#fff}
+  .rkx-intro>.rkx-skip{position:absolute;bottom:24px;left:24px}
+  .rkx-hud{position:absolute;top:12px;left:12px;z-index:30;display:flex;gap:8px}
+  .rkx-hud button{width:46px;height:46px;border-radius:50%;border:0;background:rgba(11,16,32,.75);color:#fff;font-size:22px;cursor:pointer}
   .pstage iframe,.pstage video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
   .pstage a-scene{position:absolute;inset:0;width:100%;height:100%}
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px;padding:30px}
@@ -258,7 +278,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261201234803'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207133105'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -705,7 +725,7 @@ function loadAframe(){
   });
   return aframePromise;
 }
-function exitVR(root = document){ const sc = root.querySelector('a-scene'); try { if (sc && sc.is && sc.is('vr-mode')) sc.exitVR(); } catch {} }
+function exitVR(root = document){ try { RKX.stop(); } catch {} const sc = root.querySelector('a-scene'); try { if (sc && sc.is && sc.is('vr-mode')) sc.exitVR(); } catch {} }
 
 /* =====================================================================
    סצנה מובנית: גופים הנדסיים (builtin:geometry)
@@ -814,7 +834,7 @@ async function buildGeometryLab(el){
     : `*${sd.he}|פאות: ${sd.f}   ·   מקצועות: ${sd.e}   ·   קודקודים: ${sd.v}|${sd.info}|${sd.vol}`;
   const nextQ = () => {
     const pool = QUIZ.filter(q => q !== quiz); quiz = pool[Math.floor(Math.random() * pool.length)];
-    say(`*חידון  (${score}/${asked})|${quiz[0]}|כוונו ולחצו על הגוף הנכון`, '#ffc53d');
+    say(`*שאלה ${asked + 1} מתוך ${QUIZ_LEN}|${quiz[0]}|כוונו ולחצו על הגוף הנכון`, '#ffc53d'); RKX.speak(quiz[0]);
   };
   el.querySelectorAll('.solid').forEach(s => s.addEventListener('click', () => {
     const sd = SOLIDS.find(x => x.id === s.dataset.id);
@@ -822,11 +842,12 @@ async function buildGeometryLab(el){
     selected = s; s.setAttribute('material', 'emissive', '#333');
     if (quiz) {
       asked++;
-      if (sd.id === quiz[1]) { score++; say(`*✓ נכון! זה ${sd.he}|${sd.curved ? sd.curved : `פאות ${sd.f} · מקצועות ${sd.e} · קודקודים ${sd.v}`}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
-      else { const right = SOLIDS.find(x => x.id === quiz[1]); say(`*לא בדיוק: זה ${sd.he}|התשובה הנכונה: ${right.he}|השאלה הבאה בעוד רגע…`, '#ff5a6a'); }
+      if (sd.id === quiz[1]) { score++; RKX.fx('correct'); say(`*✓ נכון! זה ${sd.he}|${sd.curved ? sd.curved : `פאות ${sd.f} · מקצועות ${sd.e} · קודקודים ${sd.v}`}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
+      else { const right = SOLIDS.find(x => x.id === quiz[1]); RKX.fx('wrong'); say(`*לא בדיוק: זה ${sd.he}|התשובה הנכונה: ${right.he}|השאלה הבאה בעוד רגע…`, '#ff5a6a'); }
       document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: score, total: asked}}));
-      setTimeout(() => { if (quiz) nextQ(); }, 2600);
-    } else say(desc(sd));
+      if (asked >= QUIZ_LEN) { quiz = null; setTimeout(() => { say(`*החידון הסתיים!|ענית נכון על ${score} מתוך ${asked}|לחצו על "מצב חידון" כדי לנסות שוב`, '#2fd27a'); worldCelebrate(el, WORLD_EXP['builtin:geometry'], score, asked); }, 1800); }
+      else setTimeout(() => { if (quiz) nextQ(); }, 2600);
+    } else { say(desc(sd)); RKX.speak(`${sd.he}. ${sd.curved || `יש לו ${sd.f} פאות, ${sd.e} מקצועות ו-${sd.v} קודקודים`}. ${sd.info}`); }
   }));
   el.querySelectorAll('.gbtn').forEach(b => b.addEventListener('click', () => {
     const k = b.dataset.btn;
@@ -846,7 +867,7 @@ function registerFace(){
   AFRAME.registerComponent('rk-face', {tick(){ const cam = this.el.sceneEl?.camera; if (!cam) return;
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
-async function buildShowcase(el, cfg){
+async function buildShowcase(el, cfg, key){
   registerHebrewText(); registerFace();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   el.innerHTML = `<a-scene embedded loading-screen="enabled:false" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true">
@@ -865,22 +886,24 @@ async function buildShowcase(el, cfg){
   const say = (v, border = '') => { info.setAttribute('he-text', 'value', v); info.setAttribute('he-text', 'border', border); };
   let quiz = null, score = 0, asked = 0;
   const nextQ = () => { const pool = cfg.quiz.filter(q => q !== quiz); quiz = pool[Math.floor(Math.random() * pool.length)];
-    say(`*חידון  (${score}/${asked})|${quiz[0]}|כוונו ולחצו על התשובה`, '#ffc53d'); };
+    say(`*שאלה ${asked + 1} מתוך ${QUIZ_LEN}|${quiz[0]}|כוונו ולחצו על התשובה`, '#ffc53d'); RKX.speak(quiz[0]); };
   el.querySelectorAll('.item').forEach(it => it.addEventListener('click', () => {
     const d = cfg.items.find(x => x.id === it.dataset.id); if (!d) return;
     if (quiz) {
       asked++;
-      if (d.id === quiz[1]) { score++; say(`*✓ נכון! ${d.he}|${d.info[0]}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
-      else { const r = cfg.items.find(x => x.id === quiz[1]); say(`*לא בדיוק: זה ${d.he}|התשובה הנכונה: ${r.he}|השאלה הבאה בעוד רגע…`, '#ff5a6a'); }
+      if (d.id === quiz[1]) { score++; RKX.fx('correct'); say(`*✓ נכון! ${d.he}|${d.info[0]}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
+      else { const r = cfg.items.find(x => x.id === quiz[1]); RKX.fx('wrong'); say(`*לא בדיוק: זה ${d.he}|התשובה הנכונה: ${r.he}|השאלה הבאה בעוד רגע…`, '#ff5a6a'); }
       document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: score, total: asked}}));
-      setTimeout(() => { if (quiz) nextQ(); }, 2600);
-    } else say(`*${d.he}|${d.info.join('|')}`);
+      if (asked >= QUIZ_LEN) { quiz = null; setTimeout(() => { say(`*החידון הסתיים!|ענית נכון על ${score} מתוך ${asked}|לחצו על "מצב חידון" כדי לנסות שוב`, '#2fd27a'); worldCelebrate(el, WORLD_EXP[key], score, asked); }, 1800); }
+      else setTimeout(() => { if (quiz) nextQ(); }, 2600);
+    } else { say(`*${d.he}|${d.info.join('|')}`); RKX.speak(`${d.he}. ${d.info.join('. ')}`); }
   }));
   el.querySelector('[data-btn=quiz]').addEventListener('click', () => {
     if (quiz) { quiz = null; say(`*החידון הסתיים|ענית נכון על ${score} מתוך ${asked}|כל הכבוד!`, '#2fd27a'); }
     else { score = 0; asked = 0; nextQ(); }
   });
 }
+const QUIZ_LEN = 6;
 const hoverAnim = `animation__e="property: scale; to: 1.15 1.15 1.15; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"`;
 
 // ---------- מערכת השמש ----------
@@ -1059,18 +1082,186 @@ function toEmbedUrl(raw){
 const KNOWN_BLOCKERS = ['gimkit.com'];
 const isKnownBlocker = u => { try { const h = new URL(u).hostname.replace(/^www\./, ''); return KNOWN_BLOCKERS.some(b => h === b || h.endsWith('.' + b)); } catch { return false; } };
 
+/* =====================================================================
+   שכבת חוויה משותפת לכל העולמות: פתיח, פסקול, צלילים, קריינות, חלקיקים, סיום
+   ===================================================================== */
+const WORLD_EXP = {
+  'builtin:geometry': {theme: 'lab', icon: '🔷', color: '#ff7a1a', title: 'מעבדת הגופים',
+    lines: ['ברוכים הבאים למעבדה הסודית', 'כאן הגופים ההנדסיים מרחפים באוויר', 'סופרים פאות, מקצועות וקודקודים', 'מוכנים? נכנסים!'],
+    welcome: 'ברוכים הבאים למעבדת הגופים. כוונו לגוף ולחצו כדי לגלות את הסודות שלו.', badge: 'מהנדס/ת גופים', particles: 'shapes'},
+  'builtin:solar': {theme: 'space', icon: '🚀', color: '#4da3ff', title: 'מסע למערכת השמש',
+    lines: ['5… 4… 3… 2… 1…', 'ההמראה הצליחה!', 'אנחנו מתקרבים לשמש ולשמונה כוכבי הלכת', 'פותחים את חלון החללית'],
+    welcome: 'החללית הגיעה. כוונו לכוכב לכת ולחצו כדי לחקור אותו.', badge: 'חוקר/ת החלל', particles: 'dust'},
+  'builtin:digestion': {theme: 'body', icon: '🔬', color: '#ff5a8a', title: 'מסע אל תוך הגוף',
+    lines: ['החללית שלנו מתכווצת…', 'קטנה יותר… ועוד יותר…', 'נכנסים עם ביס אחד לתוך הגוף', 'עקבו אחרי הביס הכתום!'],
+    welcome: 'הצלחנו להיכנס לגוף. עקבו אחרי הביס הכתום, ולחצו על כל איבר בדרך.', badge: 'מומחה/ית עיכול', particles: 'bubbles'},
+  'builtin:robot-parts': {theme: 'workshop', icon: '🤖', color: '#2fd27a', title: 'סדנת הרובוטים',
+    lines: ['הדלת של הסדנה נפתחת', 'הרובוט מחכה על השולחן', 'כל חלק בו עושה משהו אחר', 'בואו נבין איך הוא עובד'],
+    welcome: 'ברוכים הבאים לסדנה. לחצו על חלק של הרובוט כדי לדעת מה הוא עושה.', badge: 'מהנדס/ת רובוטיקה', particles: 'sparks'}
+};
+const LS_SND = 'rk_snd';
+const RKX = {
+  ctx: null, master: null, amb: null, timers: [], on: true, voice: true, watch: null, el: null,
+  prefs(){ try { const p = JSON.parse(localStorage.getItem(LS_SND) || '{}'); this.on = p.on !== false; this.voice = p.voice !== false; } catch {} },
+  save(){ try { localStorage.setItem(LS_SND, JSON.stringify({on: this.on, voice: this.voice})); } catch {} },
+  init(){
+    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+      this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination); }
+    if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+    this.master.gain.value = this.on ? 0.9 : 0; return true;
+  },
+  tone(f, t0, dur, {type = 'sine', g = 0.2, to = null, att = 0.01, dest = null} = {}){
+    const c = this.ctx, o = c.createOscillator(), v = c.createGain(); o.type = type; o.frequency.setValueAtTime(f, t0);
+    if (to) o.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    v.gain.setValueAtTime(0.0001, t0); v.gain.exponentialRampToValueAtTime(g, t0 + att); v.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    o.connect(v); v.connect(dest || this.master); o.start(t0); o.stop(t0 + dur + 0.05);
+  },
+  noise(t0, dur, {g = 0.15, f = 1200, q = 1, to = null, dest = null} = {}){
+    const c = this.ctx, b = c.createBuffer(1, Math.ceil(c.sampleRate * dur), c.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    const s = c.createBufferSource(), bp = c.createBiquadFilter(), v = c.createGain(); s.buffer = b; bp.type = 'bandpass'; bp.Q.value = q;
+    bp.frequency.setValueAtTime(f, t0); if (to) bp.frequency.exponentialRampToValueAtTime(to, t0 + dur);
+    v.gain.setValueAtTime(0.0001, t0); v.gain.exponentialRampToValueAtTime(g, t0 + dur * 0.3); v.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    s.connect(bp); bp.connect(v); v.connect(dest || this.master); s.start(t0);
+  },
+  fx(kind){
+    if (!this.init()) return; const t = this.ctx.currentTime + 0.01;
+    if (kind === 'select') { this.tone(620, t, 0.12, {to: 940, g: 0.18}); this.buzz(0.35, 40); }
+    if (kind === 'correct') [523, 659, 784, 1047].forEach((f, i) => this.tone(f, t + i * 0.08, 0.35, {type: 'triangle', g: 0.2}));
+    if (kind === 'wrong') { this.tone(330, t, 0.22, {type: 'square', g: 0.06, to: 250}); this.tone(247, t + 0.2, 0.3, {type: 'square', g: 0.06, to: 180}); this.buzz(0.6, 120); }
+    if (kind === 'whoosh') this.noise(t, 0.9, {g: 0.12, f: 300, to: 3000, q: 0.8});
+    if (kind === 'boom') { this.tone(90, t, 1.2, {to: 40, g: 0.45, att: 0.005}); this.noise(t, 0.6, {g: 0.1, f: 200, q: 0.5}); }
+    if (kind === 'win') { [523, 659, 784].forEach((f, i) => this.tone(f, t + i * 0.14, 0.3, {type: 'triangle', g: 0.2}));
+      [523, 659, 784, 1047].forEach(f => this.tone(f, t + 0.45, 1.6, {type: 'triangle', g: 0.12, att: 0.03})); this.buzz(0.8, 200); }
+  },
+  buzz(power, ms){ try { [...(navigator.getGamepads?.() || [])].forEach(gp => gp?.hapticActuators?.[0]?.pulse?.(power, ms)); } catch {} },
+  ambience(theme){
+    this.stopAmb(); if (!this.init()) return;
+    const c = this.ctx, bus = c.createGain(); bus.gain.value = 0; bus.connect(this.master); this.amb = bus;
+    bus.gain.linearRampToValueAtTime(0.55, c.currentTime + 2.5);
+    const drone = (freqs, type = 'sine', g = 0.05, cut = 900) => { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.connect(bus);
+      const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.07; lg.gain.value = cut * 0.4; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
+      freqs.forEach((f, i) => { const o = c.createOscillator(), v = c.createGain(); o.type = type; o.frequency.value = f; o.detune.value = (i % 2 ? 7 : -7); v.gain.value = g; o.connect(v); v.connect(lp); o.start(); }); };
+    const every = (ms, fn) => { const loop = () => { if (this.amb !== bus) return; fn(c.currentTime + 0.02); this.timers.push(setTimeout(loop, ms * (0.6 + Math.random() * 0.8))); }; this.timers.push(setTimeout(loop, ms)); };
+    const pick = a => a[Math.floor(Math.random() * a.length)];
+    if (theme === 'space') { drone([55, 82.5, 110], 'triangle', 0.06, 600);
+      every(2200, t => this.tone(pick([1046, 1175, 1318, 1568, 1760]), t, 2.5, {g: 0.04, att: 0.02, dest: bus})); }
+    if (theme === 'body') { drone([65, 98], 'sine', 0.07, 400);
+      every(950, t => { this.tone(62, t, 0.25, {to: 42, g: 0.35, att: 0.005, dest: bus}); this.tone(58, t + 0.28, 0.22, {to: 40, g: 0.22, att: 0.005, dest: bus}); });
+      every(1300, t => this.tone(pick([700, 900, 1100, 1300]), t, 0.12, {to: 1600, g: 0.03, dest: bus})); }
+    if (theme === 'lab') { drone([131, 165, 196, 247], 'sine', 0.035, 1200);
+      every(650, t => this.tone(pick([523, 587, 659, 784, 880, 1047]), t, 0.9, {type: 'triangle', g: 0.035, dest: bus})); }
+    if (theme === 'workshop') { drone([98, 147], 'sawtooth', 0.02, 300);
+      every(700, t => this.noise(t, 0.08, {g: 0.08, f: pick([2500, 3200, 4200]), q: 6, dest: bus}));
+      every(4200, t => this.tone(220, t, 0.7, {type: 'sawtooth', to: 520, g: 0.025, dest: bus})); }
+  },
+  stopAmb(){ this.timers.forEach(clearTimeout); this.timers = []; if (this.amb) { const b = this.amb; this.amb = null;
+    try { b.gain.cancelScheduledValues(this.ctx.currentTime); b.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3); setTimeout(() => b.disconnect(), 1500); } catch {} } },
+  speak(text){
+    if (!this.voice || !this.on || !window.speechSynthesis) return;
+    const v = speechSynthesis.getVoices().find(x => /^he|^iw/i.test(x.lang)); if (!v) return;
+    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/\*/g, '').replace(/\|/g, '. '));
+    u.voice = v; u.lang = v.lang; u.rate = 0.95; speechSynthesis.speak(u);
+  },
+  stop(){ this.stopAmb(); try { speechSynthesis?.cancel(); } catch {} clearInterval(this.watch); this.watch = null; this.el = null; },
+  hud(el){
+    el.querySelector('.rkx-hud')?.remove();
+    const h = document.createElement('div'); h.className = 'rkx-hud';
+    const draw = () => { h.innerHTML = `<button data-k="on" title="צלילים">${this.on ? '🔊' : '🔇'}</button><button data-k="voice" title="קריין" style="${this.voice && this.on ? '' : 'opacity:.45'}">🗣</button>`; };
+    draw(); h.onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; this[k] = !this[k]; this.save(); this.init(); if (!this.voice || !this.on) try { speechSynthesis.cancel(); } catch {} draw(); };
+    el.append(h);
+  }
+};
+RKX.prefs(); window.RKX = RKX;
+try { window.speechSynthesis?.getVoices(); } catch {}
+
+function registerParticles(){
+  if (!window.AFRAME || AFRAME.components['rk-particles']) return;
+  // חלקיקים שמרחפים באוויר סביב השחקן (בועות, אבק כוכבים, ניצוצות, צורות)
+  AFRAME.registerComponent('rk-particles', {schema: {type: {default: 'dust'}, count: {default: 120}},
+    init(){
+      const n = this.data.count, P = {bubbles: ['#ff9ab8', 0.09, 0.25], dust: ['#cfe3ff', 0.05, 0.03], sparks: ['#ffb347', 0.06, 0.5], shapes: ['#ffd27a', 0.08, 0.15]}[this.data.type] || ['#fff', 0.05, 0.1];
+      const g = new THREE.BufferGeometry(), pos = new Float32Array(n * 3); this.speed = []; 
+      for (let i = 0; i < n; i++) { const a = Math.random() * Math.PI * 2, r = 1.5 + Math.random() * 7; pos[i * 3] = Math.cos(a) * r; pos[i * 3 + 1] = Math.random() * 5; pos[i * 3 + 2] = Math.sin(a) * r; this.speed.push(P[2] * (0.4 + Math.random())); }
+      g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      const cv = document.createElement('canvas'); cv.width = cv.height = 64; const cx = cv.getContext('2d'), gr = cx.createRadialGradient(32, 32, 0, 32, 32, 32);
+      gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.45, 'rgba(255,255,255,0.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); cx.fillStyle = gr; cx.fillRect(0, 0, 64, 64);
+      this.pts = new THREE.Points(g, new THREE.PointsMaterial({color: P[0], size: P[1] * 1.6, map: new THREE.CanvasTexture(cv), transparent: true, opacity: 0.85, depthWrite: false, blending: THREE.AdditiveBlending}));
+      this.el.setObject3D('mesh', this.pts); this.t = 0;
+    },
+    tick(_, dt){ if (!dt) return; this.t += dt / 1000; const a = this.pts.geometry.attributes.position, s = this.data.type === 'sparks' ? -1 : 1;
+      for (let i = 0; i < a.count; i++) { let y = a.getY(i) + s * this.speed[i] * dt / 1000; if (y > 5) y = 0; if (y < 0) y = 5; a.setY(i, y); a.setX(i, a.getX(i) + Math.sin(this.t + i) * 0.0015); }
+      a.needsUpdate = true; },
+    remove(){ this.el.removeObject3D('mesh'); }});
+}
+
+// פתיח קולנועי לפני הכניסה לעולם (או סרטון, אם הוגדר video)
+function worldIntro(el, x){
+  return new Promise(res => {
+    if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+    const o = document.createElement('div'); o.className = 'rkx-intro'; o.style.setProperty('--c', x.color);
+    o.innerHTML = x.video ? `<video src="${x.video}" autoplay playsinline></video><button class="rkx-skip">דלג ›</button>`
+      : `<div class="rkx-stars"></div><div class="rkx-ic">${x.icon}</div><div class="rkx-t">${x.title}</div>
+         <div class="rkx-l"></div><div class="rkx-bar"><i></i></div>
+         <div class="rkx-btns"><button class="rkx-go">כניסה לעולם ▶</button><button class="rkx-skip">דלג ›</button></div>`;
+    el.append(o);
+    let done = false, tm = [];
+    const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); RKX.fx('whoosh'); o.classList.add('out'); setTimeout(() => { o.remove(); res(); }, 600); };
+    o.querySelectorAll('.rkx-skip,.rkx-go').forEach(b => b.onclick = () => { RKX.init(); finish(); });
+    if (x.video) { o.querySelector('video').onended = finish; return; }
+    RKX.init(); RKX.fx('boom');
+    const L = o.querySelector('.rkx-l'), step = 2300;
+    x.lines.forEach((ln, i) => tm.push(setTimeout(() => { L.textContent = ln; L.classList.remove('in'); void L.offsetWidth; L.classList.add('in'); RKX.fx('whoosh'); RKX.speak(ln); }, 900 + i * step)));
+    o.querySelector('.rkx-bar i').style.transition = `width ${900 + x.lines.length * step}ms linear`;
+    requestAnimationFrame(() => requestAnimationFrame(() => o.querySelector('.rkx-bar i').style.width = '100%'));
+    tm.push(setTimeout(finish, 900 + x.lines.length * step + 600));
+  });
+}
+
+// סיום חגיגי: קונפטי בעולם, פסקול ניצחון ותג הישג
+function worldCelebrate(el, x, score, total){
+  RKX.fx('win'); RKX.speak(`כל הכבוד! קיבלת את התג ${x?.badge || ''}`);
+  const sc = el.querySelector('a-scene'); if (!sc) return;
+  const box = document.createElement('a-entity'); const cols = ['#ff7a1a', '#4da3ff', '#2fd27a', '#ffc53d', '#ff5a8a', '#c77dff'];
+  box.innerHTML = Array.from({length: 70}, (_, i) => { const x0 = (Math.random() * 6 - 3).toFixed(2), z0 = (-1 - Math.random() * 4).toFixed(2), d = 2200 + Math.random() * 1800;
+    return `<a-plane width="0.07" height="0.12" color="${cols[i % 6]}" material="side:double; shader:flat" position="${x0} 4 ${z0}"
+      animation="property: position; to: ${x0} -0.2 ${z0}; dur: ${d.toFixed(0)}; easing: easeInQuad; delay: ${(Math.random() * 800).toFixed(0)}"
+      animation__r="property: rotation; to: ${(Math.random() * 720).toFixed(0)} ${(Math.random() * 720).toFixed(0)} 0; dur: ${d.toFixed(0)}"></a-plane>`; }).join('')
+    + `<a-entity position="0 2.6 -2.2" rk-face he-text="value:*🏅 ${x?.badge || 'כל הכבוד!'}|${score} תשובות נכונות מתוך ${total}; width:1.8; height:0.5; size:70; border:#ffc53d"
+         animation="property: scale; from: 0.2 0.2 0.2; to: 1 1 1; dur: 700; easing: easeOutBack"></a-entity>`;
+  sc.append(box); setTimeout(() => box.remove(), 7000);
+}
+
+// עוטף בנייה של עולם: פתיח → פסקול + חלקיקים + קריין
+async function playWorld(el, key, build){
+  const x = WORLD_EXP[key];
+  if (!x) return build();
+  RKX.stop(); el.innerHTML = '';
+  const holder = document.createElement('div'); holder.style.cssText = 'position:absolute;inset:0'; 
+  if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
+  el.append(holder);
+  const intro = worldIntro(el, x);
+  await build(holder);
+  const sc = holder.querySelector('a-scene');
+  if (sc && x.particles) { registerParticles(); const p = document.createElement('a-entity'); p.setAttribute('rk-particles', `type:${x.particles}; count:${x.particles === 'dust' ? 220 : 110}`); sc.append(p); }
+  sc?.addEventListener('click', e => { if (e.target.classList?.contains('clickable')) RKX.fx('select'); });
+  await intro;
+  RKX.el = el; RKX.ambience(x.theme); RKX.hud(el); setTimeout(() => RKX.speak(x.welcome), 700);
+  clearInterval(RKX.watch); RKX.watch = setInterval(() => { if (!el.isConnected || !el.contains(holder)) RKX.stop(); }, 1000);
+}
+
 async function renderContent(c, el, opts = {}){
   exitVR(el); el.innerHTML = '';
   const u = toEmbedUrl(c.url || '');
   try {
     if (c.type === 'webxr' && u === 'builtin:geometry') {
-      await loadAframe(); await buildGeometryLab(el);
+      await loadAframe(); await playWorld(el, u, h => buildGeometryLab(h));
     } else if (c.type === 'webxr' && u === 'builtin:solar') {
-      await loadAframe(); await buildShowcase(el, SOLAR);
+      await loadAframe(); await playWorld(el, u, h => buildShowcase(h, SOLAR, u));
     } else if (c.type === 'webxr' && u === 'builtin:digestion') {
-      await loadAframe(); registerPath(); await buildShowcase(el, DIGEST);
+      await loadAframe(); registerPath(); await playWorld(el, u, h => buildShowcase(h, DIGEST, u));
     } else if (c.type === 'webxr' && u === 'builtin:robot-parts') {
-      await loadAframe(); await buildShowcase(el, PARTS);
+      await loadAframe(); await playWorld(el, u, h => buildShowcase(h, PARTS, u));
     } else if (c.type === 'webxr' && u === 'builtin:robot-lab') {
       await loadAframe(); el.innerHTML = ROBOT_LAB;
       el.querySelectorAll('.clickable').forEach(b => b.addEventListener('click', () =>
