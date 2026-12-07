@@ -6,7 +6,13 @@ import { createClient } from "jsr:@supabase/supabase-js@2";
 const IMAGE_MODEL = "gemini-2.5-flash-image";
 const MODEL = "gemini-2.5-flash";
 const STYLES = ["space", "body", "lab", "workshop", "ocean", "desert", "jungle", "arctic", "volcano", "forest", "ancient", "story"];
-const SHAPES = ["sphere", "box", "cone", "cylinder", "torus", "tetra", "octa", "dodeca", "icosa"];
+// 3D models the VR app can draw (see WMODELS in index.html). "name" or "name:#rrggbb" or "fraction:k/n".
+const MODELS: Record<string, string> = { tree: "tree", olive: "olive tree", palm: "date palm", wheat: "wheat/barley stalks", grapes: "grape cluster", fruit: "round fruit (color)", pomegranate: "pomegranate", fig: "fig", flower: "flower (color)",
+  mountain: "green hills", snowpeak: "snowy mountain", sea: "sea with boat", saltsea: "Dead Sea with salt", coast: "beach with city", dunes: "desert dunes", crater: "crater", volcano: "volcano", cloud: "rain cloud", sun: "sun", drop: "water drop", planet: "planet (color)",
+  house: "house", city: "city buildings (color)", temple: "temple with columns", theater: "ancient theater", castle: "fortress", medal: "medal", shield: "shield", scroll: "scroll", book: "open book", clock: "clock", robot: "robot", heart: "heart",
+  fraction: "pie divided into equal slices, use fraction:k/n e.g. fraction:3/4", cat: "cat", dog: "dog", lion: "lion", elephant: "elephant", horse: "horse", cow: "cow", fish: "fish", bird: "bird", butterfly: "butterfly" };
+const okModel = (m: unknown) => { const [n, ...r] = String(m ?? "").split(":"), a = r.join(":"); if (!MODELS[n]) return "";
+  if (n === "fraction") return /^\d{1,2}\/\d{1,2}$/.test(a) ? `fraction:${a}` : "fraction:1/2"; return /^#[0-9a-f]{6}$/i.test(a) ? `${n}:${a}` : n; };
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
 // Every failure goes to the error log (vr_error_log), so it can be followed remotely.
@@ -30,15 +36,16 @@ const FORMAT = `Return ONLY JSON in this exact shape:
  "lines": [4 short dramatic opening lines for a cinematic intro, max 45 chars each],
  "welcome": string (narrator welcome, 1-2 sentences, tells the kids what to do),
  "badge": string (badge the class wins at the end, plural, 2-3 words, e.g. "חוקרי החלל"),
- "items": [{"name": string, "icon": one emoji, "shape": one of ${JSON.stringify(SHAPES)}, "color": "#rrggbb", "facts": [2-3 short facts, max 60 chars each], "fun": string (one surprising fun fact, max 70)}],
+ "items": [{"name": string, "icon": one emoji that depicts the item itself, "model": the 3D model that looks like the item itself, chosen from ${JSON.stringify(MODELS)} (optionally "name:#rrggbb" for color, "fraction:k/n" for fractions), or "" if none of them truly depicts it (then the emoji and an AI picture are shown big), "color": "#rrggbb", "facts": [2-3 short facts, max 60 chars each], "fun": string (one surprising fun fact, max 70)}],
  "quiz": [{"q": string (question whose answer is exactly one of the items), "answer": index of the correct item (0-based)}]}`;
-const RULES = `All text in correct, natural Israeli Hebrew suited to the grade, addressed to the class in plural (אתם). Gender-neutral wording, no slashes like "חוקר/ת".
+const RULES = `Every station must SHOW the real thing it teaches (the animal, plant, place, building, object), never an abstract geometric shape.
+All text in correct, natural Israeli Hebrew suited to the grade, addressed to the class in plural (אתם). Gender-neutral wording, no slashes like "חוקר/ת".
 Facts must be scientifically accurate and match the Israeli Ministry of Education curriculum for the grade. No violence or scary content.`;
 
 function clean(w: any, nItems = 0) {
   const items = (Array.isArray(w?.items) ? w.items : []).slice(0, 10).map((it: any, i: number) => ({
     id: "i" + (i + 1), name: str(it?.name, 30), icon: str(it?.icon, 4) || "⭐",
-    shape: SHAPES.includes(it?.shape) ? it.shape : SHAPES[i % SHAPES.length],
+    model: okModel(it?.model),
     color: /^#[0-9a-f]{6}$/i.test(it?.color) ? it.color : ["#ff7a1a", "#4da3ff", "#2fd27a", "#ffc53d", "#ff5a8a", "#c77dff"][i % 6],
     facts: (Array.isArray(it?.facts) ? it.facts : []).map((f: unknown) => str(f, 90)).filter(Boolean).slice(0, 3),
     fun: str(it?.fun, 110), img: /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/vr-world\//.test(it?.img || "") ? it.img : "" })).filter((it: any) => it.name);

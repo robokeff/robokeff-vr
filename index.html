@@ -314,7 +314,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207164254'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207174359'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1761,6 +1761,123 @@ const WORLD_CFG = {};
 const GRADES = 'אבגדהוזח'.split('');
 const SUBJECTS = ['מתמטיקה', 'מדע וטכנולוגיה', 'עברית ולשון', 'אנגלית', 'היסטוריה', 'גאוגרפיה ומולדת', 'תנ"ך ומורשת', 'ספרות', 'אזרחות', 'אמנות', 'מוזיקה', 'רובוטיקה ותכנות', 'חינוך גופני'];
 const WIMG = /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/vr-world\//;
+// ספריית דגמים תלת-ממדיים לתחנות בעולמות: כל תחנה מציגה את האלמנט עצמו (עץ, פרי, מקדש, חיה, שבר…), לא צורה גאומטרית.
+// כל דגם בנוי מצורות A-Frame, בסיסו בגובה 0, וגובהו עד כ-1.2 מטר. model: "שם" או "שם:פרמטר" (צבע #rrggbb או שבר 3/4).
+const M = (tag, pos, a = '', c = '#fff', m = '') => `<${tag} position="${pos}" ${a} material="color:${c}; roughness:0.6; metalness:0.05${m}"></${tag}>`;
+const MRND = n => { let s = n * 9301 + 49297; return () => ((s = (s * 9301 + 49297) % 233280) / 233280); };
+const shade = (hex, k) => { const n = parseInt(hex.slice(1), 16), f = v => Math.max(0, Math.min(255, Math.round(v * k)));
+  return '#' + [n >> 16, (n >> 8) & 255, n & 255].map(v => f(v).toString(16).padStart(2, '0')).join(''); };
+const legs = (c, w = 0.17, d = 0.11, h = 0.3, r = 0.045) => [[-w, -d], [w, -d], [-w, d], [w, d]].map(([x, z]) => M('a-cylinder', `${x} ${h / 2} ${z}`, `radius="${r}" height="${h}"`, c)).join('');
+function quad(o){ // חיה על ארבע רגליים, פונה אל הצופה (+z)
+  const {c, h = 0.3, len = 0.62, bw = 0.22, head = 0.15, lr = 0.045} = o, by = h + bw * 0.8;
+  return legs(o.leg || c, len * 0.32, bw * 0.45, h, lr)
+    + M('a-sphere', `0 ${by} 0`, `radius="${bw}" scale="1 0.95 ${len / bw / 2}"`, c)
+    + `<a-entity position="0 ${by + bw * 0.55} ${len * 0.5}">${M('a-sphere', '0 0 0', `radius="${head}"`, o.hc || c)}
+        ${o.mane ? M('a-torus', `0 0 ${-head * 0.25}`, `radius="${head * 1.05}" radius-tubular="${head * 0.45}"`, o.mane) : ''}
+        ${o.ears === 'cone' ? M('a-cone', `${-head * 0.6} ${head * 0.85} 0`, `radius-bottom="${head * 0.35}" height="${head * 0.7}"`, c) + M('a-cone', `${head * 0.6} ${head * 0.85} 0`, `radius-bottom="${head * 0.35}" height="${head * 0.7}"`, c) : ''}
+        ${o.ears === 'flop' ? M('a-sphere', `${-head * 0.95} ${head * 0.1} 0`, `radius="${head * 0.45}" scale="0.5 1.3 0.8"`, shade(c, 0.7)) + M('a-sphere', `${head * 0.95} ${head * 0.1} 0`, `radius="${head * 0.45}" scale="0.5 1.3 0.8"`, shade(c, 0.7)) : ''}
+        ${o.ears === 'big' ? M('a-cylinder', `${-head * 1.15} 0 ${-head * 0.2}`, `radius="${head * 0.95}" height="0.03" rotation="90 20 0"`, shade(c, 0.85)) + M('a-cylinder', `${head * 1.15} 0 ${-head * 0.2}`, `radius="${head * 0.95}" height="0.03" rotation="90 -20 0"`, shade(c, 0.85)) : ''}
+        ${o.ears === 'round' ? M('a-sphere', `${-head * 0.75} ${head * 0.75} 0`, `radius="${head * 0.3}"`, c) + M('a-sphere', `${head * 0.75} ${head * 0.75} 0`, `radius="${head * 0.3}"`, c) : ''}
+        ${o.trunk ? M('a-cylinder', `0 ${-head * 0.9} ${head * 0.85}`, `radius="${head * 0.22}" height="${head * 1.9}" rotation="20 0 0"`, c) : M('a-sphere', `0 ${-head * 0.25} ${head * 0.85}`, `radius="${head * 0.42}" scale="1 0.8 0.9"`, o.snout || shade(c, 1.15))}
+        ${o.trunk ? M('a-cone', `${-head * 0.45} ${-head * 0.45} ${head * 0.75}`, `radius-bottom="0.025" height="0.16" rotation="80 0 -15"`, '#fffbeb') + M('a-cone', `${head * 0.45} ${-head * 0.45} ${head * 0.75}`, `radius-bottom="0.025" height="0.16" rotation="80 0 15"`, '#fffbeb') : ''}
+        ${M('a-sphere', `0 ${-head * 0.15} ${head * 1.25}`, `radius="${head * 0.12}"`, '#1f1f1f')}
+        ${M('a-sphere', `${-head * 0.4} ${head * 0.3} ${head * 0.85}`, `radius="${head * 0.13}"`, '#111')}${M('a-sphere', `${head * 0.4} ${head * 0.3} ${head * 0.85}`, `radius="${head * 0.13}"`, '#111')}</a-entity>`
+    + M('a-cylinder', `0 ${by + 0.05} ${-len * 0.55}`, `radius="0.025" height="${o.tail || 0.3}" rotation="-50 0 0"`, c)
+    + (o.tuft ? M('a-sphere', `0 ${by + 0.17} ${-len * 0.7}`, 'radius="0.05"', o.tuft) : '');
+}
+const WMODELS = {
+  // צומח
+  tree: (p = '#2f9e44') => M('a-cylinder', '0 0.3 0', 'radius="0.07" height="0.6"', '#7c4a1e') + [[0, 0.75, 0, 0.32], [-0.2, 0.62, 0.05, 0.22], [0.2, 0.64, -0.05, 0.22], [0, 0.98, 0, 0.2]].map(([x, y, z, r]) => M('a-sphere', `${x} ${y} ${z}`, `radius="${r}"`, p)).join(''),
+  olive: () => WMODELS.tree('#7d9b6a') + [[-0.15, 0.6, 0.25], [0.18, 0.72, 0.22], [0.05, 0.9, 0.2], [-0.25, 0.75, 0.1], [0.28, 0.6, 0.05]].map(([x, y, z]) => M('a-sphere', `${x} ${y} ${z}`, 'radius="0.04" scale="1 1.3 1"', '#3f4a1c')).join(''),
+  palm: () => M('a-cylinder', '0 0.5 0', 'radius="0.06" height="1.0"', '#8b5a2b') + Array.from({length: 7}, (_, i) => `<a-entity position="0 1.0 0" rotation="0 ${i * 51} 0">${M('a-box', '0.26 -0.05 0', 'width="0.55" height="0.02" depth="0.13" rotation="0 0 -25"', '#3a9d23')}</a-entity>`).join('')
+    + [[0.08, 0.9, 0.06], [-0.07, 0.9, 0.05], [0, 0.88, -0.08]].map(([x, y, z]) => M('a-sphere', `${x} ${y} ${z}`, 'radius="0.07" scale="1 1.3 1"', '#a0522d')).join(''),
+  wheat: (c = '#f5c542') => Array.from({length: 9}, (_, i) => { const a = i / 9 * 6.283, r = i ? 0.1 : 0, x = (r * Math.cos(a)).toFixed(2), z = (r * Math.sin(a)).toFixed(2), t = ((i % 3) - 1) * 8, h = 0.8 + (i % 4) * 0.06;
+    return `<a-entity position="${x} 0 ${z}" rotation="${t} 0 ${-t}">${M('a-cylinder', `0 ${h / 2} 0`, `radius="0.012" height="${h}"`, shade(c, 0.8))}${M('a-sphere', `0 ${h + 0.09} 0`, 'radius="0.04" scale="1 3 1"', c)}</a-entity>`; }).join(''),
+  grapes: (c = '#7b2cbf') => { const r = MRND(3); return M('a-cylinder', '0 1.02 0', 'radius="0.015" height="0.16"', '#6b4f2a') + M('a-cylinder', '0.13 1.0 0', 'radius="0.17" height="0.01" rotation="70 0 20"', '#3a9d23')
+    + [[1, 0.93, 0.21], [3, 0.83, 0.16], [3, 0.73, 0.12], [2, 0.63, 0.07], [1, 0.54, 0]].flatMap(([n, y, rr]) => Array.from({length: n === 1 ? 1 : n * 2}, (_, i) => { const a = i / (n * 2) * 6.283 + r();
+      return M('a-sphere', `${(rr * Math.cos(a)).toFixed(2)} ${y} ${(rr * Math.sin(a)).toFixed(2)}`, 'radius="0.075"', c); })).join(''); },
+  fruit: (c = '#e0313f') => M('a-sphere', '0 0.45 0', 'radius="0.4"', c) + M('a-cylinder', '0 0.88 0', 'radius="0.02" height="0.12"', '#6b4f2a') + M('a-sphere', '0.1 0.9 0', 'radius="0.09" scale="1.6 0.3 0.8"', '#3a9d23'),
+  pomegranate: (c = '#c81d3a') => M('a-sphere', '0 0.45 0', 'radius="0.4"', c) + Array.from({length: 6}, (_, i) => `<a-entity position="0 0.85 0" rotation="0 ${i * 60} 0">${M('a-cone', '0.06 0.04 0', 'radius-bottom="0.04" height="0.12" rotation="0 0 -20"', shade(c, 0.8))}</a-entity>`).join(''),
+  fig: (c = '#6d3b6e') => M('a-sphere', '0 0.42 0', 'radius="0.36" scale="1 1.05 1"', c) + M('a-cone', '0 0.85 0', 'radius-bottom="0.2" height="0.3"', c) + M('a-cylinder', '0 1.03 0', 'radius="0.025" height="0.1"', '#6b4f2a'),
+  flower: (c = '#ff5a8a') => M('a-cylinder', '0 0.4 0', 'radius="0.02" height="0.8"', '#2f9e44') + M('a-sphere', '0 0.82 0.02', 'radius="0.09"', '#ffc53d')
+    + Array.from({length: 8}, (_, i) => `<a-entity position="0 0.82 0" rotation="0 0 ${i * 45}">${M('a-sphere', '0.17 0 0', 'radius="0.1" scale="1.4 0.7 0.3"', c)}</a-entity>`).join('') + M('a-sphere', '0.1 0.35 0', 'radius="0.08" scale="1.8 0.3 0.8"', '#2f9e44'),
+  // נוף
+  mountain: (c = '#4d7c0f') => M('a-cone', '0 0.5 0', 'radius-bottom="0.5" height="1.0"', c) + M('a-cone', '-0.3 0.3 0.15', 'radius-bottom="0.32" height="0.6"', shade(c, 1.2)) + M('a-cone', '0.3 0.35 0.1', 'radius-bottom="0.3" height="0.7"', shade(c, 0.9)),
+  snowpeak: (c = '#6b7280') => WMODELS.mountain(c) + M('a-cone', '0 0.88 0', 'radius-bottom="0.13" height="0.25"', '#ffffff') + M('a-cone', '0.3 0.6 0.1', 'radius-bottom="0.09" height="0.18"', '#ffffff'),
+  sea: (c = '#0ea5e9') => M('a-cylinder', '0 0.06 0', 'radius="0.5" height="0.12"', c, '; opacity:0.85; transparent:true')
+    + [0.2, 0.33, 0.45].map((r, i) => M('a-torus', '0 0.13 0', `radius="${r}" radius-tubular="0.012" rotation="90 0 0" animation="property: scale; from: 0.9 0.9 0.9; to: 1.05 1.05 1.05; dir: alternate; loop: true; dur: ${1400 + i * 300}"`, '#e0f2fe')).join('')
+    + `<a-entity position="0.12 0.14 0.1" animation="property: position; to: 0.12 0.19 0.1; dir: alternate; loop: true; dur: 1600; easing: easeInOutSine">${M('a-box', '0 0.04 0', 'width="0.28" height="0.07" depth="0.1"', '#8b5a2b')}${M('a-cylinder', '0 0.2 0', 'radius="0.008" height="0.3"', '#6b4f2a')}${M('a-cone', '0.06 0.2 0', 'radius-bottom="0.1" height="0.24" segments-radial="3"', '#ffffff')}</a-entity>`,
+  saltsea: () => WMODELS.sea('#2dd4bf') + [[-0.3, 0.35], [0.33, -0.2], [-0.1, -0.38]].map(([x, z]) => M('a-dodecahedron', `${x} 0.14 ${z}`, 'radius="0.07"', '#ffffff')).join(''),
+  coast: () => M('a-box', '-0.22 0.04 0', 'width="0.5" height="0.08" depth="0.9"', '#fde68a') + M('a-box', '0.25 0.03 0', 'width="0.48" height="0.06" depth="0.9"', '#0ea5e9', '; opacity:0.85; transparent:true')
+    + [[-0.35, 0.35, -0.25, 0.6], [-0.2, 0.25, -0.05, 0.42], [-0.38, 0.2, 0.2, 0.32], [-0.15, 0.15, 0.3, 0.22]].map(([x, h, z, hh]) => M('a-box', `${x} ${0.08 + hh / 2} ${z}`, `width="0.14" height="${hh}" depth="0.14"`, '#e5e7eb')).join(''),
+  dunes: (c = '#e3b778') => [[-0.15, 0, 0.32], [0.2, 0.1, 0.26], [0, -0.25, 0.22]].map(([x, z, r]) => M('a-sphere', `${x} 0 ${z}`, `radius="${r}" scale="1.3 0.7 1"`, c)).join('') + WMODELS.mini('🐪', 0.25, 0.32, 0.2),
+  crater: (c = '#c2410c') => M('a-cylinder', '0 0.04 0', 'radius="0.5" height="0.08"', '#e3b778') + M('a-torus', '0 0.1 0', 'radius="0.32" radius-tubular="0.1" rotation="90 0 0"', c) + M('a-cylinder', '0 0.06 0', 'radius="0.3" height="0.05"', shade(c, 0.6)),
+  volcano: () => M('a-cone', '0 0.38 0', 'radius-bottom="0.5" radius-top="0.12" height="0.76"', '#57301a') + M('a-cylinder', '0 0.77 0', 'radius="0.12" height="0.02"', '#ff6a00', '; emissive:#ff4500')
+    + [0, 1, 2].map(i => M('a-sphere', `0 ${0.9 + i * 0.15} 0`, `radius="${0.08 + i * 0.04}" animation="property: position; to: ${0.05 * i} ${1.0 + i * 0.18} 0; dir: alternate; loop: true; dur: ${1600 + i * 400}"`, '#9ca3af', '; opacity:0.7; transparent:true')).join(''),
+  cloud: () => [[0, 0.75, 0, 0.22], [-0.2, 0.68, 0, 0.17], [0.2, 0.68, 0, 0.18], [0.08, 0.86, 0, 0.16]].map(([x, y, z, r]) => M('a-sphere', `${x} ${y} ${z}`, `radius="${r}"`, '#f8fafc')).join('')
+    + [-0.15, 0, 0.15].map((x, i) => M('a-sphere', `${x} 0.4 0`, `radius="0.04" scale="1 1.6 1" animation="property: position; from: ${x} 0.5 0; to: ${x} 0.1 0; loop: true; dur: ${900 + i * 200}"`, '#38bdf8')).join(''),
+  sun: () => M('a-sphere', '0 0.6 0', 'radius="0.3"', '#ffc53d', '; emissive:#ff9f1a; emissiveIntensity:0.6') + Array.from({length: 8}, (_, i) => `<a-entity position="0 0.6 0" rotation="0 0 ${i * 45}">${M('a-cone', '0 0.42 0', 'radius-bottom="0.05" height="0.14"', '#ffb703')}</a-entity>`).join(''),
+  drop: (c = '#38bdf8') => M('a-sphere', '0 0.4 0', 'radius="0.3"', c, '; opacity:0.9; transparent:true') + M('a-cone', '0 0.8 0', 'radius-bottom="0.27" height="0.45"', c, '; opacity:0.9; transparent:true'),
+  planet: (c = '#4da3ff') => M('a-sphere', '0 0.55 0', 'radius="0.38"', c) + M('a-torus', '0 0.55 0', 'radius="0.55" radius-tubular="0.02" rotation="75 0 15"', '#fde68a'),
+  // מבנים
+  house: (c = '#f8fafc') => M('a-box', '0 0.3 0', 'width="0.6" height="0.6" depth="0.5"', c) + M('a-cone', '0 0.8 0', 'radius-bottom="0.5" height="0.4" segments-radial="4" rotation="0 45 0"', '#b91c1c') + M('a-box', '0 0.15 0.26', 'width="0.14" height="0.3" depth="0.02"', '#7c4a1e'),
+  city: (c = '#e5e7eb') => [[-0.28, -0.15, 0.7], [0, -0.2, 1.0], [0.27, -0.12, 0.55], [-0.15, 0.2, 0.45], [0.18, 0.22, 0.6]].map(([x, z, h], i) => M('a-box', `${x} ${h / 2} ${z}`, `width="0.2" height="${h}" depth="0.2"`, shade(c, 0.85 + i * 0.05))
+    + Array.from({length: Math.floor(h / 0.18)}, (_, j) => M('a-plane', `${x} ${0.12 + j * 0.18} ${(z + 0.101).toFixed(3)}`, 'width="0.12" height="0.07"', '#fde68a', '; shader:flat')).join('')).join(''),
+  temple: (c = '#f1e7c9') => M('a-box', '0 0.04 0', 'width="1.0" height="0.08" depth="0.7"', shade(c, 0.9)) + M('a-box', '0 0.11 0', 'width="0.9" height="0.06" depth="0.6"', c)
+    + [-0.36, -0.12, 0.12, 0.36].flatMap(x => [-0.2, 0.2].map(z => M('a-cylinder', `${x} 0.43 ${z}`, 'radius="0.05" height="0.6"', c))).join('')
+    + M('a-box', '0 0.76 0', 'width="0.92" height="0.07" depth="0.6"', c) + M('a-cone', '0 0.88 0', 'radius-bottom="0.5" height="0.18" segments-radial="3" scale="1 1 0.6" rotation="0 90 0"', shade(c, 0.95)),
+  theater: (c = '#e7d7b1') => [0, 1, 2, 3].map(i => M('a-cylinder', `0 ${0.06 + i * 0.12} ${-0.05}`, `radius="${0.25 + i * 0.09}" height="${0.12 + i * 0.0}" theta-start="90" theta-length="180" side="double"`, shade(c, 1 - i * 0.06))).join('')
+    + M('a-cylinder', '0 0.02 0.08', 'radius="0.2" height="0.04"', '#d6c08f') + WMODELS.mini('🎭', 0, 0.75, -0.2),
+  castle: (c = '#a8a29e') => M('a-box', '0 0.3 0', 'width="0.7" height="0.6" depth="0.4"', c) + [-0.35, 0.35].map(x => M('a-cylinder', `${x} 0.4 0`, 'radius="0.12" height="0.8"', shade(c, 0.9)) + M('a-cone', `${x} 0.9 0`, 'radius-bottom="0.15" height="0.25"', '#b91c1c')).join('') + M('a-box', '0 0.15 0.21', 'width="0.16" height="0.3" depth="0.02"', '#57301a'),
+  // חפצים
+  medal: (c = '#fbbf24') => M('a-box', '-0.07 0.85 0', 'width="0.07" height="0.4" depth="0.01" rotation="0 0 -15"', '#2563eb') + M('a-box', '0.07 0.85 0', 'width="0.07" height="0.4" depth="0.01" rotation="0 0 15"', '#dc2626')
+    + M('a-cylinder', '0 0.5 0', 'radius="0.22" height="0.05" rotation="90 0 0"', c, '; metalness:0.7; roughness:0.25') + M('a-torus', '0 0.5 0.03', 'radius="0.17" radius-tubular="0.015"', shade(c, 0.8)),
+  shield: (c = '#b91c1c') => M('a-cylinder', '0 0.55 0', 'radius="0.42" height="0.06" rotation="90 0 0"', c) + M('a-torus', '0 0.55 0.03', 'radius="0.4" radius-tubular="0.03"', '#fbbf24') + M('a-cone', '0 0.55 0.06', 'radius-bottom="0.13" height="0.12" segments-radial="3" rotation="90 0 0"', '#fbbf24'),
+  scroll: (c = '#f5e6c4') => M('a-box', '0 0.5 0', 'width="0.6" height="0.55" depth="0.01"', c) + M('a-cylinder', '0 0.8 0', 'radius="0.05" height="0.7" rotation="0 0 90"', '#8b5a2b') + M('a-cylinder', '0 0.2 0', 'radius="0.05" height="0.7" rotation="0 0 90"', '#8b5a2b')
+    + [0.65, 0.57, 0.49, 0.41, 0.33].map(y => M('a-plane', `0 ${y} 0.008`, 'width="0.45" height="0.02"', '#6b4f2a', '; shader:flat')).join(''),
+  book: (c = '#2563eb') => `<a-entity position="0 0.35 0" rotation="-20 0 0">${M('a-box', '-0.2 0 0', 'width="0.4" height="0.02" depth="0.55" rotation="0 0 12"', c)}${M('a-box', '0.2 0 0', 'width="0.4" height="0.02" depth="0.55" rotation="0 0 -12"', c)}${M('a-box', '-0.19 0.03 0', 'width="0.37" height="0.03" depth="0.5" rotation="0 0 12"', '#fffbeb')}${M('a-box', '0.19 0.03 0', 'width="0.37" height="0.03" depth="0.5" rotation="0 0 -12"', '#fffbeb')}</a-entity>`,
+  clock: (c = '#2563eb') => `<a-entity position="0 0.55 0">${M('a-cylinder', '0 0 0', 'radius="0.4" height="0.08" rotation="90 0 0"', c)}${M('a-cylinder', '0 0 0.045', 'radius="0.34" height="0.01" rotation="90 0 0"', '#ffffff')}
+    ${Array.from({length: 12}, (_, i) => `<a-entity rotation="0 0 ${i * 30}">${M('a-box', '0 0.28 0.055', 'width="0.02" height="0.06" depth="0.01"', '#111')}</a-entity>`).join('')}
+    ${M('a-box', '0 0.1 0.06', 'width="0.03" height="0.2" depth="0.01"', '#111')}<a-entity rotation="0 0 -90">${M('a-box', '0 0.13 0.065', 'width="0.02" height="0.26" depth="0.01"', '#dc2626')}</a-entity></a-entity>`,
+  robot: (c = '#94a3b8') => legs('#64748b', 0.1, 0, 0.3, 0.05) + M('a-box', '0 0.5 0', 'width="0.4" height="0.4" depth="0.28"', c) + M('a-box', '0 0.85 0', 'width="0.3" height="0.24" depth="0.24"', shade(c, 1.1))
+    + M('a-sphere', '-0.07 0.87 0.13', 'radius="0.04"', '#22d3ee', '; emissive:#22d3ee') + M('a-sphere', '0.07 0.87 0.13', 'radius="0.04"', '#22d3ee', '; emissive:#22d3ee') + M('a-cylinder', '0 1.03 0', 'radius="0.01" height="0.12"', '#64748b') + M('a-sphere', '0 1.1 0', 'radius="0.035"', '#ef4444'),
+  heart: (c = '#e11d48') => `<a-entity position="0 0.55 0" animation="property: scale; to: 1.08 1.08 1.08; dir: alternate; loop: true; dur: 450">${M('a-sphere', '-0.14 0.1 0', 'radius="0.22"', c)}${M('a-sphere', '0.14 0.1 0', 'radius="0.22"', c)}${M('a-cone', '0 -0.17 0', 'radius-bottom="0.33" height="0.4" rotation="180 0 0"', c)}</a-entity>`,
+  // שבר מוחשי: עוגה מחולקת ל-n חלקים שווים, k צבועים. אם k>n מוצגות כמה עוגות
+  fraction: (arg = '1/2', S) => { const [k, n] = String(arg).split('/').map(Number).map((v, i) => i ? Math.max(1, Math.min(12, v || 2)) : Math.max(0, Math.min(24, v || 1)));
+    const pies = Math.max(1, Math.ceil(k / n)), col = S?.accent && !/^#f/.test(S.accent) ? S.accent : '#ff7a1a';
+    return Array.from({length: pies}, (_, p) => `<a-entity position="${((p - (pies - 1) / 2) * 0.62).toFixed(2)} 0.55 0" rotation="70 0 0">${Array.from({length: n}, (_, i) => {
+      const on = p * n + i < k, a = 360 / n; return M('a-cylinder', `${(0.015 * Math.sin((i + 0.5) * a * Math.PI / 180)).toFixed(3)} 0 ${(0.015 * Math.cos((i + 0.5) * a * Math.PI / 180)).toFixed(3)}`,
+        `radius="${pies > 1 ? 0.28 : 0.42}" height="0.08" theta-start="${i * a}" theta-length="${a - 1.5}"`, on ? col : '#e5e7eb'); }).join('')}</a-entity>`).join(''); },
+  // חיות
+  cat: (c = '#f59e0b') => quad({c, h: 0.2, len: 0.5, bw: 0.17, head: 0.15, ears: 'cone', tail: 0.4, snout: '#fde68a'}),
+  dog: (c = '#a16207') => quad({c, h: 0.25, len: 0.6, bw: 0.19, head: 0.16, ears: 'flop', tail: 0.28}),
+  lion: (c = '#e0a43c') => quad({c, h: 0.3, len: 0.7, bw: 0.22, head: 0.17, mane: '#9a3412', ears: 'round', tuft: '#7c2d12', tail: 0.4}),
+  elephant: (c = '#9ca3af') => quad({c, h: 0.38, len: 0.75, bw: 0.3, head: 0.22, lr: 0.08, ears: 'big', trunk: true, tail: 0.25}),
+  horse: (c = '#8b5a2b') => quad({c, h: 0.45, len: 0.7, bw: 0.18, head: 0.13, ears: 'cone', tail: 0.4, mane: shade(c, 0.6)}),
+  cow: (c = '#f8fafc') => quad({c, h: 0.35, len: 0.75, bw: 0.24, head: 0.16, ears: 'flop', tail: 0.4, snout: '#fca5a5'}),
+  fish: (c = '#38bdf8') => `<a-entity position="0 0.55 0" rotation="0 90 0" animation="property: rotation; to: 0 90 8; dir: alternate; loop: true; dur: 700">${M('a-sphere', '0 0 0', 'radius="0.22" scale="1.7 1 0.6"', c)}${M('a-cone', '-0.45 0 0', 'radius-bottom="0.18" height="0.22" rotation="0 0 90" scale="1 1 0.3"', shade(c, 0.8))}
+    ${M('a-cone', '0 0.22 0', 'radius-bottom="0.1" height="0.15" scale="1.5 1 0.3"', shade(c, 0.8))}${M('a-sphere', '0.25 0.06 0.1', 'radius="0.035"', '#111')}${M('a-sphere', '0.25 0.06 -0.1', 'radius="0.035"', '#111')}</a-entity>`,
+  bird: (c = '#22c55e') => `<a-entity position="0 0.5 0">${M('a-sphere', '0 0 0', 'radius="0.2" scale="1 0.9 1.3"', c)}${M('a-sphere', '0 0.2 0.2', 'radius="0.13"', c)}${M('a-cone', '0 0.18 0.36', 'radius-bottom="0.04" height="0.12" rotation="90 0 0"', '#f59e0b')}
+    ${M('a-sphere', '-0.06 0.24 0.3', 'radius="0.025"', '#111')}${M('a-sphere', '0.06 0.24 0.3', 'radius="0.025"', '#111')}
+    <a-entity position="-0.18 0.05 0" animation="property: rotation; from: 0 0 -10; to: 0 0 40; dir: alternate; loop: true; dur: 300">${M('a-box', '-0.15 0 0', 'width="0.3" height="0.02" depth="0.22"', shade(c, 0.8))}</a-entity>
+    <a-entity position="0.18 0.05 0" animation="property: rotation; from: 0 0 10; to: 0 0 -40; dir: alternate; loop: true; dur: 300">${M('a-box', '0.15 0 0', 'width="0.3" height="0.02" depth="0.22"', shade(c, 0.8))}</a-entity>
+    ${M('a-cone', '0 -0.02 -0.3', 'radius-bottom="0.1" height="0.2" rotation="-100 0 0" scale="1 1 0.3"', shade(c, 0.8))}</a-entity>` + legs('#f59e0b', 0.05, 0, 0.32, 0.012),
+  butterfly: (c = '#c77dff') => `<a-entity position="0 0.6 0">${M('a-cylinder', '0 0 0', 'radius="0.03" height="0.4"', '#3f3f46')}${['-', ''].map(s => `<a-entity animation="property: rotation; from: 0 0 0; to: 0 ${s}60 0; dir: alternate; loop: true; dur: 400">${M('a-sphere', `${s}0.2 0.08 0`, 'radius="0.18" scale="1 1.2 0.1"', c)}${M('a-sphere', `${s}0.15 -0.12 0`, 'radius="0.12" scale="1 1.1 0.1"', shade(c, 0.8))}</a-entity>`).join('')}</a-entity>`,
+  // סמל גדול (אמוג'י) בתור דגם, לכל מה שאין לו דגם
+  mini: (e, x = 0, y = 0.6, z = 0, w = 0.5) => `<a-entity position="${x} ${y} ${z}" rk-face he-text="value:${e}; width:${w}; height:${w}; size:620; bg:none"></a-entity>`
+};
+const WMODEL_NAMES = {tree: 'עץ', olive: 'עץ זית', palm: 'דקל', wheat: 'שיבולים', grapes: 'אשכול ענבים', fruit: 'פרי עגול', pomegranate: 'רימון', fig: 'תאנה', flower: 'פרח',
+  mountain: 'הרים ירוקים', snowpeak: 'הר מושלג', sea: 'ים וסירה', saltsea: 'ים המלח', coast: 'חוף ועיר', dunes: 'דיונות במדבר', crater: 'מכתש', volcano: 'הר געש', cloud: 'ענן וגשם', sun: 'שמש', drop: 'טיפת מים', planet: 'כוכב לכת',
+  house: 'בית', city: 'עיר', temple: 'מקדש עם עמודים', theater: 'תיאטרון', castle: 'מבצר', medal: 'מדליה', shield: 'מגן', scroll: 'מגילה', book: 'ספר', clock: 'שעון', robot: 'רובוט', heart: 'לב',
+  fraction: 'שבר (עוגה)', cat: 'חתול', dog: 'כלב', lion: 'אריה', elephant: 'פיל', horse: 'סוס', cow: 'פרה', fish: 'דג', bird: 'ציפור', butterfly: 'פרפר'};
+// דגם של תחנה: model → דגם, אחרת תמונת AI, אחרת הסמל בגדול. לעולם לא צורה גאומטרית סתמית.
+function wModelHtml(it, S){
+  const [name, ...rest] = String(it.model || '').split(':'), arg = rest.join(':'), f = WMODELS[name];
+  if (f && name !== 'mini') return f(name === 'fraction' ? (arg || '1/2') : (/^#[0-9a-f]{6}$/i.test(arg) ? arg : undefined), S);
+  if (WIMG.test(it.img || '')) return `<a-image src="${it.img}" crossorigin="anonymous" rk-face width="0.95" height="0.95" position="0 0.6 0" material="shader:flat; transparent:true; side:double"></a-image>`;
+  return WMODELS.mini(it.icon || '⭐', 0, 0.55, 0, 0.95);
+}
+
 const quizOf = w => (w.quiz?.length ? w.quiz : w.items.map(i => ({q: `מצאו את: ${i.name}`, answer: i.id}))).filter(q => w.items.some(i => i.id === q.answer)).map(q => [q.q, q.answer]);
 function registerWorld(key, w){
   const S = WSTYLES[w.style] || WSTYLES.lab, n = w.items.length, R = 3.1, span = Math.min(160, 34 * (n - 1));
@@ -1775,16 +1892,14 @@ function registerWorld(key, w){
     env: `<a-sky color="${S.sky}"></a-sky>${stars}<a-circle rotation="-90 0 0" radius="9" color="${S.floor}"></a-circle>
       <a-ring rotation="-90 0 0" radius-inner="3.0" radius-outer="3.2" position="0 0.01 0" color="${S.accent}" opacity="0.4"></a-ring>
       <a-entity light="type:hemisphere; color:#ffffff; groundColor:${S.floor}; intensity:0.7"></a-entity><a-entity light="type:directional; intensity:0.85" position="1 4 2"></a-entity>`,
-    world: w.items.map((it, i) => { const p = pos(i), [tag, attrs] = WSHAPES[it.shape] || WSHAPES.sphere; return `
+    world: w.items.map((it, i) => { const p = pos(i); return `
       <a-entity position="${p.x.toFixed(3)} 0 ${p.z.toFixed(3)}" rotation="0 ${p.rot.toFixed(1)} 0">
         <a-cylinder radius="0.34" height="0.85" position="0 0.425 0" color="#ffffff" material="color:${S.floor}; metalness:0.3; roughness:0.5"></a-cylinder>
         <a-ring rotation="-90 0 0" radius-inner="0.3" radius-outer="0.36" position="0 0.86 0" color="${S.accent}" material="shader:flat"></a-ring>
-        <a-entity position="0 1.38 0"><${tag} class="clickable item" data-id="${it.id}" ${attrs} color="${it.color}" material="roughness:0.35; metalness:0.15"
-          animation="property: rotation; to: 0 360 0; loop: true; dur: ${12000 + i * 900}; easing: linear" ${hoverAnim}></${tag}></a-entity>
-        ${WIMG.test(it.img || '') ? `<a-image src="${it.img}" crossorigin="anonymous" rk-face width="0.78" height="0.78" position="0 2.15 0" material="shader:flat; transparent:true"
-          animation="property: position; to: 0 2.25 0; dir: alternate; loop: true; dur: ${1800 + i * 150}; easing: easeInOutSine"></a-image>`
-        : `<a-entity position="0 2.0 0" rk-face he-text="value:${it.icon}; width:0.5; height:0.5; size:620; bg:none"
-          animation="property: position; to: 0 2.1 0; dir: alternate; loop: true; dur: ${1800 + i * 150}; easing: easeInOutSine"></a-entity>`}
+        <a-entity position="0 1.5 0" class="clickable item" data-id="${it.id}" geometry="primitive: cylinder; radius: 0.58; height: 1.3" material="opacity: 0; transparent: true; depthWrite: false"
+          animation="property: rotation; from: 0 -25 0; to: 0 25 0; dir: alternate; loop: true; dur: ${5000 + i * 500}; easing: easeInOutSine" ${hoverAnim}>
+          <a-entity position="0 -0.64 0">${wModelHtml(it, S)}</a-entity></a-entity>
+        ${it.model && WIMG.test(it.img || '') ? `<a-image src="${it.img}" crossorigin="anonymous" rk-face width="0.5" height="0.5" position="0 2.45 0" material="shader:flat; transparent:true"></a-image>` : ''}
         <a-entity position="0 0.62 0.36" he-text="value:*${it.name}; width:0.86; height:0.2; size:74; bg:rgba(10,15,30,0.78)"></a-entity>
       </a-entity>`; }).join(''),
     items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
@@ -1820,10 +1935,10 @@ const WORLD_SAMPLE = {title: 'מחזור המים', subtitle: 'לחצו על כ�
   lines: ['טיפת מים קטנה יוצאת למסע', 'היא עולה לשמיים…', 'הופכת לענן, ויורדת כגשם', 'בואו נצטרף אליה!'],
   welcome: 'ברוכים הבאים למסע של טיפת המים! לחצו על כל תחנה כדי לגלות מה קורה לה.', badge: 'חוקרי המים',
   items: [
-    {id: 'i1', name: 'התאדות', icon: '☀️', shape: 'sphere', color: '#ffc53d', facts: ['השמש מחממת את המים בים ובאגמים', 'המים הופכים לאדים ועולים למעלה'], fun: 'בכל יום מתאדים מהים מיליארדי טונות של מים'},
-    {id: 'i2', name: 'התעבות', icon: '☁️', shape: 'icosa', color: '#e0f2fe', facts: ['למעלה קר, והאדים מתקררים', 'הם הופכים לטיפות זעירות ויוצרים עננים'], fun: 'ענן אחד יכול לשקול כמו 100 פילים!'},
-    {id: 'i3', name: 'משקעים', icon: '🌧️', shape: 'cone', color: '#4da3ff', facts: ['כשהטיפות בענן מתחברות, הן נעשות כבדות', 'הן נופלות כגשם, ברד או שלג'], fun: 'אין שני פתיתי שלג זהים בעולם'},
-    {id: 'i4', name: 'זרימה', icon: '🏞️', shape: 'torus', color: '#2fd27a', facts: ['מי הגשם זורמים בנחלים ובנהרות', 'חלקם מחלחלים לאדמה ונאגרים במי תהום'], fun: 'הכנרת היא מקור מים חשוב בישראל'}],
+    {id: 'i1', name: 'התאדות', icon: '☀️', model: 'sun', shape: 'sphere', color: '#ffc53d', facts: ['השמש מחממת את המים בים ובאגמים', 'המים הופכים לאדים ועולים למעלה'], fun: 'בכל יום מתאדים מהים מיליארדי טונות של מים'},
+    {id: 'i2', name: 'התעבות', icon: '☁️', model: 'cloud', shape: 'icosa', color: '#e0f2fe', facts: ['למעלה קר, והאדים מתקררים', 'הם הופכים לטיפות זעירות ויוצרים עננים'], fun: 'ענן אחד יכול לשקול כמו 100 פילים!'},
+    {id: 'i3', name: 'משקעים', icon: '🌧️', model: 'drop', shape: 'cone', color: '#4da3ff', facts: ['כשהטיפות בענן מתחברות, הן נעשות כבדות', 'הן נופלות כגשם, ברד או שלג'], fun: 'אין שני פתיתי שלג זהים בעולם'},
+    {id: 'i4', name: 'זרימה', icon: '🏞️', model: 'sea', shape: 'torus', color: '#2fd27a', facts: ['מי הגשם זורמים בנחלים ובנהרות', 'חלקם מחלחלים לאדמה ונאגרים במי תהום'], fun: 'הכנרת היא מקור מים חשוב בישראל'}],
   quiz: [{q: 'איך קוראים לשלב שבו המים הופכים לאדים?', answer: 'i1'}, {q: 'באיזה שלב נוצרים העננים?', answer: 'i2'},
          {q: 'איך קוראים לגשם, לשלג ולברד?', answer: 'i3'}, {q: 'באיזה שלב המים זורמים בנהרות?', answer: 'i4'}]};
 
@@ -1864,7 +1979,7 @@ function worldEditor(c){
     W.lines = [...form.querySelectorAll('[data-line]')].map(i => i.value.trim()).filter(Boolean);
     W.welcome = v('welcome').trim(); W.badge = v('badge').trim();
     W.items = [...form.querySelectorAll('[data-item]')].map(r => ({id: r.dataset.item, icon: r.querySelector('[data-f=icon]').value.trim() || '⭐', name: r.querySelector('[data-f=name]').value.trim(),
-      shape: r.querySelector('[data-f=shape]').value, color: r.querySelector('[data-f=color]').value, img: r.querySelector('[data-f=img]').value,
+      model: (m => m && r.querySelector('[data-f=marg]').value.trim() ? m + ':' + r.querySelector('[data-f=marg]').value.trim() : m)(r.querySelector('[data-f=model]').value), color: r.querySelector('[data-f=color]').value, img: r.querySelector('[data-f=img]').value,
       facts: r.querySelector('[data-f=facts]').value.split('\n').map(s => s.trim()).filter(Boolean), fun: r.querySelector('[data-f=fun]').value.trim()})).filter(i => i.name);
     W.grades = [...root.querySelectorAll('[data-grade]:checked')].map(x => x.dataset.grade);
     W.subjects = [...root.querySelectorAll('[data-subj]:checked')].map(x => x.dataset.subj);
@@ -1886,7 +2001,9 @@ function worldEditor(c){
         <div class="we-row">${WIMG.test(it.img || '') ? `<img src="${esc(it.img)}" alt="" class="we-thumb">` : ''}<input type="hidden" data-f="img" value="${esc(it.img || '')}">
           <input data-f="icon" value="${esc(it.icon || '')}" style="width:64px;flex:none;text-align:center;font-size:22px">
           <input data-f="name" value="${esc(it.name)}" placeholder="שם התחנה" style="flex:2">
-          <select data-f="shape" style="flex:1">${opt(WSHAPES, it.shape)}</select>
+          <select data-f="model" style="flex:1" title="הדגם התלת-ממדי של התחנה">${(() => { const [mn] = String(it.model || '').split(':');
+            return `<option value="">🙂 הסמל בגדול (או התמונה)</option>` + Object.entries(WMODEL_NAMES).map(([k, n]) => `<option value="${k}" ${k === mn ? 'selected' : ''}>🧊 ${n}</option>`).join(''); })()}</select>
+          <input data-f="marg" value="${esc(String(it.model || '').split(':').slice(1).join(':'))}" placeholder="צבע או שבר" title="לא חובה: צבע (#e0313f) או שבר לעוגה (3/4)" style="width:92px;flex:none" dir="ltr">
           <input type="color" data-f="color" value="${esc(it.color || '#ff7a1a')}" style="width:52px;flex:none;padding:2px">
           <button type="button" class="btn sm" data-img-item="${i}" title="ליצור תמונה עם AI">🖼 ${it.img ? 'תמונה חדשה' : 'צור תמונה'}</button>
           ${it.img ? `<button type="button" class="btn sm" data-noimg="${i}" title="להסיר את התמונה (יוצג הסמל)">🚫 תמונה</button>` : ''}
@@ -1941,7 +2058,7 @@ function worldEditor(c){
     if (t.dataset.noimg) { sync(); W.items[+t.dataset.noimg].img = ''; draw(); return; }
     if (t.dataset.go === 'improve') { sync(); if (!val('instr').trim()) return toast('כתבו מה לשפר, או בחרו הצעה', true); return ai({world: W, instruction: val('instr')}); }
     if ('chip' in t.dataset) { root.querySelector('[data-ai="instr"]').value = t.textContent; return; }
-    if ('addItem' in t.dataset) { sync(); W.items.push({id: '', icon: '⭐', name: '', shape: 'sphere', color: '#4da3ff', facts: [], fun: ''}); draw(); return; }
+    if ('addItem' in t.dataset) { sync(); W.items.push({id: '', icon: '⭐', name: '', model: '', color: '#4da3ff', facts: [], fun: ''}); draw(); return; }
     if (t.dataset.delItem) { sync(); W.items.splice(+t.dataset.delItem, 1); draw(); return; }
     if ('addQ' in t.dataset) { sync(); W.quiz = [...(W.quiz || []), {q: '', answer: W.items[0]?.id}]; draw(); return; }
     if (t.dataset.delQ) { sync(); W.quiz.splice(+t.dataset.delQ, 1); draw(); return; }
