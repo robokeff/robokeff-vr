@@ -224,6 +224,13 @@
   .pinfo{color:var(--muted);font-size:15px}
   .homebtn{font-size:20px;padding:12px 26px;border-radius:14px;background:var(--brand);color:#1a0d00;border:none;font-weight:700;cursor:pointer}
   .pstage{flex:1;position:relative;overflow:auto}
+  .rkx-cv{position:absolute;inset:0;width:100%;height:100%}
+  .rkx-top{position:absolute;top:22px;right:28px;z-index:1;display:flex;align-items:center;gap:12px}
+  .rkx-top .rkx-ic{font-size:44px;animation:rkxpop 1s cubic-bezier(.3,1.6,.5,1) both}
+  .rkx-top .rkx-t{font-size:clamp(24px,3.4vw,40px)}
+  .rkx-bottom{position:absolute;left:0;right:0;bottom:22px;z-index:1;display:flex;flex-direction:column;align-items:center;gap:12px;padding:0 20px}
+  .rkx-bottom .rkx-l{background:rgba(5,8,20,.62);padding:8px 22px;border-radius:14px;min-height:0}
+  .rkx-bottom .rkx-l:empty{visibility:hidden}
   .rkx-intro{position:absolute;inset:0;z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;overflow:hidden;color:#fff;text-align:center;
     background:radial-gradient(ellipse at center, color-mix(in srgb, var(--c) 35%, #0b1020) 0%, #05070f 70%);transition:opacity .6s}
   .rkx-intro.out{opacity:0}
@@ -283,7 +290,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261207152416'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207153832'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1107,7 +1114,10 @@ const WORLD_EXP = {
     welcome: 'ברוכים הבאים לסדנת הרובוטים! לחצו על אחד מחלקי הרובוט, כדי לגלות מה הוא עושה.', badge: 'מהנדסי הרובוטים', particles: 'sparks'}
 };
 const LS_SND = 'rk_snd';
-const TTS_VOICES = [['Kore', 'קול נשי רגוע'], ['Leda', 'קול נשי צעיר'], ['Aoede', 'קול נשי בהיר'], ['Puck', 'קול גברי עליז'], ['Charon', 'קול גברי מסביר'], ['Fenrir', 'קול גברי נלהב'], ['browser', 'קול המכשיר (בסיסי)'], ['off', 'בלי קריין']];
+const TTS_VOICES = [['Kore', 'קריינית רגועה'], ['Leda', 'קריינית צעירה'], ['Aoede', 'קריינית בהירה'], ['Puck', 'קריין עליז'], ['Charon', 'קריין מסביר'], ['Fenrir', 'קריין נלהב'], ['browser', 'קול המכשיר (בסיסי)'], ['off', 'בלי קריינות']];
+const FEMALE_VOICES = new Set(['Kore', 'Leda', 'Aoede']);
+// משפט היכרות בלשון שמתאימה לקול (קריינית / קריין)
+const voiceHello = v => FEMALE_VOICES.has(v) ? 'שלום! אני הקריינית שתלווה אתכם בעולם הזה.' : 'שלום! אני הקריין שילווה אתכם בעולם הזה.';
 const RKX = {
   ctx: null, master: null, amb: null, timers: [], on: true, music: true, voice: 'Kore', watch: null, el: null, mus: null, vo: null, sayId: 0,
   prefs(){ try { const p = JSON.parse(localStorage.getItem(LS_SND) || '{}'); this.on = p.on !== false; this.music = p.music !== false;
@@ -1225,11 +1235,11 @@ const RKX = {
       <button data-k="music" title="מנגינת רקע" class="${this.music && this.on ? '' : 'off'}">🎵</button>
       <button data-k="on" title="כל הצלילים">${this.on ? '🔊' : '🔇'}</button>
       <button data-k="menu" title="בחירת קריין" class="${this.voice !== 'off' && this.on ? '' : 'off'}">🗣</button>
-      ${menu ? `<div class="rkx-menu"><b>בחירת קריין</b>${TTS_VOICES.map(([id, t]) => `<button data-v="${id}" class="${this.voice === id ? 'sel' : ''}">${t}</button>`).join('')}</div>` : ''}`; };
+      ${menu ? `<div class="rkx-menu"><b>בחירת קול הקריינות</b>${TTS_VOICES.map(([id, t]) => `<button data-v="${id}" class="${this.voice === id ? 'sel' : ''}">${t}</button>`).join('')}</div>` : ''}`; };
     draw();
     h.onclick = e => {
       const b = e.target.closest('button'); if (!b) return; this.init();
-      if (b.dataset.v) { this.voice = b.dataset.v; this.noKey = false; this.save(); draw(); if (this.voice === 'off') this.shutUp(); else { this.speak('שלום! אני הקריין שילווה אתכם בעולם הזה.'); this.prewarm(this.texts || []); } return; }
+      if (b.dataset.v) { this.voice = b.dataset.v; this.noKey = false; this.save(); draw(); if (this.voice === 'off') this.shutUp(); else { this.speak(voiceHello(this.voice)); this.prewarm(this.texts || []); } return; }
       const k = b.dataset.k;
       if (k === 'menu') return draw(!h.querySelector('.rkx-menu'));
       if (k === 'music') { this.music = !this.music; this.fadeMusic(400); }
@@ -1263,22 +1273,194 @@ function registerParticles(){
     remove(){ this.el.removeObject3D('mesh'); }});
 }
 
+/* ---------- פתיחים קולנועיים: אנימציה מצוירת לכל עולם (קנבס, ~16 שניות) ---------- */
+const CINE_LEN = 16;
+if (window.CanvasRenderingContext2D && !CanvasRenderingContext2D.prototype.roundRect) CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h){ this.rect(x, y, w, h); };
+const ez = {out: k => 1 - Math.pow(1 - Math.min(1, Math.max(0, k)), 3), io: k => { k = Math.min(1, Math.max(0, k)); return k < .5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2; }};
+const span = (t, a, b) => Math.min(1, Math.max(0, (t - a) / (b - a)));
+const fmtN = n => Math.round(n).toLocaleString('he-IL');
+function cineText(g, txt, x, y, size, color = '#fff', glow = null, align = 'center', weight = 800){
+  g.save(); g.font = `${weight} ${size}px Rubik, Arial, sans-serif`; g.textAlign = align; g.textBaseline = 'middle'; g.direction = /[\u0590-\u05FF]/.test(txt) ? 'rtl' : 'ltr';
+  if (glow) { g.shadowColor = glow; g.shadowBlur = size * .6; } g.fillStyle = color; g.fillText(txt, x, y); g.restore();
+}
+function cineHud(g, W, H, label, value, color, k = 1){ // מונה שרץ בפינה
+  g.save(); g.globalAlpha = k; const w = Math.min(380, W * .4), x = 24, y = 20;
+  g.fillStyle = 'rgba(5,8,20,.65)'; g.strokeStyle = color; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, w, 76, 14); g.fill(); g.stroke();
+  cineText(g, label, x + w - 18, y + 24, 17, '#b8c6ff', null, 'right', 600);
+  cineText(g, value, x + w - 18, y + 54, 30, color, color, 'right', 800); g.restore();
+}
+const proj = (p, ry, rx, s, cx, cy, d = 4) => { let [x, y, z] = p; const c = Math.cos(ry), sn = Math.sin(ry); [x, z] = [x * c - z * sn, x * sn + z * c];
+  const c2 = Math.cos(rx), s2 = Math.sin(rx); [y, z] = [y * c2 - z * s2, y * s2 + z * c2]; const f = d / (d + z); return [cx + x * s * f, cy + y * s * f, z]; };
+
+const CINE = {
+  // 🚀 ספירה לאחור, שיגור, מהירות האור, חלפים על פני כוכבי הלכת
+  space(g, W, H, t, st){
+    if (!st.stars) st.stars = Array.from({length: 400}, () => ({a: Math.random() * 6.283, r: Math.random(), z: Math.random()}));
+    if (!st.smoke) st.smoke = [];
+    g.fillStyle = '#02030b'; g.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2;
+    const warp = ez.io(span(t, 6.5, 9)) * (1 - ez.io(span(t, 11, 12.5)));
+    st.stars.forEach(s => { s.z += (0.002 + warp * 0.05); if (s.z > 1) { s.z = 0.02; s.a = Math.random() * 6.283; }
+      const d = Math.pow(s.z, 2) * R, len = warp * 120 * s.z + 1.5; const x = cx + Math.cos(s.a) * d, y = cy + Math.sin(s.a) * d;
+      g.strokeStyle = `rgba(${200 + 55 * warp | 0},${220},255,${Math.min(1, s.z * 1.6)})`; g.lineWidth = 1 + s.z * 2;
+      g.beginPath(); g.moveTo(x, y); g.lineTo(x - Math.cos(s.a) * len, y - Math.sin(s.a) * len); g.stroke(); });
+    // ספירה לאחור
+    if (t < 4.2) { const n = 5 - Math.floor(t / 0.8), k = (t % 0.8) / 0.8;
+      if (n >= 1) cineText(g, String(n), cx, cy - H * .08, H * (.42 - .18 * ez.out(k)), `rgba(255,214,90,${1 - k * .7})`, '#ffb347'); }
+    // טיל ושיגור
+    const lift = ez.io(span(t, 4, 7.2)), rx = cx, ry = H * .78 - lift * H * 1.1, shake = t > 4 && t < 7 ? (Math.random() - .5) * 6 : 0;
+    if (t < 7.5) {
+      g.save(); g.translate(rx + shake, ry);
+      if (t > 3.6 && t < 6) for (let i = 0; i < 6; i++) st.smoke.push({x: rx + (Math.random() - .5) * 40, y: H * .82, vx: (Math.random() - .5) * 5, vy: -Math.random() * 1.5, r: 10 + Math.random() * 20, a: .7});
+      const fl = 60 + Math.random() * 40 + lift * 120; const grd = g.createLinearGradient(0, 40, 0, 40 + fl); grd.addColorStop(0, '#fff7c2'); grd.addColorStop(.3, '#ffb347'); grd.addColorStop(1, 'rgba(255,60,0,0)');
+      if (t > 3.8) { g.fillStyle = grd; g.beginPath(); g.moveTo(-16, 40); g.quadraticCurveTo(0, 40 + fl * 1.2, 16, 40); g.fill(); }
+      g.fillStyle = '#e8edf7'; g.beginPath(); g.moveTo(0, -70); g.quadraticCurveTo(26, -30, 22, 40); g.lineTo(-22, 40); g.quadraticCurveTo(-26, -30, 0, -70); g.fill();
+      g.fillStyle = '#ff5a4a'; g.beginPath(); g.moveTo(-22, 20); g.lineTo(-40, 48); g.lineTo(-20, 40); g.fill(); g.beginPath(); g.moveTo(22, 20); g.lineTo(40, 48); g.lineTo(20, 40); g.fill();
+      g.fillStyle = '#4da3ff'; g.beginPath(); g.arc(0, -18, 9, 0, 6.3); g.fill(); g.restore();
+    }
+    st.smoke.forEach(p => { p.x += p.vx; p.y += p.vy; p.r += .8; p.a -= t > 6 ? .03 : .008; if (p.a > 0) { g.fillStyle = `rgba(190,190,205,${p.a})`; g.beginPath(); g.arc(p.x, p.y, p.r, 0, 6.3); g.fill(); } });
+    st.smoke = st.smoke.filter(p => p.a > 0).slice(-500);
+    // השמש וכוכבי הלכת חולפים
+    const arrive = ez.out(span(t, 11, 16));
+    if (arrive > 0) { const sr = 20 + arrive * H * .22; const sg = g.createRadialGradient(cx, cy, 0, cx, cy, sr * 2.4);
+      sg.addColorStop(0, '#fff6c8'); sg.addColorStop(.35, '#ffcc33'); sg.addColorStop(.6, 'rgba(255,140,0,.35)'); sg.addColorStop(1, 'rgba(255,120,0,0)');
+      g.fillStyle = sg; g.beginPath(); g.arc(cx, cy, sr * 2.4, 0, 6.3); g.fill();
+      [['מאדים', '#d1553a', .2], ['צדק', '#d9a066', .45], ['שבתאי', '#e6cf8f', .7]].forEach(([n, c, o], i) => { const k = span(t, 9 + i * 1.3, 12 + i * 1.3);
+        if (k <= 0 || k >= 1) return; const ang = -0.5 + i * 2.1, d = ez.io(k) * R * 1.1, x = cx + Math.cos(ang) * d, y = cy + Math.sin(ang) * d * .6, r = 12 + k * 70;
+        g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fill(); if (n === 'שבתאי') { g.strokeStyle = 'rgba(230,207,143,.8)'; g.lineWidth = r * .18; g.beginPath(); g.ellipse(x, y, r * 1.8, r * .5, -.3, 0, 6.3); g.stroke(); }
+        cineText(g, n, x, y + r + 26, 22 + k * 10, '#fff', c); }); }
+    if (t > 4.5 && t < 7.6) cineHud(g, W, H, 'מהירות הטיל', fmtN(28000 * ez.out(span(t, 4.5, 7.4))) + ' קמ״ש', '#ffb347', span(t, 4.5, 5));
+    if (t > 7.6) cineHud(g, W, H, 'מרחק מכדור הארץ', fmtN(149600000 * ez.io(span(t, 7.6, 14))) + ' ק״מ', '#4da3ff', span(t, 7.6, 8.2));
+  },
+  // 🔬 מכווצים את החללית, צוללים לגוף דרך הוושט, מגיעים לקיבה
+  body(g, W, H, t, st){
+    if (!st.cells) st.cells = Array.from({length: 46}, () => ({x: Math.random(), y: Math.random(), r: 6 + Math.random() * 16, v: .2 + Math.random() * .6, p: Math.random() * 6}));
+    const cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2;
+    const bg = g.createRadialGradient(cx, cy, 0, cx, cy, R); bg.addColorStop(0, '#5a0f2a'); bg.addColorStop(1, '#14030a'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    // שלב 1: הביס והכיווץ
+    const shrink = ez.io(span(t, 1, 5));
+    if (t < 5.5) { for (let i = 0; i < 6; i++) { const k = ((t * .9 + i / 6) % 1); g.strokeStyle = `rgba(77,163,255,${.6 * (1 - k)})`; g.lineWidth = 3;
+        g.beginPath(); g.arc(cx, cy, R * (1 - k) * (1 - shrink * .5), 0, 6.3); g.stroke(); }
+      const br = H * .16 * (1 + shrink * 3), a = 1 - span(t, 4.2, 5.5); g.globalAlpha = a;
+      g.fillStyle = '#e8a05a'; g.beginPath(); g.ellipse(cx, cy, br * 1.3, br, 0, 0, 6.3); g.fill(); g.fillStyle = '#f6d38f'; g.beginPath(); g.ellipse(cx, cy - br * .1, br * 1.1, br * .78, 0, 0, 6.3); g.fill();
+      g.fillStyle = '#7bc96f'; g.fillRect(cx - br * 1.2, cy - br * .05, br * 2.4, br * .18); g.globalAlpha = 1;
+      cineHud(g, W, H, 'הגודל של החללית', (1 - shrink * .999).toFixed(3) + ' מטר', '#4da3ff', span(t, .5, 1)); }
+    // שלב 2: מנהרה (הוושט)
+    const tun = span(t, 5, 10);
+    if (tun > 0 && t < 10.8) { g.globalAlpha = Math.min(1, tun * 4) * (1 - span(t, 10, 10.8));
+      for (let i = 0; i < 14; i++) { const k = ((t * .55 + i / 14) % 1), r = Math.pow(k, 2.2) * R * 1.4; g.strokeStyle = `rgba(255,${120 + 60 * k | 0},${150},${k})`; g.lineWidth = 2 + k * 18;
+        g.beginPath(); g.ellipse(cx + Math.sin(t + i) * 10 * k, cy, r, r * .82, 0, 0, 6.3); g.stroke(); }
+      g.globalAlpha = 1; cineHud(g, W, H, 'עומק בתוך הגוף', fmtN(25 * ez.io(tun)) + ' ס״מ · ושט', '#ff9ab8', span(t, 5, 5.6)); }
+    // שלב 3: הקיבה, בועות ותאים
+    const sto = span(t, 10, 12);
+    if (sto > 0) { g.globalAlpha = sto; const sg = g.createRadialGradient(cx, cy, 0, cx, cy, R * .9); sg.addColorStop(0, '#ff7aa8'); sg.addColorStop(.5, '#b02a5c'); sg.addColorStop(1, 'rgba(60,5,25,0)');
+      g.fillStyle = sg; g.beginPath(); g.ellipse(cx, cy, R * .75 * (1 + Math.sin(t * 2) * .02), R * .5, Math.sin(t * .5) * .1, 0, 6.3); g.fill();
+      st.cells.forEach(c => { c.y -= c.v * .004; if (c.y < -.05) c.y = 1.05; const x = c.x * W + Math.sin(t + c.p) * 12, y = c.y * H;
+        g.strokeStyle = 'rgba(200,255,170,.7)'; g.lineWidth = 2; g.beginPath(); g.arc(x, y, c.r * .6, 0, 6.3); g.stroke(); });
+      [['קיבה', cx + W * .18, cy - H * .12, 11], ['מיצי עיכול', cx - W * .2, cy + H * .1, 12.5], ['בדרך למעי הדק ←', cx, cy + H * .16, 14]].forEach(([n, x, y, at]) => {
+        const k = ez.out(span(t, at, at + .7)); if (k > 0) { g.globalAlpha = k; g.fillStyle = 'rgba(10,5,15,.7)'; g.beginPath(); g.roundRect(x - 110, y - 26, 220, 52, 26); g.fill();
+          cineText(g, n, x, y + 2, 26 * (0.6 + .4 * k), '#ffe3ee', '#ff5a8a'); } });
+      g.globalAlpha = 1; cineHud(g, W, H, 'חומציות בקיבה', 'pH ' + (7 - 5 * ez.io(span(t, 10.5, 14))).toFixed(1), '#7cff9a', sto); }
+    // קו דופק
+    g.save(); g.strokeStyle = '#ff4d6d'; g.lineWidth = 3; g.shadowColor = '#ff4d6d'; g.shadowBlur = 10; g.beginPath();
+    for (let x = 0; x <= W; x += 4) { const ph = ((x / W) * 3 - t * 1.05) % 1, p = ph < 0 ? ph + 1 : ph; const y = H - 60 - (p > .45 && p < .5 ? -40 : p > .5 && p < .55 ? 55 : p > .55 && p < .6 ? -15 : 0);
+      x ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); g.restore();
+    cineText(g, '♥ ' + (72 + Math.round(Math.sin(t) * 3)), 70, H - 110, 26, '#ff4d6d', '#ff4d6d');
+  },
+  // 🔷 קודקודים, מקצועות ופאות נבנים, ואז גופים מסתובבים ונוסחת אוילר
+  lab(g, W, H, t, st){
+    g.fillStyle = '#0a1030'; g.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H * .46, S = Math.min(W, H) * .2;
+    g.strokeStyle = 'rgba(77,163,255,.25)'; g.lineWidth = 1;       // רצפת רשת בפרספקטיבה
+    for (let i = -10; i <= 10; i++) { g.beginPath(); g.moveTo(cx + i * 40, H * .62); g.lineTo(cx + i * 260, H); g.stroke(); }
+    for (let j = 0; j < 10; j++) { const y = H * .62 + Math.pow(((j + t * .8) % 10) / 10, 2) * H * .38; g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    const V = [[-1, -1, -1], [1, -1, -1], [1, 1, -1], [-1, 1, -1], [-1, -1, 1], [1, -1, 1], [1, 1, 1], [-1, 1, 1]];
+    const E = [[0, 1], [1, 2], [2, 3], [3, 0], [4, 5], [5, 6], [6, 7], [7, 4], [0, 4], [1, 5], [2, 6], [3, 7]];
+    const F = [[0, 1, 2, 3], [4, 5, 6, 7], [0, 1, 5, 4], [2, 3, 7, 6], [1, 2, 6, 5], [0, 3, 7, 4]];
+    const ry = t * .6, rx = .5 + Math.sin(t * .4) * .2, out = span(t, 9, 10);
+    const P = V.map(p => proj(p, ry, rx, S * (1 - out * .55), cx - out * W * .28, cy));
+    const nv = Math.min(8, Math.floor(span(t, .6, 3) * 8.99)), ne = Math.min(12, Math.floor(span(t, 3.2, 6.2) * 12.99)), nf = Math.min(6, Math.floor(span(t, 6.4, 8.4) * 6.99));
+    F.slice(0, nf).forEach((f, i) => { g.fillStyle = `hsla(${25 + i * 40},90%,60%,.28)`; g.beginPath(); f.forEach((v, j) => j ? g.lineTo(P[v][0], P[v][1]) : g.moveTo(P[v][0], P[v][1])); g.closePath(); g.fill(); });
+    g.strokeStyle = '#ffb347'; g.lineWidth = 3; g.shadowColor = '#ff7a1a'; g.shadowBlur = 12;
+    E.slice(0, ne).forEach(([a, b], i) => { const k = i === ne - 1 ? span(t, 3.2 + i * .25, 3.45 + i * .25) || 1 : 1;
+      g.beginPath(); g.moveTo(P[a][0], P[a][1]); g.lineTo(P[a][0] + (P[b][0] - P[a][0]) * k, P[a][1] + (P[b][1] - P[a][1]) * k); g.stroke(); });
+    g.shadowBlur = 0; P.slice(0, nv).forEach(p => { g.fillStyle = '#fff'; g.beginPath(); g.arc(p[0], p[1], 7, 0, 6.3); g.fill(); g.strokeStyle = '#4da3ff'; g.lineWidth = 3; g.stroke(); });
+    // מונים
+    const box = (lbl, n, i, c) => { const x = 24, y = 24 + i * 104; g.fillStyle = 'rgba(5,8,20,.7)'; g.strokeStyle = c; g.lineWidth = 2; g.beginPath(); g.roundRect(x, y, 170, 92, 16); g.fill(); g.stroke();
+      cineText(g, lbl, x + 85, y + 26, 20, '#c9d3ff', null, 'center', 600); cineText(g, String(n), x + 85, y + 64, 40, c, c); };
+    if (t < 10) { box('קודקודים', nv, 0, '#4da3ff'); box('מקצועות', ne, 1, '#ffb347'); box('פאות', nf, 2, '#c77dff'); }
+    // גופים נוספים מסתובבים + אוילר
+    if (out > 0) { const shapes = [
+        ['פירמידה', [[0, -1.2, 0], [-1, .8, -1], [1, .8, -1], [1, .8, 1], [-1, .8, 1]], [[0, 1], [0, 2], [0, 3], [0, 4], [1, 2], [2, 3], [3, 4], [4, 1]], '#ffc53d'],
+        ['תמניון', [[0, -1.3, 0], [0, 1.3, 0], [-1.3, 0, 0], [1.3, 0, 0], [0, 0, -1.3], [0, 0, 1.3]], [[0, 2], [0, 3], [0, 4], [0, 5], [1, 2], [1, 3], [1, 4], [1, 5], [2, 4], [4, 3], [3, 5], [5, 2]], '#ff5a8a'],
+        ['ארבעון', [[0, -1.2, 0], [-1.1, .7, -.7], [1.1, .7, -.7], [0, .7, 1.2]], [[0, 1], [0, 2], [0, 3], [1, 2], [2, 3], [3, 1]], '#2fd27a']];
+      shapes.forEach(([n, vs, es, c], i) => { const k = ez.out(span(t, 9.6 + i * .6, 10.6 + i * .6)); if (!k) return;
+        const sx = cx + W * (.02 + i * .17), sy = cy - H * .05 + (i % 2) * H * .05, pp = vs.map(p => proj(p, t * (.8 + i * .2), .4, S * .5 * k, sx, sy));
+        g.strokeStyle = c; g.lineWidth = 3; g.shadowColor = c; g.shadowBlur = 10; es.forEach(([a, b]) => { g.beginPath(); g.moveTo(pp[a][0], pp[a][1]); g.lineTo(pp[b][0], pp[b][1]); g.stroke(); });
+        g.shadowBlur = 0; cineText(g, n, sx, sy + S * .75, 24, '#fff', c); });
+      const ek = ez.out(span(t, 12, 13.2)); if (ek > 0) { g.globalAlpha = ek;
+        const vv = Math.round(8 * ek), ee = Math.round(12 * ek), ff = Math.round(6 * ek);
+        cineText(g, `${vv} − ${ee} + ${ff} = ${vv - ee + ff}`, cx, H * .63, 46, '#fff', '#ff7a1a', 'center');
+        cineText(g, 'הנוסחה של אוילר: קודקודים פחות מקצועות ועוד פאות', cx, H * .7, 22, '#c9d3ff', null, 'center', 600); g.globalAlpha = 1; } }
+  },
+  // 🤖 שרטוט טכני, חלקים מתחברים, מעגלים נדלקים, הרובוט מתעורר
+  workshop(g, W, H, t, st){
+    g.fillStyle = '#0b2a4a'; g.fillRect(0, 0, W, H); g.strokeStyle = 'rgba(160,210,255,.13)'; g.lineWidth = 1;
+    for (let x = 0; x < W; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); } for (let y = 0; y < H; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); }
+    const cx = W / 2, cy = H * .5, u = Math.min(W, H) / 9;
+    const parts = [ // [שם, x, y, w, h, מאיפה מגיע, זמן]
+      ['body', -1.3, -1, 2.6, 2.2, [-6, 0], 4.2], ['head', -1, -2.6, 2, 1.4, [0, -6], 5], ['wl', -1.6, 1.2, 1.1, 1.1, [-6, 4], 5.8], ['wr', .5, 1.2, 1.1, 1.1, [6, 4], 6.3],
+      ['arm', 1.3, -.8, 1.4, .4, [8, -2], 7], ['ant', -.08, -3.4, .16, .8, [0, -8], 7.6]];
+    const draw = 1 - span(t, 3.6, 4.4);
+    if (draw > 0) { g.globalAlpha = draw; g.setLineDash([12, 8]); g.lineDashOffset = -t * 30; g.strokeStyle = '#9fd3ff'; g.lineWidth = 2;
+      const k = ez.io(span(t, 0, 3.2)); parts.forEach(([, x, y, w, h], i) => { if (k * 6 > i) g.strokeRect(cx + x * u, cy + y * u, w * u * Math.min(1, k * 6 - i), h * u); });
+      g.setLineDash([]); cineText(g, '120 מ״מ', cx, cy + 3 * u, 20, '#9fd3ff', null, 'center', 600); cineText(g, 'שרטוט טכני · רובוט RK-1', cx, H * .1, 28, '#d8ecff', '#4da3ff'); g.globalAlpha = 1; }
+    let done = 0;
+    parts.forEach(([n, x, y, w, h, from, at]) => { const k = ez.out(span(t, at - .9, at)); if (k <= 0) return; if (k >= 1) done++;
+      const px = cx + (x + from[0] * (1 - k)) * u, py = cy + (y + from[1] * (1 - k)) * u;
+      if (n === 'wl' || n === 'wr') { g.save(); g.translate(px + w * u / 2, py + h * u / 2); g.rotate(t * 3); g.fillStyle = '#3a4660'; g.beginPath(); g.arc(0, 0, w * u / 2, 0, 6.3); g.fill();
+        g.strokeStyle = '#ffb347'; g.lineWidth = 4; for (let i = 0; i < 6; i++) { g.rotate(1.047); g.beginPath(); g.moveTo(0, 0); g.lineTo(w * u / 2.4, 0); g.stroke(); } g.restore(); return; }
+      if (n === 'arm') { g.save(); g.translate(px, py + h * u / 2); g.rotate(t > 13.5 ? Math.sin(t * 6) * .5 - .4 : 0); g.fillStyle = '#ff7a1a'; g.fillRect(0, -h * u / 2, w * u, h * u); g.restore(); return; }
+      g.fillStyle = n === 'body' ? '#e8edf7' : n === 'head' ? '#d4dced' : '#ff7a1a'; g.beginPath(); g.roundRect(px, py, w * u, h * u, n === 'ant' ? 4 : 18); g.fill();
+      if (k >= 1 && t < at + .25) { g.strokeStyle = '#fff'; g.lineWidth = 6 * (1 - (t - at) / .25); g.strokeRect(px - 6, py - 6, w * u + 12, h * u + 12); } });
+    // מעגלים חשמליים נדלקים
+    const pw = span(t, 8.5, 11.5); if (pw > 0) { const lines = [[-1, -.4, 1, -.4], [-1, .2, .6, .2], [-.6, .8, 1, .8], [0, -1, 0, 1.1]];
+      g.lineWidth = 4; lines.forEach(([a, b, c, d], i) => { g.strokeStyle = '#1e7a46'; g.beginPath(); g.moveTo(cx + a * u, cy + b * u); g.lineTo(cx + c * u, cy + d * u); g.stroke();
+        const k = (t * .8 + i * .25) % 1; g.fillStyle = '#7cff9a'; g.shadowColor = '#7cff9a'; g.shadowBlur = 14; g.beginPath(); g.arc(cx + (a + (c - a) * k) * u, cy + (b + (d - b) * k) * u, 6, 0, 6.3); g.fill(); g.shadowBlur = 0; });
+      g.fillStyle = '#123'; g.fillRect(cx + .55 * u, cy - .85 * u, .6 * u, .25 * u); g.fillStyle = '#2fd27a'; g.fillRect(cx + .55 * u, cy - .85 * u, .6 * u * pw, .25 * u); }
+    // עיניים נדלקות וגלי חיישן
+    const eye = span(t, 11.8, 12.6); if (eye > 0) { [-.45, .45].forEach(ex => { g.fillStyle = `rgba(77,200,255,${eye})`; g.shadowColor = '#4dc8ff'; g.shadowBlur = 25 * eye; g.beginPath(); g.arc(cx + ex * u, cy - 1.9 * u, .22 * u, 0, 6.3); g.fill(); }); g.shadowBlur = 0;
+      for (let i = 0; i < 3; i++) { const k = ((t * .7 + i / 3) % 1); g.strokeStyle = `rgba(124,255,154,${1 - k})`; g.lineWidth = 3; g.beginPath(); g.arc(cx, cy - 3.4 * u, k * u * 2.2, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); } }
+    if (t > 4) cineHud(g, W, H, t < 8.5 ? 'הרכבת הרובוט' : t < 12 ? 'טעינת סוללה' : 'בדיקת מערכות', t < 8.5 ? Math.round(done / 6 * 100) + '%' : t < 12 ? Math.round(pw * 100) + '%' : '✓ מוכן לעבודה', '#2fd27a', span(t, 4, 4.5));
+  }
+};
+
+function runCine(canvas, theme){
+  const g = canvas.getContext('2d'), st = {}, t0 = performance.now(); let raf = 0;
+  const fit = () => { const r = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); canvas.width = r.width * d; canvas.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); return [r.width, r.height]; };
+  let [W, H] = fit(); const onR = () => { [W, H] = fit(); }; addEventListener('resize', onR);
+  const frame = now => { const t = (now - t0) / 1000; try { CINE[theme]?.(g, W, H, Math.min(t, CINE_LEN + 30), st); } catch {} raf = requestAnimationFrame(frame); };
+  raf = requestAnimationFrame(frame);
+  return () => { cancelAnimationFrame(raf); removeEventListener('resize', onR); };
+}
+
 // פתיח קולנועי לפני הכניסה לעולם (או סרטון, אם הוגדר video)
 function worldIntro(el, x){
   return new Promise(res => {
     if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
     const o = document.createElement('div'); o.className = 'rkx-intro'; o.style.setProperty('--c', x.color);
     o.innerHTML = x.video ? `<video src="${x.video}" autoplay playsinline></video><button class="rkx-skip">דלג ›</button>`
-      : `<div class="rkx-stars"></div><div class="rkx-ic">${x.icon}</div><div class="rkx-t">${x.title}</div>
-         <div class="rkx-l"></div><div class="rkx-bar"><i></i></div>
-         <div class="rkx-btns"><button class="rkx-go">כניסה לעולם ▶</button><button class="rkx-skip">דלג ›</button></div>`;
+      : `<canvas class="rkx-cv"></canvas><div class="rkx-top"><span class="rkx-ic">${x.icon}</span><span class="rkx-t">${x.title}</span></div>
+         <div class="rkx-bottom"><div class="rkx-l"></div><div class="rkx-bar"><i></i></div>
+         <div class="rkx-btns"><button class="rkx-go">כניסה לעולם ▶</button><button class="rkx-skip">דלג ›</button></div></div>`;
     el.append(o);
-    let done = false, tm = [];
-    const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); RKX.fx('whoosh'); o.classList.add('out'); setTimeout(() => { o.remove(); res(); }, 600); };
+    let done = false, tm = [], stopCine = () => {};
+    const finish = () => { if (done) return; done = true; tm.forEach(clearTimeout); stopCine(); RKX.fx('whoosh'); o.classList.add('out'); setTimeout(() => { o.remove(); res(); }, 600); };
     o.querySelectorAll('.rkx-skip,.rkx-go').forEach(b => b.onclick = () => { RKX.init(); RKX.shutUp(); finish(); });
     if (x.video) { o.querySelector('video').onended = finish; return; }
     RKX.init(); RKX.fx('boom');
-    const L = o.querySelector('.rkx-l'), step = 2600, total = 900 + x.lines.length * step;
+    stopCine = runCine(o.querySelector('.rkx-cv'), x.theme);
+    const total = CINE_LEN * 1000, L = o.querySelector('.rkx-l'), step = (total - 900) / x.lines.length;
     x.lines.forEach((ln, i) => tm.push(setTimeout(() => { L.textContent = ln; L.classList.remove('in'); void L.offsetWidth; L.classList.add('in'); RKX.fx('whoosh'); }, 900 + i * step)));
     o.querySelector('.rkx-bar i').style.transition = `width ${total}ms linear`;
     requestAnimationFrame(() => requestAnimationFrame(() => o.querySelector('.rkx-bar i').style.width = '100%'));
