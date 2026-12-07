@@ -23,6 +23,21 @@
   /* ===== הגדרות חיבור =====
      להשאיר ריק = מצב הדגמה (הכול נשמר בדפדפן בלבד).
      לחיבור אמיתי: להעתיק מ-Supabase → Project Settings → API */
+  // שומר בטעינה: כל שגיאה לפני שהאפליקציה עולה מוצגת על המסך ונרשמת ביומן השגיאות, כדי שלא יהיה "מסך ריק"
+  (function(){
+    var errs = [], sent = 0;
+    function send(m, d){ try { var c = window.RK_CONFIG || {}; if (!c.SUPABASE_URL || sent++ > 4) return;
+      fetch(c.SUPABASE_URL + '/rest/v1/vr_error_log', {method: 'POST', headers: {apikey: c.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + c.SUPABASE_ANON_KEY, 'Content-Type': 'application/json', Prefer: 'return=minimal'},
+        body: JSON.stringify({source: /mode=device|#device-/.test(location.href) ? 'player' : 'admin', kind: 'boot', message: String(m).slice(0, 900), detail: String(d || '').slice(0, 3000), url: location.href.replace(/#.*$/, '').slice(0, 400), ua: navigator.userAgent.slice(0, 380)})}).catch(function(){}); } catch (e) {} }
+    window.__rkBootErr = function(m, d){ errs.push(m); send(m, d); };
+    window.addEventListener('error', function(e){ if (!window.__rkBooted && e.message) window.__rkBootErr(e.message, (e.filename || '') + ':' + (e.lineno || '') + ' ' + ((e.error && e.error.stack) || '')); });
+    window.addEventListener('unhandledrejection', function(e){ if (!window.__rkBooted) window.__rkBootErr('promise: ' + ((e.reason && e.reason.message) || e.reason), (e.reason && e.reason.stack) || ''); });
+    setTimeout(function(){ if (window.__rkBooted) return; send('האפליקציה לא עלתה תוך 12 שניות', errs.join(' | '));
+      var d = document.createElement('div'); d.setAttribute('dir', 'rtl');
+      d.style.cssText = 'position:fixed;inset:auto 12px 12px 12px;z-index:99999;background:#1b2340;color:#fff;border:2px solid #ff7a1a;border-radius:14px;padding:14px;font:16px system-ui;box-shadow:0 8px 30px #0008';
+      d.innerHTML = '<b>האתר מתקשה לעלות.</b><br><span style="font-size:13px;opacity:.85">' + (errs[0] ? String(errs[0]).replace(/</g, '&lt;').slice(0, 200) : 'בדקו את החיבור לאינטרנט') + '</span><br><button style="margin-top:8px;padding:8px 16px;border-radius:10px;border:0;background:#ff7a1a;font-weight:700" onclick="location.reload()">נסו שוב</button>';
+      document.body.appendChild(d); }, 12000);
+  })();
   window.RK_CONFIG = {
     SUPABASE_URL: '',
     SUPABASE_ANON_KEY: ''
@@ -314,7 +329,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207175337'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207182512'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -666,7 +681,8 @@ function makeDemoApi(){
 }
 
 async function makeSupabaseApi(){
-  const { createClient } = await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm');
+  // הספרייה נשמרת באתר עצמו (לא תלויה ב-CDN); אם נכשל, מנסים מה-CDN
+  const { createClient } = await import('./assets/vendor/supabase-js-2.45.4.mjs').catch(() => import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm'));
   const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
   const q = async p => { const {data, error} = await p; if (error) throw new Error(error.message); return data; };
   return {
@@ -3667,8 +3683,10 @@ setInterval(checkVersion, 60e3); setTimeout(checkVersion, 8000);
 
 /* ---------- הפעלה ---------- */
 if (MODE !== 'device') { a11yWidget(); cookieBanner(); waFloat(); }
+window.__rkBooted = true;
 (MODE === 'device' ? startDevice() : startAdmin()).catch(e => {
-  $('#app').innerHTML = `<div class="login"><h3>שגיאה</h3><p>${esc(e.message)}</p></div>`;
+  errLog('boot', 'האפליקציה לא עלתה: ' + (e.message || e), {stack: String(e.stack || '').slice(0, 1500)});
+  $('#app').innerHTML = `<div class="login"><h3>שגיאה</h3><p>${esc(e.message)}</p><button class="btn primary" onclick="location.reload()">נסו שוב</button></div>`;
 });
 </script>
 </body>
