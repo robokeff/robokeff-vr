@@ -329,7 +329,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207183416'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207185036'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -940,19 +940,28 @@ function registerFace(){
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
 async function buildShowcase(el, cfg, key){
-  registerHebrewText(); registerFace(); registerWorldFx();
+  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
-  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true">
+  // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
+  // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
+  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows
+      renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" ${cfg.fog ? `fog="type: exponential; color: ${cfg.fog}; density: 0.028"` : ''}>
     ${cfg.env}
+    <a-plane class="clickable rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
+    <a-ring id="rkReticle" rotation="-90 0 0" radius-inner="0.18" radius-outer="0.26" visible="false" material="color:#7dd3fc; shader:flat; opacity:0.85; transparent:true"
+      animation="property: scale; from: 0.85 0.85 0.85; to: 1.1 1.1 1.1; dir: alternate; loop: true; dur: 600"></a-ring>
     <a-entity position="${cfg.titlePos}" he-text="value:*${cfg.title}|${cfg.subtitle}; width:3.4; height:0.62; size:56; border:#ff7a1a"></a-entity>
-    <a-entity id="sInfo" position="${cfg.infoPos}" he-text="value:*${cfg.hintTitle}|${cfg.hint}; width:2.7; height:0.85; size:48"></a-entity>
     ${cfg.world}
-    <a-entity class="clickable" data-btn="quiz" position="${cfg.quizPos || '0 0.95 -1.35'}" rotation="${cfg.quizRot || '-30 0 0'}"
-      he-text="value:מצב חידון; width:0.6; height:0.18; size:80; bg:rgba(255,122,26,0.95); color:#1a0d00"
-      animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
-    <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0"></a-entity>
-    <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 20"></a-entity>
-    <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 20"></a-entity>
+    <a-entity id="rkRig" rk-move>
+      <a-entity id="sInfo" position="${cfg.infoPos}" he-text="value:*${cfg.hintTitle}|${cfg.hint}|🚶 לחצו על הרצפה כדי ללכת לשם; width:2.7; height:0.95; size:46"></a-entity>
+      <a-entity class="clickable" data-btn="quiz" position="${cfg.quizPos || '0 0.95 -1.35'}" rotation="${cfg.quizRot || '-30 0 0'}"
+        he-text="value:מצב חידון; width:0.6; height:0.18; size:80; bg:rgba(255,122,26,0.95); color:#1a0d00"
+        animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
+      <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0">
+        <a-sphere id="rkFade" radius="0.25" material="color:#000; side:back; opacity:0; transparent:true; depthTest:false; shader:flat" render-order="999"></a-sphere></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 20"></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 20"></a-entity>
+    </a-entity>
   </a-scene>`;
   const info = el.querySelector('#sInfo');
   const say = (v, border = '') => { info.setAttribute('he-text', 'value', v); info.setAttribute('he-text', 'border', border); };
@@ -2091,6 +2100,73 @@ Object.assign(WMODELS, {
 });
 WMODEL_NAMES.barley = 'שעורה';
 
+// ---------- תנועה בעולם: טלפורט בלחיצה על הרצפה, ג'ויסטיק, סיבוב בקפיצות, מקלדת; ותאורה עם צללים ----------
+function registerWorldMove(){
+  if (AFRAME.components['rk-move']) return;
+  AFRAME.registerComponent('rk-move', {
+    schema: {limit: {default: 8.5}, speed: {default: 1.7}},
+    init(){
+      this.stick = {x: 0, y: 0}; this.keys = {}; this.turnReady = true; this.v = new THREE.Vector3(); this.q = new THREE.Quaternion();
+      this.cam = this.el.querySelector('[camera]'); this.fade = this.el.querySelector('#rkFade');
+      this.reticle = this.el.sceneEl.querySelector('#rkReticle'); this.floor = this.el.sceneEl.querySelector('.rk-floor');
+      this.el.querySelectorAll('[laser-controls]').forEach(c => c.addEventListener('thumbstickmoved', e => {
+        const hand = c.getAttribute('laser-controls').hand, {x, y} = e.detail;
+        if (hand === 'left') this.stick = {x, y};
+        else { if (Math.abs(x) > 0.7 && this.turnReady) { this.turnReady = false; this.snap(x > 0 ? -30 : 30); } if (Math.abs(x) < 0.3) this.turnReady = true;
+               if (y < -0.75 && Math.abs(x) < 0.5) this.stick = {x: 0, y}; else if (Math.abs(y) < 0.3 && !this.leftActive) this.stick = {x: 0, y: 0}; }
+        this.leftActive = hand === 'left' && (Math.abs(x) > 0.15 || Math.abs(y) > 0.15);
+      }));
+      this.kd = e => { if (/^(Key[WASD]|Arrow)/.test(e.code) && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) { this.keys[e.code] = true; if (e.code.startsWith('Arrow')) e.preventDefault(); } };
+      this.ku = e => { delete this.keys[e.code]; };
+      window.addEventListener('keydown', this.kd); window.addEventListener('keyup', this.ku);
+      this.floor?.addEventListener('click', e => { const p = e.detail?.intersection?.point; if (p) this.teleport(p); });
+    },
+    remove(){ window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); },
+    yaw(){ this.cam.object3D.getWorldQuaternion(this.q); const e = new THREE.Euler().setFromQuaternion(this.q, 'YXZ'); return e.y; },
+    clamp(){ const p = this.el.object3D.position, r = Math.hypot(p.x, p.z), L = this.data.limit; if (r > L) { p.x *= L / r; p.z *= L / r; } },
+    snap(deg){ // סיבוב סביב הראש של המשתמש
+      const o = this.el.object3D, cp = new THREE.Vector3(); this.cam.object3D.getWorldPosition(cp);
+      const a = deg * Math.PI / 180, dx = o.position.x - cp.x, dz = o.position.z - cp.z;
+      o.position.x = cp.x + dx * Math.cos(a) + dz * Math.sin(a); o.position.z = cp.z - dx * Math.sin(a) + dz * Math.cos(a); o.rotation.y += a;
+      try { RKX.fx('whoosh'); } catch {}
+    },
+    teleport(p){
+      const go = () => { const o = this.el.object3D, cp = new THREE.Vector3(); this.cam.object3D.getWorldPosition(cp);
+        o.position.x += p.x - cp.x; o.position.z += p.z - cp.z; this.clamp(); };
+      if (!this.fade) return go();
+      this.fade.setAttribute('animation__in', 'property: components.material.material.opacity; from: 0; to: 1; dur: 130');
+      setTimeout(() => { go(); this.fade.setAttribute('animation__out', 'property: components.material.material.opacity; from: 1; to: 0; dur: 220'); }, 140);
+      try { RKX.fx('whoosh'); } catch {}
+    },
+    tick(t, dt){
+      if (!dt) return; dt = Math.min(dt, 100);
+      let fx = this.stick.x, fy = -this.stick.y, k = this.keys;
+      if (k.KeyW || k.ArrowUp) fy = 1; if (k.KeyS || k.ArrowDown) fy = -1; if (k.KeyA || k.ArrowLeft) fx = -1; if (k.KeyD || k.ArrowRight) fx = 1;
+      if (Math.abs(fx) > 0.15 || Math.abs(fy) > 0.15) {
+        const y = this.yaw(), s = this.data.speed * dt / 1000, o = this.el.object3D.position;
+        o.x += (-Math.sin(y) * fy + Math.cos(y) * fx) * s; o.z += (-Math.cos(y) * fy - Math.sin(y) * fx) * s; this.clamp();
+      }
+      // סמן על הרצפה במקום שאליו אפשר לעבור
+      if (this.reticle && this.floor) { let hit = null;
+        for (const r of this.el.sceneEl.querySelectorAll('[raycaster]')) { const rc = r.components.raycaster; if (!rc || rc.intersectedEls?.[0] !== this.floor) continue;
+          hit = rc.getIntersection(this.floor); if (hit) break; }
+        this.reticle.object3D.visible = !!hit; if (hit) this.reticle.object3D.position.set(hit.point.x, 0.02, hit.point.z);
+      }
+    }
+  });
+  // צללים אמיתיים: האור הראשי מטיל צל, וכל הדגמים מטילים ומקבלים צל
+  AFRAME.registerComponent('rk-shadows', {
+    init(){ const sc = this.el; let n = 0; const run = () => {
+        const r = sc.renderer; if (!r) return; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap;
+        let sun = null; sc.object3D.traverse(o => { if (!sun && o.isDirectionalLight) sun = o; });
+        if (sun && !sun.castShadow) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -9; c.right = c.top = 9; c.near = 0.5; c.far = 40; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02; c.updateProjectionMatrix(); }
+        sc.object3D.traverse(o => { if (!o.isMesh || !o.material) return; const m = o.material, big = o.geometry?.boundingSphere?.radius > 30;
+          const see = !(m.transparent && m.opacity < 0.5) && m.visible !== false; o.receiveShadow = !big; o.castShadow = see && !big && !o.el?.classList?.contains('rk-floor'); });
+        if (++n < 6) setTimeout(run, 1500); };
+      if (sc.hasLoaded) run(); else sc.addEventListener('loaded', run); }
+  });
+}
+
 // ---------- תבניות עולם (layout): כל תבנית מסדרת את התחנות אחרת, עם מבנים, תנועה ואפקט לחיצה משלה ----------
 const WLAYOUTS = {
   arc:     {name: 'תערוכה על עמודים', emoji: '🏛️', fx: 'ripple'},
@@ -2222,10 +2298,10 @@ function registerWorld(key, w){
     lines: w.lines?.length ? w.lines : [w.title, w.subtitle || 'בואו נצא לדרך'], welcome: w.welcome || w.subtitle || '', badge: w.badge || 'אלופי העולם', particles: S.particles, w};
   WORLD_CFG[key] = {
     title: w.title, subtitle: w.subtitle || 'כוונו ולחצו על כל תחנה כדי ללמוד עליה', hintTitle: 'בחרו תחנה', hint: 'כוונו את הבקר ולחצו',
-    titlePos: '0 3.75 -3.8', infoPos: '0 2.3 -2.7', quizPos: '0 0.95 -1.35',
-    env: `<a-sky color="${S.sky}"></a-sky>${stars}<a-circle rotation="-90 0 0" radius="9" color="${S.floor}"></a-circle>
+    titlePos: '0 3.75 -3.8', infoPos: '0 2.3 -2.7', quizPos: '0 0.95 -1.35', fog: w.style === 'space' ? '' : S.sky,
+    env: `<a-sky color="${S.sky}" material="fog:false"></a-sky>${stars}<a-circle rotation="-90 0 0" radius="9" color="${S.floor}"></a-circle>
       ${['arc', 'market', 'portals', 'hub', 'islands', 'bubbles'].includes(WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc')) ? `<a-ring rotation="-90 0 0" radius-inner="3.0" radius-outer="3.2" position="0 0.01 0" color="${S.accent}" opacity="0.4"></a-ring>` : ''}
-      <a-entity light="type:hemisphere; color:#ffffff; groundColor:${S.floor}; intensity:0.7"></a-entity><a-entity light="type:directional; intensity:0.85" position="1 4 2"></a-entity>`,
+      <a-entity light="type:hemisphere; color:#ffffff; groundColor:${S.floor}; intensity:0.7"></a-entity><a-entity light="type:directional; intensity:0.95" position="3 8 4"></a-entity>`,
     world: (() => { const L = WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc'), fx = WLAYOUTS[L].fx;
       const places = w.items.map((it, i) => wPlace(L, i, n, S));
       const items = w.items.map((it, i) => { const p = places[i], h = p.h;

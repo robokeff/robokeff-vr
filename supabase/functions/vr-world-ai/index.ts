@@ -3,11 +3,27 @@
 // Or {image: {name, topic, style}} to draw one picture for a station (stored in the public bucket "vr-world").
 // Secret: GEMINI_API_KEY. Requires a signed-in staff member (verify_jwt).
 import { createClient } from "jsr:@supabase/supabase-js@2";
-const IMAGE_MODEL = "gemini-2.5-flash-image";
-const MODEL = "gemini-2.5-flash";
+// Models are tried in order; a model that is not available to this key (404) falls through to the next one.
+const MODELS_TEXT = ["gemini-3.5-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite", "gemini-2.5-flash"];
+const MODELS_IMAGE = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"];
+async function gem(key: string, models: string[], envName: string, body: unknown) {
+  const list = [...new Set([Deno.env.get(envName), ...models].filter(Boolean) as string[])];
+  let r: Response | null = null;
+  for (const m of list) {
+    for (let i = 0; i < 2; i++) {
+      r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
+        method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key }, body: JSON.stringify(body) });
+      if (r.status !== 429 && r.status < 500) break; await new Promise((ok) => setTimeout(ok, 2500));
+    }
+    const res = r!; if (res.ok || (res.status !== 404 && res.status !== 400)) return res;
+    const t = await res.clone().text(); if (res.status === 400 && !/not (found|supported)|no longer available|unknown model/i.test(t)) return res;
+  }
+  return r!;
+}
 const STYLES = ["space", "body", "lab", "workshop", "ocean", "desert", "jungle", "arctic", "volcano", "forest", "ancient", "story"];
 // 3D models the VR app can draw (see WMODELS in index.html). "name" or "name:#rrggbb" or "fraction:k/n".
-const MODELS: Record<string, string> = {"tree": "עץ", "olive": "עץ זית", "palm": "דקל", "wheat": "שיבולים", "grapes": "אשכול ענבים", "fruit": "פרי עגול", "pomegranate": "רימון", "fig": "תאנה", "flower": "פרח", "mountain": "הרים ירוקים", "snowpeak": "הר מושלג", "sea": "ים וסירה", "saltsea": "ים המלח", "coast": "חוף ועיר", "dunes": "דיונות במדבר", "crater": "מכתש", "volcano": "הר געש", "cloud": "ענן וגשם", "sun": "שמש", "drop": "טיפת מים", "planet": "כוכב לכת", "house": "בית", "city": "עיר", "temple": "מקדש עם עמודים", "theater": "תיאטרון", "castle": "מבצר", "medal": "מדליה", "shield": "מגן", "scroll": "מגילה", "book": "ספר", "clock": "שעון", "robot": "רובוט", "heart": "לב", "fraction": "pie with k of n slices colored: fraction:k/n", "cat": "חתול", "dog": "כלב", "lion": "אריה", "elephant": "פיל", "horse": "סוס", "cow": "פרה", "fish": "דג", "bird": "ציפור", "butterfly": "פרפר", "rocket": "חללית", "moon": "ירח", "earth": "כדור הארץ", "star": "כוכב", "telescope": "טלסקופ", "brain": "מוח", "lungs": "ריאות", "tooth": "שן", "eye": "עין", "bone": "עצם", "hand": "יד", "atom": "אטום", "magnet": "מגנט", "bulb": "נורה", "flask": "מבחנה", "microscope": "מיקרוסקופ", "battery": "סוללה", "gear": "גלגל שיניים", "seedling": "נבט בעציץ", "leaf": "עלה", "mushroom": "פטרייה", "cactus": "קקטוס", "snowflake": "פתית שלג", "rainbow": "קשת בענן", "lightning": "ברק", "windturbine": "טורבינת רוח", "solarpanel": "לוח סולארי", "factory": "מפעל", "globe": "גלובוס", "compass": "מצפן", "map": "מפה", "river": "נהר", "island": "אי", "lighthouse": "מגדלור", "bridge": "גשר", "pyramid": "פירמידות", "tent": "אוהל", "well": "באר", "wall": "חומת אבנים", "ship": "ספינה", "crown": "כתר", "menorah": "מנורה", "column": "עמוד", "drum": "תוף", "guitar": "גיטרה", "piano": "פסנתר", "note": "תו מוזיקלי", "palette": "פלטת צבעים", "ball": "כדור", "soccer": "כדורגל", "trophy": "גביע", "car": "מכונית", "bus": "אוטובוס", "train": "רכבת", "plane": "מטוס", "bicycle": "אופניים", "rabbit": "ארנב", "turtle": "צב", "frog": "צפרדע", "penguin": "פינגווין", "bee": "דבורה", "ant": "נמלה", "ladybug": "פרת משה רבנו", "snail": "חילזון", "whale": "לווייתן", "dolphin": "דולפין", "snake": "נחש", "owl": "ינשוף", "chicken": "תרנגולת", "camel": "גמל", "giraffe": "ג׳ירפה", "fox": "שועל", "letter": "letter block: letter:א or letter:A", "number": "number block: number:7", "solid": "geometric solid ONLY for geometry lessons: solid:cube|sphere|cone|cylinder|pyramid|prism", "ruler": "סרגל", "scale": "מאזניים", "coins": "מטבעות", "pencil": "עיפרון", "computer": "מחשב"};
+const MODELS: Record<string, string> = {"tree": "עץ", "olive": "עץ זית", "palm": "דקל", "wheat": "שיבולי חיטה", "barley": "שעורה", "grapes": "אשכול ענבים", "fruit": "פרי עגול", "pomegranate": "רימון", "fig": "תאנה", "flower": "פרח", "mountain": "הרים ירוקים", "snowpeak": "הר מושלג", "sea": "ים וסירה", "saltsea": "ים המלח", "coast": "חוף ועיר", "dunes": "דיונות במדבר", "crater": "מכתש", "volcano": "הר געש", "cloud": "ענן וגשם", "sun": "שמש", "drop": "טיפת מים", "planet": "כוכב לכת", "house": "בית", "city": "עיר", "temple": "מקדש עם עמודים", "theater": "תיאטרון", "castle": "מבצר", "medal": "מדליה", "shield": "מגן", "scroll": "מגילה", "book": "ספר", "clock": "שעון", "robot": "רובוט", "heart": "לב", "fraction": "pie with k of n slices colored: fraction:k/n", "cat": "חתול", "dog": "כלב", "lion": "אריה", "elephant": "פיל", "horse": "סוס", "cow": "פרה", "fish": "דג", "bird": "ציפור", "butterfly": "פרפר", "rocket": "חללית", "moon": "ירח", "earth": "כדור הארץ", "star": "כוכב", "telescope": "טלסקופ", "brain": "מוח", "lungs": "ריאות", "tooth": "שן", "eye": "עין", "bone": "עצם", "hand": "יד", "atom": "אטום", "magnet": "מגנט", "bulb": "נורה", "flask": "מבחנה", "microscope": "מיקרוסקופ", "battery": "סוללה", "gear": "גלגל שיניים", "seedling": "נבט בעציץ", "leaf": "עלה", "mushroom": "פטרייה", "cactus": "קקטוס", "snowflake": "פתית שלג", "rainbow": "קשת בענן", "lightning": "ברק", "windturbine": "טורבינת רוח", "solarpanel": "לוח סולארי", "factory": "מפעל", "globe": "גלובוס", "compass": "מצפן", "map": "מפה", "river": "נהר", "island": "אי", "lighthouse": "מגדלור", "bridge": "גשר", "pyramid": "פירמידות", "tent": "אוהל", "well": "באר", "wall": "חומת אבנים", "ship": "ספינה", "crown": "כתר", "menorah": "מנורה", "column": "עמוד", "drum": "תוף", "guitar": "גיטרה", "piano": "פסנתר", "note": "תו מוזיקלי", "palette": "פלטת צבעים", "ball": "כדור", "soccer": "כדורגל", "trophy": "גביע", "car": "מכונית", "bus": "אוטובוס", "train": "רכבת", "plane": "מטוס", "bicycle": "אופניים", "rabbit": "ארנב", "turtle": "צב", "frog": "צפרדע", "penguin": "פינגווין", "bee": "דבורה", "ant": "נמלה", "ladybug": "פרת משה רבנו", "snail": "חילזון", "whale": "לווייתן", "dolphin": "דולפין", "snake": "נחש", "owl": "ינשוף", "chicken": "תרנגולת", "camel": "גמל", "giraffe": "ג׳ירפה", "fox": "שועל", "letter": "letter block: letter:א or letter:A", "number": "number block: number:7", "solid": "geometric solid ONLY for geometry lessons: solid:cube|sphere|cone|cylinder|pyramid|prism", "ruler": "סרגל", "scale": "מאזניים", "coins": "מטבעות", "pencil": "עיפרון", "computer": "מחשב"};
+const LAYOUTS = ["arc", "orbit", "path", "islands", "gallery", "bubbles", "hub", "stage", "market", "portals"];
 const okModel = (m: unknown) => { const [n, ...r] = String(m ?? "").split(":"), a = r.join(":"); if (!MODELS[n]) return "";
   if (n === "fraction") return /^\d{1,2}\/\d{1,2}$/.test(a) ? `fraction:${a}` : "fraction:1/2";
   if (n === "letter" || n === "number") return `${n}:${a.replace(/[;"'<>|*:]/g, "").slice(0, 3) || (n === "letter" ? "א" : "1")}`;
@@ -32,6 +48,7 @@ const str = (v: unknown, n: number) => String(v ?? "").replace(/[*|<>`]/g, "").r
 const FORMAT = `Return ONLY JSON in this exact shape:
 {"title": string (max 40 chars), "subtitle": string (instruction to the child, max 60),
  "icon": one emoji, "style": one of ${JSON.stringify(STYLES)},
+ "layout": one of ${JSON.stringify(LAYOUTS)} (arc=exhibition pedestals, orbit=stations floating around the kids, path=numbered trail for sequences/timelines, islands=floating islands, gallery=museum room (max 6 stations), bubbles=floating bubbles, hub=mind map, stage=rotating stage, market=market stalls, portals=magic gates),
  "lines": [4 short dramatic opening lines for a cinematic intro, max 45 chars each],
  "welcome": string (narrator welcome, 1-2 sentences, tells the kids what to do),
  "badge": string (badge the class wins at the end, plural, 2-3 words, e.g. "חוקרי החלל"),
@@ -52,7 +69,7 @@ function clean(w: any, nItems = 0) {
     .filter((q: any) => q.q && q.answer >= 0 && q.answer < items.length).slice(0, 12)
     .map((q: any) => ({ q: q.q, answer: items[q.answer].id }));
   return { title: str(w?.title, 50), subtitle: str(w?.subtitle, 80), icon: str(w?.icon, 4) || "✨",
-    style: STYLES.includes(w?.style) ? w.style : "lab",
+    style: STYLES.includes(w?.style) ? w.style : "lab", layout: LAYOUTS.includes(w?.layout) ? w.layout : "",
     lines: (Array.isArray(w?.lines) ? w.lines : []).map((l: unknown) => str(l, 60)).filter(Boolean).slice(0, 5),
     welcome: str(w?.welcome, 220), badge: str(w?.badge, 30) || "אלופי העולם", items, quiz,
     grades: (Array.isArray(w?.grades) ? w.grades : []).map((g: unknown) => str(g, 4)).filter(Boolean).slice(0, 9),
@@ -86,21 +103,15 @@ Teacher notes: ${str(b.notes, 400) || "none"}
 ${RULES}
 ${FORMAT}`;
   }
-  let r: Response | null = null;
-  for (let i = 0; i < 2; i++) {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${Deno.env.get("GEMINI_WORLD_MODEL") || MODEL}:generateContent`, {
-      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } }) });
-    if (r.status !== 429 && r.status < 500) break; await new Promise((ok) => setTimeout(ok, 2500));
-  }
-  if (!r!.ok) { const body = (await r!.text()).slice(0, 2000); const msg = why(r!.status, body); await logErr("world: " + msg, { status: r!.status, body, topic: b.topic, instruction: b.instruction }); return json({ error: "ai_failed", message: msg, status: r!.status }, 502); }
-  const data = await r!.json();
+  const r = await gem(key, MODELS_TEXT, "GEMINI_WORLD_MODEL", { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } });
+  if (!r.ok) { const body = (await r.text()).slice(0, 2000); const msg = why(r.status, body); await logErr("world: " + msg, { status: r.status, body, topic: b.topic, instruction: b.instruction }); return json({ error: "ai_failed", message: msg, status: r.status }, 502); }
+  const data = await r.json();
   const text = (data.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
   let w: any; try { w = JSON.parse(text.replace(/^```json|```$/g, "")); } catch { await logErr("world: AI returned invalid JSON", { text: text.slice(0, 1500), finish: data.candidates?.[0]?.finishReason }); return json({ error: "bad_ai_json", message: "ה-AI החזיר תשובה לא תקינה. נסו שוב" }, 502); }
   const world: any = clean(w);
   if (!world.items.length) { await logErr("world: empty world", { text: text.slice(0, 1500) }); return json({ error: "empty_world", message: "ה-AI לא החזיר תחנות. נסו לנסח את הנושא אחרת" }, 502); }
   if (b.world) { const old = clean(b.world); world.items.forEach((it: any, i: number) => { if (old.items[i] && old.items[i].name === it.name) it.img = old.items[i].img; });
-    world.grades = old.grades; world.subjects = old.subjects; }
+    world.grades = old.grades; world.subjects = old.subjects; if (old.layout) world.layout = old.layout; }
   else { world.grades = (Array.isArray(b.grades) ? b.grades : []).map((g: unknown) => str(g, 4)).filter(Boolean); world.subjects = (Array.isArray(b.subjects) ? b.subjects : []).map((g: unknown) => str(g, 30)).filter(Boolean); }
   return json({ world });
 });
@@ -111,15 +122,9 @@ async function drawImage(key: string, im: any) {
   if (!name) return json({ error: "no_name" }, 400);
   const prompt = `Bright, friendly 3D-style educational illustration for children aged 6-14, for a VR learning world${style ? ` with a ${style} theme` : ""}.
 Subject: "${name}"${topic ? ` (topic: ${topic})` : ""}. Accurate and clear, centered single subject, soft lighting, simple dark background, no text, no letters, no watermark.`;
-  let r: Response | null = null;
-  for (let i = 0; i < 2; i++) {
-    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${Deno.env.get("GEMINI_IMAGE_MODEL") || IMAGE_MODEL}:generateContent`, {
-      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
-      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"] } }) });
-    if (r.status !== 429 && r.status < 500) break; await new Promise((ok) => setTimeout(ok, 3000));
-  }
-  if (!r!.ok) { const body = (await r!.text()).slice(0, 2000); const msg = why(r!.status, body); await logErr("image: " + msg, { status: r!.status, body, name }); return json({ error: "image_failed", message: msg }, 502); }
-  const data = await r!.json();
+  const r = await gem(key, MODELS_IMAGE, "GEMINI_IMAGE_MODEL", { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"] } });
+  if (!r.ok) { const body = (await r.text()).slice(0, 2000); const msg = why(r.status, body); await logErr("image: " + msg, { status: r.status, body, name }); return json({ error: "image_failed", message: msg }, 502); }
+  const data = await r.json();
   const part = (data.candidates?.[0]?.content?.parts || []).find((p: any) => p.inlineData?.data || p.inline_data?.data);
   const inline = part?.inlineData || part?.inline_data; if (!inline) { await logErr("image: no image returned", { name, finish: data.candidates?.[0]?.finishReason, text: JSON.stringify(data).slice(0, 800) }); return json({ error: "no_image", message: "לא התקבלה תמונה" }, 502); }
   const type = inline.mimeType || inline.mime_type || "image/png", ext = type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : "png";
