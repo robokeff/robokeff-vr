@@ -1,6 +1,6 @@
 // VRKeff service worker: קודם רשת, ואם אין חיבור — מהמטמון.
 // כך עדכונים מגיעים מיד, והאפליקציה עדיין נפתחת בלי אינטרנט.
-const CACHE = 'vrkeff-shell-v2';
+const CACHE = 'vrkeff-shell-v3';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './assets/icon.svg', './assets/logo.svg', './assets/icon-192.png', './assets/icon-512.png'];
 
 self.addEventListener('install', e => {
