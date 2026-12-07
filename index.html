@@ -336,7 +336,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207195519'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207195926'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -2840,7 +2840,7 @@ function worldEditor(c){
       const items = P.items.filter(i => i.name);
       return ai({topic, grades: P.grades, subjects: P.subjects, style: P.style, usedLayouts: usedLayouts(), items: items.length || P.count, quiz: P.quiz,
         plan: {title: P.title, icon: P.icon, style: P.style, layout: P.layout, items},
-        notes: [P.notes, level, P.hintModels && !items.length ? 'דגמים מתאימים לתחנות: ' + P.hintModels.join(', ') : '', WORLD_SPEC_HINT].filter(Boolean).join(' ').slice(0, 390)}); }
+        notes: [P.quest ? 'ברכת הקריין וההוראה לילדים מסבירות את המסע: לבקר בכל תחנה, לפתור את המשימה ולקבל כוכב, ובסוף אתגר הסיום (לא "חידון").' : '', P.notes, level, P.hintModels && !items.length ? 'דגמים מתאימים לתחנות: ' + P.hintModels.join(', ') : '', WORLD_SPEC_HINT].filter(Boolean).join(' ').slice(0, 390)}); }
     if (t.dataset.go === 'manual') { syncPlan(); if (P.title) W.title = P.title; if (P.icon) W.icon = P.icon; if (P.style) W.style = P.style; W.layout = P.layout;
       if (P.items.some(i => i.name)) W.items = P.items.filter(i => i.name).map((i, k) => ({id: '', icon: i.icon || '⭐', name: i.name, model: i.model, color: ['#ff7a1a', '#4da3ff', '#2fd27a', '#ffc53d', '#ff5a8a', '#c77dff'][k % 6], facts: [], fun: ''}));
       W.quiz = []; W.quest = P.quest; form.hidden = false; draw(); form.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
