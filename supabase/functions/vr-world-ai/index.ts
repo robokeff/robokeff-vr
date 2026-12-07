@@ -55,19 +55,25 @@ const FORMAT = () => `Return ONLY JSON in this exact shape:
  "lines": [4 short dramatic opening lines for a cinematic intro, max 45 chars each],
  "welcome": string (narrator welcome, 1-2 sentences, tells the kids what to do),
  "badge": string (badge the class wins at the end, plural, 2-3 words, e.g. "חוקרי החלל"),
- "items": [{"name": string, "icon": one emoji that depicts the item itself, "model": the 3D model that looks like the item itself, chosen from ${JSON.stringify(CAT)} (optionally "name:#rrggbb" for color, "fraction:k/n" for fractions), or "" if none of them truly depicts it (then the emoji and an AI picture are shown big), "color": "#rrggbb", "facts": [2-3 short facts, max 60 chars each], "fun": string (one surprising fun fact, max 70)}],
+ "items": [{"name": string, "icon": one emoji that depicts the item itself, "model": the 3D model that looks like the item itself, chosen from ${JSON.stringify(CAT)} (optionally "name:#rrggbb" for color, "fraction:k/n" for fractions), or "" if none of them truly depicts it (then the emoji and an AI picture are shown big), "color": "#rrggbb", "facts": [2-3 short facts, max 60 chars each], "fun": string (one surprising fun fact, max 70), "task": {"q": a short mission question the kids answer right after this station, checking UNDERSTANDING of what was taught here (not just its name; max 80 chars), "options": [the correct answer first, then 2 plausible wrong answers; max 40 chars each]}}],
  "quiz": [{"q": string (question whose answer is exactly one of the items), "answer": index of the correct item (0-based)}]}`;
 const RULES = `Every station must SHOW the real thing it teaches (the animal, plant, place, building, object), never an abstract geometric shape.
 All text in correct, natural Israeli Hebrew suited to the grade, addressed to the class in plural (אתם). Gender-neutral wording, no slashes like "חוקר/ת".
 Facts must be scientifically accurate and match the Israeli Ministry of Education curriculum for the grade. No violence or scary content.`;
 
+function cleanTask(t: any) {
+  if (!t?.q || !Array.isArray(t.options)) return undefined;
+  const o = t.options.map((x: unknown) => str(x, 50)).filter(Boolean).slice(0, 3); if (o.length < 2) return undefined;
+  const a = Number.isInteger(t.answer) && t.answer > 0 && t.answer < o.length ? t.answer : 0; if (a) o.unshift(...o.splice(a, 1));
+  return { q: str(t.q, 110), options: o, answer: 0 };
+}
 function clean(w: any, nItems = 0) {
   const items = (Array.isArray(w?.items) ? w.items : []).slice(0, 10).map((it: any, i: number) => ({
     id: "i" + (i + 1), name: str(it?.name, 30), icon: str(it?.icon, 4) || "⭐",
     model: okModel(it?.model),
     color: /^#[0-9a-f]{6}$/i.test(it?.color) ? it.color : ["#ff7a1a", "#4da3ff", "#2fd27a", "#ffc53d", "#ff5a8a", "#c77dff"][i % 6],
     facts: (Array.isArray(it?.facts) ? it.facts : []).map((f: unknown) => str(f, 90)).filter(Boolean).slice(0, 3),
-    fun: str(it?.fun, 110), img: /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/vr-world\//.test(it?.img || "") ? it.img : "" })).filter((it: any) => it.name);
+    fun: str(it?.fun, 110), task: cleanTask(it?.task), img: /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/vr-world\//.test(it?.img || "") ? it.img : "" })).filter((it: any) => it.name);
   const quiz = (Array.isArray(w?.quiz) ? w.quiz : []).map((q: any) => ({ q: str(q?.q, 110), answer: Number.isInteger(q?.answer) ? q.answer : -1 }))
     .filter((q: any) => q.q && q.answer >= 0 && q.answer < items.length).slice(0, 12)
     .map((q: any) => ({ q: q.q, answer: items[q.answer].id }));

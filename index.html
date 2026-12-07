@@ -244,7 +244,7 @@
   .we section h3{margin:0 0 2px;font-size:17px}.we .we-ai{background:color-mix(in srgb, var(--brand) 8%, transparent)}
   .we label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.we-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.we-row>label{flex:1;min-width:110px}
   .we-lines{display:grid;grid-template-columns:1fr 1fr;gap:6px}.we-item{border:1px dashed var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
-  .we-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .we-chips{display:flex;flex-wrap:wrap;gap:6px}.we-task{background:color-mix(in srgb, #4da3ff 10%, transparent);border-radius:10px;padding:6px}
   .we .we-plan{border:2px solid color-mix(in srgb, var(--brand) 45%, transparent)}.we-create{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}.we-create .btn.primary{font-size:17px;padding:12px 22px}
   .we-redo{border:1px solid var(--line);border-radius:14px;padding:8px 12px}.we-redo>summary{cursor:pointer;font-weight:700}.we-redo[open]{display:flex;flex-direction:column;gap:12px}
   .we-pick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:14px}.we-pick>span{color:var(--muted);font-size:13px}
@@ -331,7 +331,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207193411'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207195117'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -830,8 +830,8 @@ function registerHebrewText(){
         g.fillText(t, W / 2, top + i * lh, W - 60);
       });
       if (!this.mesh) {
-        this.tex = new THREE.CanvasTexture(cv);
-        this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(d.width, d.height), new THREE.MeshBasicMaterial({map: this.tex, transparent: true}));
+        this.tex = new THREE.CanvasTexture(cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
+        this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(d.width, d.height), new THREE.MeshBasicMaterial({map: this.tex, transparent: true, toneMapped: false}));
         this.el.setObject3D('mesh', this.mesh);
       } else { this.mesh.geometry.dispose(); this.mesh.geometry = new THREE.PlaneGeometry(d.width, d.height); }
       this.tex.needsUpdate = true;
@@ -958,8 +958,12 @@ async function buildShowcase(el, cfg, key){
     ${cfg.world}
     <a-entity id="rkRig" rk-move>
       <a-entity id="sInfo" rk-ontop position="${cfg.infoPos}" he-text="value:*${cfg.hintTitle}|${cfg.hint}|🚶 לחצו על הרצפה כדי ללכת לשם; width:2.7; height:0.95; size:46"></a-entity>
+      ${cfg.tasks ? `<a-entity id="sStars" rk-ontop position="${(p => `${p[0]} ${(+p[1] - 1.02).toFixed(2)} ${(+p[2] + 0.1).toFixed(2)}`)(cfg.infoPos.split(' '))}" he-text="value:⭐ כוכבים: 0 מתוך ${cfg.items.length}; width:1.1; height:0.2; size:120; bg:rgba(10,15,30,0.88); color:#ffc53d"></a-entity>
+        ${[0, 1, 2].map(k => `<a-entity class="rk-opt" data-opt="${k}" rk-ontop visible="false" position="${(p => `${(0.9 - k * 0.9).toFixed(2)} ${(+p[1] - 0.72).toFixed(2)} ${(+p[2] + 0.08).toFixed(2)}`)(cfg.infoPos.split(' '))}"
+          he-text="value:-; width:0.86; height:0.26; size:112; bg:#1e40af; color:#ffffff; border:#93c5fd"
+          animation__e="property: scale; to: 1.07 1.07 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>`).join('')}` : ''}
       <a-entity class="clickable" data-btn="quiz" position="${cfg.quizPos || '0 0.95 -1.35'}" rotation="${cfg.quizRot || '-30 0 0'}"
-        he-text="value:מצב חידון; width:0.6; height:0.18; size:80; bg:rgba(255,122,26,0.95); color:#1a0d00"
+        he-text="value:${cfg.tasks ? '🔒 אתגר הסיום' : 'מצב חידון'}; width:0.6; height:0.18; size:80; bg:rgba(255,122,26,0.95); color:#1a0d00"
         animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
       <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0">
         <a-sphere id="rkFade" radius="0.25" material="color:#000; side:back; opacity:0; transparent:true; depthTest:false; shader:flat" render-order="999"></a-sphere></a-entity>
@@ -969,23 +973,64 @@ async function buildShowcase(el, cfg, key){
   </a-scene>`;
   const info = el.querySelector('#sInfo');
   const say = (v, border = '') => { info.setAttribute('he-text', 'value', v); info.setAttribute('he-text', 'border', border); };
-  let quiz = null, score = 0, asked = 0;
-  const nextQ = () => { const pool = cfg.quiz.filter(q => q !== quiz); quiz = pool[Math.floor(Math.random() * pool.length)];
-    say(`*שאלה ${asked + 1} מתוך ${QUIZ_LEN}|${quiz[0]}|כוונו ולחצו על התשובה`, '#ffc53d'); RKX.speak(quiz[0]); };
+  // ----- מסע: משימה בכל תחנה, כוכבים, ואתגר סיום שנפתח אחרי כל התחנות -----
+  const T = cfg.tasks || null, stars = new Set(), missed = new Set(), opts = [...el.querySelectorAll('.rk-opt')], starHud = el.querySelector('#sStars'), qbtn = el.querySelector('[data-btn=quiz]');
+  let task = null, lockWarned = false;
+  const nItems = cfg.items.length;
+  const showOpts = list => opts.forEach((o, k) => { const v = list?.[k]; o.setAttribute('visible', !!v); o.classList.toggle('clickable', !!v);
+    if (v) { o.setAttribute('he-text', 'value', v); o.setAttribute('he-text', 'bg', '#1e40af'); } });
+  const hud = () => { if (!starHud) return; starHud.setAttribute('he-text', 'value', `⭐ כוכבים: ${stars.size} מתוך ${nItems}`);
+    if (stars.size >= nItems) { qbtn.setAttribute('he-text', 'value', '🏆 אתגר הסיום!'); qbtn.setAttribute('he-text', 'bg', 'rgba(255,197,61,1)');
+      qbtn.setAttribute('animation__glow', 'property: scale; from: 1 1 1; to: 1.15 1.15 1; dir: alternate; loop: true; dur: 600'); } };
+  const markStation = id => { const it = el.querySelector(`.item[data-id="${id}"]`), st = it?.parentElement; if (!st || st.querySelector('.rk-star')) return;
+    const y = (+it.getAttribute('position').y || 1) + 1.05, m = document.createElement('a-entity'); m.className = 'rk-star';
+    m.setAttribute('position', `0 ${y} 0`); m.innerHTML = `<a-entity rk-face he-text="value:⭐; width:0.42; height:0.42; size:300; bg:none"
+      animation="property: position; from: 0 0 0; to: 0 0.12 0; dir: alternate; loop: true; dur: 900; easing: easeInOutSine"></a-entity>`; st.appendChild(m); };
+  if (T) setTimeout(() => say(`*🎯 המשימה שלכם|בקרו בכל ${nItems} התחנות ופתרו את המשימה בכל אחת|כל תשובה נכונה = כוכב ⭐|✋ החזיקו את ההדק (או העכבר) על דגם כדי לסובב אותו`, '#ffc53d'), 50);
+  // ----- חידון / אתגר סיום: קודם שאלות על התחנות שהיה בהן קושי, ושאלה שטעו בה חוזרת פעם אחת -----
+  let quiz = null, score = 0, asked = 0, queue = [], QL = QUIZ_LEN;
+  const shuffle = a => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+  const startQuiz = () => { score = 0; asked = 0; QL = T ? Math.max(4, Math.min(8, cfg.quiz.length)) : QUIZ_LEN;
+    const all = shuffle(cfg.quiz), first = all.filter(q => missed.has(q[1])), rest = all.filter(q => !missed.has(q[1]));
+    queue = [...first, ...rest].slice(0, QL); while (queue.length < QL && cfg.quiz.length) queue.push(cfg.quiz[Math.floor(Math.random() * cfg.quiz.length)]);
+    queue = queue.map(q => ({q})); showOpts(null); task = null; nextQ(); };
+  const nextQ = () => { const e = queue[asked]; quiz = e.q;
+    say(`*${e.again ? '🔁 שאלה חוזרת · ' : ''}שאלה ${asked + 1} מתוך ${QL}|${quiz[0]}|כוונו ולחצו על התחנה שהיא התשובה`, '#ffc53d'); RKX.speak(quiz[0]); };
   el.querySelectorAll('.item').forEach(it => it.addEventListener('click', () => {
+    if (it.dataset.dragged) return; // היה סיבוב של הדגם, לא לחיצה
     const d = cfg.items.find(x => x.id === it.dataset.id); if (!d) return;
     if (quiz) {
-      asked++;
+      const e = queue[asked]; asked++;
       if (d.id === quiz[1]) { score++; RKX.fx('correct'); say(`*✓ נכון! ${d.he}|${d.info[0]}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
-      else { const r = cfg.items.find(x => x.id === quiz[1]); RKX.fx('wrong'); say(`*לא בדיוק: זה ${d.he}|התשובה הנכונה: ${r.he}|השאלה הבאה בעוד רגע…`, '#ff5a6a'); }
+      else { const r = cfg.items.find(x => x.id === quiz[1]); RKX.fx('wrong'); say(`*לא בדיוק: זה ${d.he}|התשובה הנכונה: ${r.he}|${r.info[0] || ''}`, '#ff5a6a');
+        if (T && !e.again && asked < QL) { const k = queue.findIndex((x, i) => i > asked && !x.again); if (k > 0) queue[k] = {q: quiz, again: true}; else if (asked + 1 < QL) queue[QL - 1] = {q: quiz, again: true}; } }
       document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: score, total: asked}}));
-      if (asked >= QUIZ_LEN) { quiz = null; setTimeout(() => { say(`*החידון הסתיים!|ענית נכון על ${score} מתוך ${asked}|לחצו על "מצב חידון" כדי לנסות שוב`, '#2fd27a'); worldCelebrate(el, WORLD_EXP[key], score, asked); }, 1800); }
-      else setTimeout(() => { if (quiz) nextQ(); }, 2600);
-    } else { say(`*${d.he}|${d.info.join('|')}`); RKX.speak(`${d.he}. ${d.info.join('. ')}`); }
+      if (asked >= QL) { quiz = null; setTimeout(() => { say(`*${T ? 'אתגר הסיום' : 'החידון'} הסתיים!|עניתם נכון על ${score} מתוך ${asked}${T ? `|ואספתם ${stars.size} מתוך ${nItems} כוכבים` : ''}|לחצו שוב כדי לנסות שוב`, '#2fd27a'); worldCelebrate(el, WORLD_EXP[key], score, asked); }, 2200); }
+      else setTimeout(() => { if (quiz) nextQ(); }, 3000);
+      return;
+    }
+    const t = T?.[d.id];
+    if (t && !stars.has(d.id)) {
+      const order = shuffle(t.options.map((o, k) => k)); task = {id: d.id, order, answer: t.answer ?? 0, tries: 0};
+      say(`*${d.he}|${d.info.join('|')}|🎯 משימה: ${t.q}`, '#4da3ff'); RKX.speak(`${d.he}. ${d.info.join('. ')}. משימה: ${t.q}`);
+      showOpts(order.map(k => t.options[k]));
+    } else { showOpts(null); task = null; say(`*${d.he}|${d.info.join('|')}${t ? '|⭐ כבר פתרתם את המשימה כאן' : ''}`); RKX.speak(`${d.he}. ${d.info.join('. ')}`); }
   }));
-  el.querySelector('[data-btn=quiz]').addEventListener('click', () => {
-    if (quiz) { quiz = null; say(`*החידון הסתיים|ענית נכון על ${score} מתוך ${asked}|כל הכבוד!`, '#2fd27a'); }
-    else { score = 0; asked = 0; nextQ(); }
+  opts.forEach((o, k) => o.addEventListener('click', () => { if (!task || !o.classList.contains('clickable')) return;
+    const t = T[task.id], pick = task.order[k], d = cfg.items.find(x => x.id === task.id); task.tries++;
+    if (pick === task.answer) { stars.add(task.id); RKX.fx('correct'); showOpts(null); markStation(task.id); hud();
+      const left = nItems - stars.size;
+      say(left ? `*✓ נכון! קיבלתם כוכב ⭐|${t.options[pick]}|${left === 1 ? 'נשארה עוד תחנה אחת' : `נשארו עוד ${left} תחנות`}` : `*🏆 אספתם את כל הכוכבים!|עכשיו לחצו על "אתגר הסיום"|ובדקו כמה אתם זוכרים`, '#2fd27a');
+      RKX.speak(left ? 'נכון! קיבלתם כוכב' : 'כל הכבוד! אספתם את כל הכוכבים. עכשיו לאתגר הסיום'); task = null;
+      document.dispatchEvent(new CustomEvent('rk-progress', {detail: {stars: stars.size, total: nItems}})); }
+    else { missed.add(task.id); RKX.fx('wrong'); o.classList.remove('clickable'); o.setAttribute('he-text', 'bg', '#475569');
+      say(`*לא בדיוק, נסו שוב|רמז: ${d.info[task.tries % d.info.length] || d.info[0]}|🎯 ${t.q}`, '#ff5a6a'); }
+  }));
+  qbtn.addEventListener('click', () => {
+    if (quiz) { quiz = null; say(`*${T ? 'אתגר הסיום' : 'החידון'} הופסק|עניתם נכון על ${score} מתוך ${asked}|כל הכבוד!`, '#2fd27a'); return; }
+    if (T && stars.size < nItems && !lockWarned) { lockWarned = true;
+      say(`*🔒 אתגר הסיום|כדאי לאסוף קודם עוד ${nItems - stars.size} כוכבים|לחצו שוב כדי להתחיל בכל זאת`, '#ffc53d'); return; }
+    startQuiz();
   });
 }
 const QUIZ_LEN = 6;
@@ -2158,6 +2203,24 @@ function registerWorldMove(){
       }
     }
   });
+  // תפיסת דגם: מחזיקים את ההדק (או העכבר / האצבע) על הדגם ומזיזים - הדגם מסתובב וגדל כדי לראות אותו מקרוב
+  AFRAME.registerComponent('rk-turn', {
+    init(){ const el = this.el;
+      this.dir = () => this.cur?.components?.raycaster?.raycaster?.ray?.direction;
+      el.addEventListener('mousedown', e => { const c = e.detail?.cursorEl, m = el.querySelector('.fxm'); if (!c || !m) return;
+        this.cur = c; this.m = m; const d = this.dir(); if (!d) { this.cur = null; return; }
+        this.a0 = Math.atan2(d.x, -d.z); this.e0 = Math.asin(Math.max(-1, Math.min(1, d.y))); this.r0 = m.object3D.rotation.y; this.x0 = m.object3D.rotation.x; this.moved = 0;
+        m.removeAttribute('animation__spin'); m.setAttribute('animation__grab', 'property: scale; to: 1.4 1.4 1.4; dur: 220; easing: easeOutQuad');
+        this.look = el.sceneEl.camera?.el; this.look?.setAttribute('look-controls', 'enabled', false); });
+      this.up = () => { if (!this.cur) return; this.cur = null; this.m.setAttribute('animation__grab', 'property: scale; to: 1 1 1; dur: 260; easing: easeOutQuad');
+        this.look?.setAttribute('look-controls', 'enabled', true);
+        if (this.moved > 0.06) { el.dataset.dragged = '1'; setTimeout(() => delete el.dataset.dragged, 350); } };
+      el.sceneEl.addEventListener('mouseup', this.up); window.addEventListener('mouseup', this.up); window.addEventListener('touchend', this.up); },
+    remove(){ window.removeEventListener('mouseup', this.up); window.removeEventListener('touchend', this.up); },
+    tick(){ if (!this.cur) return; const d = this.dir(); if (!d) return;
+      const da = Math.atan2(d.x, -d.z) - this.a0, de = Math.asin(Math.max(-1, Math.min(1, d.y))) - this.e0; this.moved = Math.max(this.moved, Math.abs(da) + Math.abs(de));
+      this.m.object3D.rotation.y = this.r0 + da * 7; this.m.object3D.rotation.x = Math.max(-0.7, Math.min(0.7, this.x0 - de * 4)); }
+  });
   // לוח ההסבר תמיד נראה, גם כשהולכים קרוב לדגמים
   AFRAME.registerComponent('rk-ontop', {tick(){ const m = this.el.getObject3D('mesh'); if (!m || this.done) return;
     m.traverse(o => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; o.renderOrder = 50; } }); this.done = true; }});
@@ -2466,6 +2529,17 @@ function wModelHtml(it, S){
   return WMODELS.mini(it.icon || '⭐', 0, 0.55, 0, 0.95);
 }
 
+// משימה בתחנה: {q, options:[נכונה, שגויה, שגויה], answer:0}. בלי משימה כתובה, נוצרת משימה מהעובדות: "איזו עובדה שמעתם כאן?"
+const tclean = v => String(v || '').replace(/[*|]/g, '').trim().slice(0, 60);
+function taskOf(it, w){
+  const t = it.task; if (t?.q && Array.isArray(t.options) && t.options.filter(Boolean).length >= 2)
+    return {q: tclean(t.q).slice(0, 90), options: t.options.filter(Boolean).slice(0, 3).map(tclean), answer: Math.min(+t.answer || 0, 2)};
+  const mine = (it.facts || [])[0], R = MRND([...String(it.id)].reduce((a, c) => a + c.charCodeAt(0), 7));
+  const other = w.items.filter(o => o !== it).flatMap(o => o.facts || []).filter(f => f && f !== mine);
+  if (!mine || other.length < 2) return null;
+  const a = other[Math.floor(R() * other.length)], b = other.filter(f => f !== a)[Math.floor(R() * (other.length - 1))];
+  return {q: `איזו עובדה שמעתם בתחנה הזו?`, options: [mine, a, b].map(tclean), answer: 0};
+}
 const quizOf = w => (w.quiz?.length ? w.quiz : w.items.map(i => ({q: `מצאו את: ${i.name}`, answer: i.id}))).filter(q => w.items.some(i => i.id === q.answer)).map(q => [q.q, q.answer]);
 function registerWorld(key, w){
   const S = WSTYLES[w.style] || WSTYLES.lab, n = w.items.length;
@@ -2488,7 +2562,7 @@ function registerWorld(key, w){
         ${p.bubble ? `<a-sphere position="0 ${p.bubble + 0.1} 0" radius="0.78" material="color:#bae6fd; opacity:0.16; transparent:true; depthWrite:false; metalness:0.3; roughness:0.1"></a-sphere>
           <a-torus position="0 ${p.bubble + 0.1} 0" radius="0.78" radius-tubular="0.006" material="color:#f0abfc; emissive:#f0abfc; opacity:0.5; transparent:true" animation="property: rotation; to: 360 360 0; loop: true; dur: 9000; easing: linear"></a-torus>` : ''}
         <a-entity position="0 ${(h + 0.64).toFixed(2)} 0" class="clickable item" data-id="${it.id}" geometry="primitive: cylinder; radius: 0.58; height: 1.3" material="opacity: 0; transparent: true; depthWrite: false"
-          rk-fx="type: ${fx}; color: ${S.accent}" ${L === 'stage' || L === 'orbit' ? '' : `animation="property: rotation; from: 0 -25 0; to: 0 25 0; dir: alternate; loop: true; dur: ${5000 + i * 500}; easing: easeInOutSine"`} ${hoverAnim}>
+          rk-fx="type: ${fx}; color: ${S.accent}" rk-turn ${L === 'stage' || L === 'orbit' ? '' : `animation="property: rotation; from: 0 -25 0; to: 0 25 0; dir: alternate; loop: true; dur: ${5000 + i * 500}; easing: easeInOutSine"`} ${hoverAnim}>
           <a-entity class="fxm" position="0 -0.64 0">${wModelHtml(it, S)}</a-entity></a-entity>
         ${it.model && WIMG.test(it.img || '') ? `<a-image src="${it.img}" crossorigin="anonymous" rk-face width="0.5" height="0.5" position="0 ${(h + 1.6).toFixed(2)} 0" material="shader:flat; transparent:true"></a-image>` : ''}
         <a-entity position="0 ${p.label[0]} ${p.label[1]}" he-text="value:*${it.name}; width:0.86; height:0.2; size:74; bg:rgba(10,15,30,0.78)"></a-entity>
@@ -2497,7 +2571,7 @@ function registerWorld(key, w){
         : L === 'orbit' ? `<a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: 160000; easing: linear">${items.join('')}</a-entity>` : items.join('');
       return wScenery(w.style, S, L) + wLayoutDecor(L, w, S, places) + group; })(),
     items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
-    quiz: quizOf(w)
+    quiz: quizOf(w), tasks: w.quest === false ? null : Object.fromEntries(w.items.map(it => [it.id, taskOf(it, w)]).filter(([, t]) => t))
   };
 }
 // פתיח כללי לעולמות שנוצרו: סמל הנושא, טבעות, התחנות מקיפות במסלול, מונים
@@ -2539,7 +2613,7 @@ const WORLD_SAMPLE = {title: 'מחזור המים', subtitle: 'לחצו על כ�
   grades: ['ג', 'ד'], subjects: ['מדע וטכנולוגיה']};
 
 // ---------- בדיקת איכות לפי האפיון (רצה בעורך לפני שמירה) ----------
-const WORLD_SPEC_HINT = 'לפי האפיון: כל תחנה מציגה את הדבר עצמו (דגם מתאים, אחרת אמוג\'י שמתאר אותו); 8 שאלות מגוונות (זיהוי, הבנה והסקה), כל תחנה תשובה לפחות לשאלה אחת, והשאלה לא חושפת את התשובה; עובדות מדויקות ומספרים מעוגלים; עברית תקנית בפנייה ברבים.';
+const WORLD_SPEC_HINT = 'לפי האפיון: כל תחנה מציגה את הדבר עצמו (דגם מתאים, אחרת אמוג\'י שמתאר אותו); בכל תחנה משימה קצרה שבודקת הבנה (לא רק את השם) עם תשובה נכונה ושתי שגויות סבירות; 8 שאלות מגוונות (זיהוי, הבנה והסקה), כל תחנה תשובה לפחות לשאלה אחת, והשאלה לא חושפת את התשובה; עובדות מדויקות ומספרים מעוגלים; עברית תקנית בפנייה ברבים.';
 function worldQA(W){
   const err = [], warn = [], items = W.items || [], quiz = W.quiz || [], len = (v, n) => String(v || '').length > n;
   if (!W.title) err.push('חסר שם לעולם');
@@ -2557,18 +2631,24 @@ function worldQA(W){
     (it.facts || []).forEach(f => { if (len(f, 60)) warn.push(`"${it.name}": עובדה ארוכה מ-60 תווים`); });
     if (len(it.fun, 70)) warn.push(`"${it.name}": העובדה המפתיעה ארוכה מ-70 תווים`);
     if (!it.fun) warn.push(`"${it.name}": אין עובדה מפתיעה`);
+    if (W.quest !== false && !it.task?.q) warn.push(`"${it.name}": אין משימה בתחנה (תיווצר משימה אוטומטית מהעובדות)`);
+    if (it.task?.q && (it.task.options || []).filter(Boolean).length < 3) warn.push(`"${it.name}": למשימה צריך תשובה נכונה ושתי שגויות`);
+    if (it.task?.q && len(it.task.q, 90)) warn.push(`"${it.name}": שאלת המשימה ארוכה מ-90 תווים`);
+    (it.task?.options || []).forEach(o => { if (len(o, 40)) warn.push(`"${it.name}": תשובה במשימה ארוכה מ-40 תווים`); });
   });
   if ((W.lines || []).length < 4) warn.push('מומלץ 4 שורות פתיח'); (W.lines || []).forEach(l => { if (len(l, 45)) warn.push(`שורת פתיח ארוכה מ-45 תווים: "${l}"`); });
   if (!W.welcome) warn.push('חסרה ברכת קריין'); if (!W.badge) warn.push('חסר תג הישג');
   if (!(W.grades || []).length) warn.push('לא נבחרו כיתות'); if (!(W.subjects || []).length) warn.push('לא נבחרו מקצועות');
   if (W.layout === 'gallery' && items.length > 6) warn.push('תבנית גלריה מתאימה לעד 6 תחנות');
-  const all = [W.title, W.subtitle, W.welcome, W.badge, ...(W.lines || []), ...items.flatMap(it => [it.name, it.fun, ...(it.facts || [])]), ...quiz.map(q => q.q)].join(' ');
+  const all = [W.title, W.subtitle, W.welcome, W.badge, ...(W.lines || []), ...items.flatMap(it => [it.name, it.fun, ...(it.facts || []), it.task?.q, ...(it.task?.options || [])]), ...quiz.map(q => q.q)].join(' ');
   if (/[*|]/.test(all)) warn.push('יש בטקסט כוכבית או קו | (לא מוצגים טוב בעולם)');
   if (/\S\/(ת|ה|ות|ים)\b/.test(all)) warn.push('יש ניסוח עם לוכסן (כמו "חוקר/ת"). עדיף פנייה ברבים');
   return {err, warn};
 }
 
 // ---------- עורך העולמות במערכת הניהול ----------
+// משימה לעריכה: התשובה הנכונה ראשונה
+const normTask = t => { if (!t?.q) return {}; const o = [...(t.options || [])], a = Math.min(+t.answer || 0, o.length - 1); if (a > 0) o.unshift(...o.splice(a, 1)); return {q: t.q, options: o, answer: 0}; };
 function worldEditor(c){
   const W = structuredClone(c?.world || WORLD_SAMPLE); if (!c) { W.title = ''; }
   let busy = false;
@@ -2604,7 +2684,7 @@ function worldEditor(c){
   if (!c) form.hidden = true;
   // הגדרות העולם לפני היצירה (שלב 2): ה-AI ממלא, המורה משנה, ובסוף "צרו את העולם"
   const P = {title: c ? W.title : '', icon: c ? W.icon : '', style: c ? W.style : '', layout: c ? (W.layout || '') : '', grades: [...(W.grades || ['ה'])], subjects: [...(W.subjects || [])],
-    items: c ? W.items.map(i => ({name: i.name, icon: i.icon, model: String(i.model || '').split(':')[0]})) : [], count: 6, quiz: 8, level: 'normal', notes: '', imgs: true};
+    items: c ? W.items.map(i => ({name: i.name, icon: i.icon, model: String(i.model || '').split(':')[0]})) : [], count: 6, quiz: 8, level: 'normal', notes: '', imgs: true, quest: c ? W.quest !== false : true};
   const modelOpts = v => `<option value="">🙂 AI יבחר / הסמל בגדול</option>` + Object.entries(WMODEL_NAMES).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>🧊 ${n}</option>`).join('');
   const drawPlan = () => { planBox.innerHTML = `<h3>⚙️ שלב 2: הגדרות העולם <span class="muted" style="font-weight:400;font-size:13px">(אפשר לשנות כל דבר)</span></h3>
       <div class="we-row"><label style="flex:3">שם העולם<input data-p="title" value="${esc(P.title)}" placeholder="ה-AI יציע שם"></label>
@@ -2622,6 +2702,7 @@ function worldEditor(c){
       <div class="we-row"><label>שאלות בחידון<select data-p="quiz">${[6, 8, 10].map(x => `<option ${x === P.quiz ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         <label>רמת השפה והאתגר<select data-p="level">${[['easy', 'פשוטה (לצעירים)'], ['normal', 'רגילה לכיתה'], ['hard', 'מאתגרת (למתקדמים)']].map(([k, n]) => `<option value="${k}" ${k === P.level ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="chk" style="flex:none;align-self:flex-end"><input type="checkbox" data-p="imgs" ${P.imgs ? 'checked' : ''}> 🖼 תמונת AI לכל תחנה</label></div>
+      <label class="chk" style="flex-direction:row;color:inherit;font-size:14px"><input type="checkbox" data-p="quest" ${P.quest ? 'checked' : ''}> 🎯 מסע לימודי: משימה קצרה וכוכב בכל תחנה, ואתגר סיום שחוזר על מה שטעו בו</label>
       <label>דגשים ל-AI (לא חובה)<input data-p="notes" value="${esc(P.notes)}" placeholder="לדוגמה: להתמקד במושגים מהספר, לשלב הומור, לקשר לחגים"></label>
       <div class="we-create"><button type="button" class="btn primary" data-go="create">✨ צרו את העולם לפי ההגדרות</button>
         ${c ? '' : '<button type="button" class="btn" data-go="manual">✍️ עריכה ידנית בלי AI</button>'}<span class="muted" data-st></span></div>`; };
@@ -2629,7 +2710,7 @@ function worldEditor(c){
     P.title = v('title').value.trim(); P.icon = v('icon').value.trim(); P.style = v('style').value; P.layout = v('layout').value;
     P.grades = [...planBox.querySelectorAll('[data-grade]:checked')].map(x => x.dataset.grade); P.subjects = [...planBox.querySelectorAll('[data-subj]:checked')].map(x => x.dataset.subj);
     P.items = [...planBox.querySelectorAll('[data-pitem]')].map(r => ({icon: r.querySelector('[data-f=icon]').value.trim(), name: r.querySelector('[data-f=name]').value.trim(), model: r.querySelector('[data-f=model]').value}));
-    if (v('count')) P.count = +v('count').value; P.quiz = +v('quiz').value; P.level = v('level').value; P.notes = v('notes').value.trim(); P.imgs = v('imgs').checked; };
+    if (v('count')) P.count = +v('count').value; P.quiz = +v('quiz').value; P.level = v('level').value; P.notes = v('notes').value.trim(); P.imgs = v('imgs').checked; P.quest = v('quest').checked; };
   drawPlan();
   const sync = () => {
     const v = k => form.querySelector(`[data-w="${k}"]`)?.value ?? '';
@@ -2638,7 +2719,10 @@ function worldEditor(c){
     W.welcome = v('welcome').trim(); W.badge = v('badge').trim();
     W.items = [...form.querySelectorAll('[data-item]')].map(r => ({id: r.dataset.item, icon: r.querySelector('[data-f=icon]').value.trim() || '⭐', name: r.querySelector('[data-f=name]').value.trim(),
       model: (m => m && r.querySelector('[data-f=marg]').value.trim() ? m + ':' + r.querySelector('[data-f=marg]').value.trim() : m)(r.querySelector('[data-f=model]').value), color: r.querySelector('[data-f=color]').value, img: r.querySelector('[data-f=img]').value,
-      facts: r.querySelector('[data-f=facts]').value.split('\n').map(s => s.trim()).filter(Boolean), fun: r.querySelector('[data-f=fun]').value.trim()})).filter(i => i.name);
+      facts: r.querySelector('[data-f=facts]').value.split('\n').map(s => s.trim()).filter(Boolean), fun: r.querySelector('[data-f=fun]').value.trim(),
+      task: (q => { if (!q) return undefined; const o = [0, 1, 2].map(k => r.querySelector(`[data-f=t${k}]`).value.trim()).filter(Boolean); return o.length >= 2 ? {q, options: o, answer: 0} : {q, options: o, answer: 0}; })(r.querySelector('[data-f=tq]')?.value.trim())
+    })).filter(i => i.name).map(i => { if (!i.task) delete i.task; return i; });
+    W.quest = form.querySelector('[data-w="quest"]')?.checked !== false;
     syncPlan(); W.grades = [...P.grades]; W.subjects = [...P.subjects];
     W.quiz = [...form.querySelectorAll('[data-q]')].map(r => ({q: r.querySelector('[data-f=q]').value.trim(), answer: r.querySelector('[data-f=a]').value})).filter(q => q.q);
   };
@@ -2653,7 +2737,8 @@ function worldEditor(c){
       <label>שורות הפתיח (יופיעו ויוקראו בפתיח המונפש)</label>
       <div class="we-lines">${[0, 1, 2, 3].map(i => `<input data-line value="${esc(W.lines?.[i] || '')}" placeholder="שורה ${i + 1}">`).join('')}</div>
       <label>ברכת הקריין בכניסה לעולם<textarea data-w="welcome" rows="2">${esc(W.welcome || '')}</textarea></label>
-      <label>תג ההישג בסוף החידון<input data-w="badge" value="${esc(W.badge || '')}" placeholder="לדוגמה: חוקרי המים"></label></section>
+      <label>תג ההישג בסוף החידון<input data-w="badge" value="${esc(W.badge || '')}" placeholder="לדוגמה: חוקרי המים"></label>
+      <label class="chk" style="flex-direction:row;color:inherit;font-size:14px"><input type="checkbox" data-w="quest" ${W.quest === false ? '' : 'checked'}> 🎯 מסע: משימה וכוכב בכל תחנה, ואתגר סיום שנפתח אחרי כל הכוכבים</label></section>
     <section><h3>📍 תחנות בעולם <span class="muted">(${W.items.length})</span></h3>
       ${W.items.map((it, i) => `<div class="we-item" data-item="${it.id}">
         <div class="we-row">${WIMG.test(it.img || '') ? `<img src="${esc(it.img)}" alt="" class="we-thumb">` : ''}<input type="hidden" data-f="img" value="${esc(it.img || '')}">
@@ -2667,7 +2752,10 @@ function worldEditor(c){
           ${it.img ? `<button type="button" class="btn sm" data-noimg="${i}" title="להסיר את התמונה (יוצג הסמל)">🚫 תמונה</button>` : ''}
           <button type="button" class="btn sm danger" data-del-item="${i}" title="מחיקת התחנה">✕</button></div>
         <textarea data-f="facts" rows="2" placeholder="עובדה בכל שורה (2-3 עובדות)">${esc((it.facts || []).join('\n'))}</textarea>
-        <input data-f="fun" value="${esc(it.fun || '')}" placeholder="🤩 עובדה מפתיעה (לא חובה)"></div>`).join('')}
+        <input data-f="fun" value="${esc(it.fun || '')}" placeholder="🤩 עובדה מפתיעה (לא חובה)">
+        ${W.quest === false ? '' : (t => `<div class="we-row we-task"><span title="משימה בתחנה: הילדים עונים אחרי ההסבר ומקבלים כוכב">🎯</span>
+          <input data-f="tq" value="${esc(t.q || '')}" placeholder="משימה בתחנה: שאלה על מה שלמדו כאן (ריק = משימה אוטומטית מהעובדות)" style="flex:3">
+          ${[0, 1, 2].map(k => `<input data-f="t${k}" value="${esc(t.options?.[k] || '')}" placeholder="${k ? '✗ תשובה שגויה' : '✓ התשובה הנכונה'}" style="flex:1.3${k ? '' : ';border-color:var(--ok,#2fd27a)'}">`).join('')}</div>`)(normTask(it.task))}</div>`).join('')}
       <button type="button" class="btn sm" data-add-item>+ תחנה</button></section>
     <section><h3>❓ חידון <span class="muted">(${W.quiz?.length || 0} שאלות. בלי שאלות, החידון יבקש למצוא כל תחנה)</span></h3>
       ${(W.quiz || []).map((q, i) => `<div class="we-row" data-q="${i}"><input data-f="q" value="${esc(q.q)}" placeholder="שאלה" style="flex:3">
@@ -2677,7 +2765,7 @@ function worldEditor(c){
         <select data-ai="moreq" style="width:auto">${[3, 5, 8].map(x => `<option value="${x}">${x} שאלות</option>`).join('')}</select>
         <button type="button" class="btn sm" data-go="imgs">🖼 תמונות AI לכל התחנות שאין להן</button></div></section>
     <section class="we-ai"><h3>🪄 הרחבות ושיפורים עם AI</h3>
-      <div class="we-chips">${['שפרו את כל העולם לפי האפיון', 'הוסיפו שתי תחנות נוספות', 'הוסיפו עובדה מפתיעה לכל תחנה', 'פתיח דרמטי ומרגש יותר', 'חידון מאתגר יותר עם 8 שאלות', 'התאימו לכיתה ג׳ בשפה פשוטה', 'התאימו לכיתה ח׳ עם מושגים מתקדמים']
+      <div class="we-chips">${['שפרו את כל העולם לפי האפיון', 'כתבו משימה לכל תחנה', 'הוסיפו שתי תחנות נוספות', 'הוסיפו עובדה מפתיעה לכל תחנה', 'פתיח דרמטי ומרגש יותר', 'חידון מאתגר יותר עם 8 שאלות', 'התאימו לכיתה ג׳ בשפה פשוטה', 'התאימו לכיתה ח׳ עם מושגים מתקדמים']
         .map(t => `<button type="button" class="chip" data-chip>${t}</button>`).join('')}</div>
       <div class="we-row"><input data-ai="instr" placeholder="או כתבו בקשה משלכם: לדוגמה, להוסיף תחנה על כוכב הצפון" style="flex:1">
         <button type="button" class="btn primary" data-go="improve">🪄 שפרו</button></div></section>
@@ -2703,7 +2791,7 @@ function worldEditor(c){
   const ai = async body => {
     if (busy) return; busy = true; status.textContent = '⏳ ה-AI בונה את העולם… (עד חצי דקה)'; root.querySelectorAll('[data-go]').forEach(b => b.disabled = true);
     try { const w = await api.worldAI(body); if (!w.layout) delete w.layout; Object.assign(W, w);
-      if (body.plan) { if (P.style) W.style = P.style; if (P.layout) W.layout = P.layout; if (P.title) W.title = P.title; if (P.icon) W.icon = P.icon; W.grades = [...P.grades]; W.subjects = [...P.subjects]; }
+      if (body.plan) { W.quest = P.quest; if (!P.quest) W.items.forEach(i => delete i.task); if (P.style) W.style = P.style; if (P.layout) W.layout = P.layout; if (P.title) W.title = P.title; if (P.icon) W.icon = P.icon; W.grades = [...P.grades]; W.subjects = [...P.subjects]; }
       const first = form.hidden; form.hidden = false; draw(); showQA(worldQA(W)); status.textContent = '✓ העולם מוכן! עברו על התוכן למטה, ערכו ושמרו.';
       if (first) form.scrollIntoView({behavior: 'smooth', block: 'start'});
       if (body.plan && P.imgs) { busy = false; await images(); } }
@@ -2735,6 +2823,7 @@ function worldEditor(c){
     status.textContent = fail ? `✓ נוצרו ${ok} תמונות. חלק נכשלו: ${fail}` : `✓ ${ok} תמונות מוכנות. אפשר להחליף או להסיר כל תמונה.`;
     busy = false; root.querySelectorAll('[data-go]').forEach(b => b.disabled = false);
   };
+  root.addEventListener('change', e => { if (e.target.matches('[data-w="quest"]')) { sync(); draw(); } });
   root.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     const val = k => root.querySelector(`[data-ai="${k}"]`)?.value || '';
@@ -2749,7 +2838,7 @@ function worldEditor(c){
         notes: [P.notes, level, P.hintModels && !items.length ? 'דגמים מתאימים לתחנות: ' + P.hintModels.join(', ') : '', WORLD_SPEC_HINT].filter(Boolean).join(' ').slice(0, 390)}); }
     if (t.dataset.go === 'manual') { syncPlan(); if (P.title) W.title = P.title; if (P.icon) W.icon = P.icon; if (P.style) W.style = P.style; W.layout = P.layout;
       if (P.items.some(i => i.name)) W.items = P.items.filter(i => i.name).map((i, k) => ({id: '', icon: i.icon || '⭐', name: i.name, model: i.model, color: ['#ff7a1a', '#4da3ff', '#2fd27a', '#ffc53d', '#ff5a8a', '#c77dff'][k % 6], facts: [], fun: ''}));
-      W.quiz = []; form.hidden = false; draw(); form.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+      W.quiz = []; W.quest = P.quest; form.hidden = false; draw(); form.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
     if ('padd' in t.dataset) { syncPlan(); P.items.push({icon: '⭐', name: '', model: ''}); drawPlan(); return; }
     if (t.dataset.pdel) { syncPlan(); P.items.splice(+t.dataset.pdel, 1); drawPlan(); return; }
     if (t.dataset.go === 'moreq') { sync(); if (W.items.length < 2) return toast('צריך קודם תחנות', true);
@@ -2761,7 +2850,7 @@ function worldEditor(c){
     if (t.dataset.imgItem) { sync(); const it = W.items[+t.dataset.imgItem]; if (!it?.name) return toast('כתבו קודם שם לתחנה', true); return images(it); }
     if (t.dataset.noimg) { sync(); W.items[+t.dataset.noimg].img = ''; draw(); return; }
     if (t.dataset.go === 'improve') { sync(); if (!val('instr').trim()) return toast('כתבו מה לשפר, או בחרו הצעה', true); return ai({world: W, instruction: val('instr')}); }
-    if ('chip' in t.dataset) { root.querySelector('[data-ai="instr"]').value = t.textContent === 'שפרו את כל העולם לפי האפיון' ? ('שפרו את כל העולם. ' + WORLD_SPEC_HINT).slice(0, 490) : t.textContent; return; }
+    if ('chip' in t.dataset) { root.querySelector('[data-ai="instr"]').value = t.textContent === 'שפרו את כל העולם לפי האפיון' ? ('שפרו את כל העולם. ' + WORLD_SPEC_HINT).slice(0, 490) : t.textContent === 'כתבו משימה לכל תחנה' ? 'כתבו לכל תחנה משימה (task): שאלה קצרה שבודקת הבנה של מה שלמדו בתחנה (לא רק את השם שלה), תשובה נכונה ושתי תשובות שגויות סבירות, עד 40 תווים כל אחת. אל תשנו שום דבר אחר.' : t.textContent; return; }
     if ('addItem' in t.dataset) { sync(); W.items.push({id: '', icon: '⭐', name: '', model: '', color: '#4da3ff', facts: [], fun: ''}); draw(); return; }
     if (t.dataset.delItem) { sync(); W.items.splice(+t.dataset.delItem, 1); draw(); return; }
     if ('addQ' in t.dataset) { sync(); W.quiz = [...(W.quiz || []), {q: '', answer: W.items[0]?.id}]; draw(); return; }
