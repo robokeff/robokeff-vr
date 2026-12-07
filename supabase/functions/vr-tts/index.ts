@@ -75,7 +75,8 @@ Deno.serve(async (req) => {
   let audio: { bytes: Uint8Array; type: string } | null = null, err = "";
   if (gKey) { try { audio = await gemini(gKey, text, voice); } catch (e) { err = String(e); } }
   if (!audio && cKey) { try { audio = await cloud(cKey, text, voice); } catch (e) { err += " | " + String(e); } }
-  if (!audio) return json({ error: "tts_failed", detail: err.slice(0, 400) }, 502);
+  if (!audio) { try { await sb.from("vr_error_log").insert({ source: "vr-tts", kind: "tts", message: ("tts: " + err).slice(0, 300), detail: JSON.stringify({ voice, text: text.slice(0, 200), err: err.slice(0, 1500) }) }); } catch { /* ignore */ }
+    return json({ error: "tts_failed", detail: err.slice(0, 400) }, 502); }
   const path = `${voice}/${h}.${audio.type === "audio/wav" ? "wav" : "mp3"}`;
   const up = await sb.storage.from("vr-tts").upload(path, audio.bytes, { contentType: audio.type, upsert: true });
   if (up.error) return json({ error: "store_failed", detail: up.error.message }, 500);

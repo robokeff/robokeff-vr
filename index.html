@@ -229,7 +229,10 @@
   .we section h3{margin:0 0 2px;font-size:17px}.we .we-ai{background:color-mix(in srgb, var(--brand) 8%, transparent)}
   .we label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.we-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.we-row>label{flex:1;min-width:110px}
   .we-lines{display:grid;grid-template-columns:1fr 1fr;gap:6px}.we-item{border:1px dashed var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
-  .we-chips{display:flex;flex-wrap:wrap;gap:6px}.we-chips .chip{cursor:pointer;border:0}
+  .we-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .we-pick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:14px}.we-pick>span{color:var(--muted);font-size:13px}
+  .we .chk{flex-direction:row;align-items:center;gap:5px;color:var(--text);font-size:14px;cursor:pointer}.we .chk input{width:auto;margin:0}
+  .we-thumb{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}.we-chips .chip{cursor:pointer;border:0}
   .rkx-top{position:absolute;top:22px;right:28px;z-index:1;display:flex;align-items:center;gap:12px}
   .rkx-top .rkx-ic{font-size:44px;animation:rkxpop 1s cubic-bezier(.3,1.6,.5,1) both}
   .rkx-top .rkx-t{font-size:clamp(24px,3.4vw,40px)}
@@ -295,7 +298,23 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261207161644'; // מתעדכן אוטומטית בכל העלאה לאתר
+/* יומן שגיאות: כל נפילה, תקיעה או כשל נשלחים לטבלה vr_error_log, ומוצגים למנהל-העל בלשונית "יומן שגיאות" */
+const ERRS = {n: 0, seen: new Set()};
+function errLog(kind, message, detail){
+  try {
+    const msg = String(message || 'שגיאה').slice(0, 900), k = kind + '|' + msg.slice(0, 160);
+    if (ERRS.seen.has(k) || ++ERRS.n > 25) return; ERRS.seen.add(k);
+    const row = {source: /mode=device|#device-/.test(location.href) ? 'player' : 'admin', kind, message: msg,
+      detail: detail == null ? null : (typeof detail === 'string' ? detail : JSON.stringify(detail)).slice(0, 6000),
+      version: typeof APP_VERSION !== 'undefined' ? APP_VERSION : '', url: location.href.replace(/#.*$/, '').slice(0, 400), ua: navigator.userAgent.slice(0, 380)};
+    if (typeof api !== 'undefined' && api?.logError) api.logError(row).catch(() => {});
+  } catch {}
+}
+window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script error/.test(e.message)) return;
+  errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
+window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
+  errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
+const APP_VERSION = '20261207164254'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -553,6 +572,10 @@ function makeDemoApi(){
     },
     async content(){ return S().content.filter(c => isSuper() || !c.school_id || c.school_id === me().school_id); },
     async worldAI(){ await new Promise(r => setTimeout(r, 600)); throw new Error('יצירה עם AI זמינה באתר המחובר (בהדגמה אפשר לערוך את הדוגמה ידנית)'); },
+    async worldImage(){ throw new Error('תמונות AI זמינות באתר המחובר'); },
+    async logError(row){ const L = S().errors = S().errors || []; L.unshift({id: Date.now() + Math.random(), created_at: new Date().toISOString(), ...row}); L.length = Math.min(L.length, 200); db.save(); },
+    async errors(){ return S().errors || []; },
+    async clearErrors(){ S().errors = []; db.save(); },
     async saveContent(c){
       if (!isSuper()) { if (!c.school_id || c.school_id !== me().school_id) throw new Error('מנהל בית ספר יכול לערוך רק תכנים של בית הספר שלו'); }
       let id = c.id;
@@ -731,9 +754,16 @@ async function makeSupabaseApi(){
     async activity(from){ try { await sb.rpc('vr_close_stale_activity'); } catch {} return q(sb.from('vr_activity').select('*').gte('started_at', from).order('started_at').limit(20000)); },
     quizResults: from => q(sb.from('vr_quiz_results').select('*').gte('created_at', from).order('created_at', {ascending: false}).limit(5000)),
     async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} },
-    async worldAI(body){ const {data, error} = await sb.functions.invoke('vr-world-ai', {body});
-      if (error || !data?.world) { let m = data?.error || error?.message || ''; try { m = (await error?.context?.json?.())?.error || m; } catch {}
-        throw new Error(m === 'no_key' ? 'חסר מפתח Gemini בהגדרות השרת' : 'היצירה נכשלה, נסו שוב בעוד רגע'); } return data.world; },
+    async aiCall(body, field){ const {data, error} = await sb.functions.invoke('vr-world-ai', {body});
+      if (error || !data?.[field]) { let d = data || {}; try { d = (await error?.context?.json?.()) || d; } catch {}
+        const msg = d.message || (d.error === 'no_key' ? 'חסר מפתח Gemini בהגדרות השרת' : 'היצירה נכשלה, נסו שוב בעוד רגע');
+        errLog('ai', 'vr-world-ai: ' + msg, {status: error?.context?.status, error: d.error || error?.message, topic: body.topic, instruction: body.instruction, image: body.image?.name});
+        throw new Error(msg); } return data[field]; },
+    worldAI(body){ return this.aiCall(body, 'world'); },
+    worldImage(image){ return this.aiCall({image}, 'url'); },
+    async logError(row){ await sb.from('vr_error_log').insert(row); },
+    errors: () => q(sb.from('vr_error_log').select('*').order('created_at', {ascending: false}).limit(300)),
+    async clearErrors(){ return q(sb.from('vr_error_log').delete().gt('id', 0)); },
     async tts(text, voice){ const {data, error} = await sb.functions.invoke('vr-tts', {body: {text, voice}}); if (error || !data?.url) throw new Error(data?.error || error?.message || 'tts'); return data.url; }
   };
 }
@@ -1360,7 +1390,8 @@ const RKX = {
     const h = [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
     const direct = `${CFG.SUPABASE_URL}/storage/v1/object/public/vr-tts/${voice}/${h}.wav`;
     try { return await this.load(direct); } catch {}
-    const url = await api.tts(t, voice); return this.load(url);
+    try { const url = await api.tts(t, voice); return await this.load(url); }
+    catch (e) { errLog('tts', 'קריינות נכשלה: ' + (e.message || e), {voice, text: t.slice(0, 120)}); throw e; }
   },
   canTts(){ return this.voice !== 'browser' && this.voice !== 'off' && !DEMO && typeof api !== 'undefined' && api?.tts && !this.noKey && this.init(); },
   shutUp(){ this.sayId++; try { speechSynthesis?.cancel(); } catch {} if (this.vo) { try { this.vo.stop(); } catch {} this.vo = null; } this.fadeMusic(400); },
@@ -1727,6 +1758,9 @@ const WSHAPES = {sphere: ['a-sphere', 'radius="0.38"', 'כדור'], box: ['a-box
   cylinder: ['a-cylinder', 'radius="0.32" height="0.7"', 'גליל'], torus: ['a-torus', 'radius="0.32" radius-tubular="0.1"', 'טבעת'], tetra: ['a-tetrahedron', 'radius="0.45"', 'פירמידה'],
   octa: ['a-octahedron', 'radius="0.42"', 'יהלום'], dodeca: ['a-dodecahedron', 'radius="0.4"', 'כדור פאות'], icosa: ['a-icosahedron', 'radius="0.4"', 'אבן חן']};
 const WORLD_CFG = {};
+const GRADES = 'אבגדהוזח'.split('');
+const SUBJECTS = ['מתמטיקה', 'מדע וטכנולוגיה', 'עברית ולשון', 'אנגלית', 'היסטוריה', 'גאוגרפיה ומולדת', 'תנ"ך ומורשת', 'ספרות', 'אזרחות', 'אמנות', 'מוזיקה', 'רובוטיקה ותכנות', 'חינוך גופני'];
+const WIMG = /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/vr-world\//;
 const quizOf = w => (w.quiz?.length ? w.quiz : w.items.map(i => ({q: `מצאו את: ${i.name}`, answer: i.id}))).filter(q => w.items.some(i => i.id === q.answer)).map(q => [q.q, q.answer]);
 function registerWorld(key, w){
   const S = WSTYLES[w.style] || WSTYLES.lab, n = w.items.length, R = 3.1, span = Math.min(160, 34 * (n - 1));
@@ -1747,8 +1781,10 @@ function registerWorld(key, w){
         <a-ring rotation="-90 0 0" radius-inner="0.3" radius-outer="0.36" position="0 0.86 0" color="${S.accent}" material="shader:flat"></a-ring>
         <a-entity position="0 1.38 0"><${tag} class="clickable item" data-id="${it.id}" ${attrs} color="${it.color}" material="roughness:0.35; metalness:0.15"
           animation="property: rotation; to: 0 360 0; loop: true; dur: ${12000 + i * 900}; easing: linear" ${hoverAnim}></${tag}></a-entity>
-        <a-entity position="0 2.0 0" rk-face he-text="value:${it.icon}; width:0.5; height:0.5; size:620; bg:none"
-          animation="property: position; to: 0 2.1 0; dir: alternate; loop: true; dur: ${1800 + i * 150}; easing: easeInOutSine"></a-entity>
+        ${WIMG.test(it.img || '') ? `<a-image src="${it.img}" crossorigin="anonymous" rk-face width="0.78" height="0.78" position="0 2.15 0" material="shader:flat; transparent:true"
+          animation="property: position; to: 0 2.25 0; dir: alternate; loop: true; dur: ${1800 + i * 150}; easing: easeInOutSine"></a-image>`
+        : `<a-entity position="0 2.0 0" rk-face he-text="value:${it.icon}; width:0.5; height:0.5; size:620; bg:none"
+          animation="property: position; to: 0 2.1 0; dir: alternate; loop: true; dur: ${1800 + i * 150}; easing: easeInOutSine"></a-entity>`}
         <a-entity position="0 0.62 0.36" he-text="value:*${it.name}; width:0.86; height:0.2; size:74; bg:rgba(10,15,30,0.78)"></a-entity>
       </a-entity>`; }).join(''),
     items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
@@ -1772,7 +1808,11 @@ CINE.generic = (g, W, H, t, st) => {
     const a = -Math.PI / 2 + i / items.length * 6.283 + t * .25, burst = span(t, 11, 13), d = orbit * k * (1 + burst * 1.5);
     const px = cx + Math.cos(a) * d * 1.3, py = cy - H * .04 + Math.sin(a) * d * .62; g.globalAlpha = 1 - burst;
     g.fillStyle = 'rgba(5,8,20,.6)'; g.strokeStyle = it.color || S.accent; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 44 * k, 0, 6.3); g.fill(); g.stroke();
-    cineText(g, it.icon || '⭐', px, py + 2, 46 * k, '#fff', null, 'center', 400); cineText(g, it.name, px, py + 70, 20, '#fff', it.color, 'center', 700); });
+    st.im = st.im || {}; if (WIMG.test(it.img || '') && !st.im[it.img]) { const im = new Image(); im.crossOrigin = 'anonymous'; im.src = it.img; st.im[it.img] = im; }
+    const im = st.im[it.img];
+    if (im?.complete && im.naturalWidth) { g.save(); g.beginPath(); g.arc(px, py, 41 * k, 0, 6.3); g.clip(); g.drawImage(im, px - 41 * k, py - 41 * k, 82 * k, 82 * k); g.restore(); }
+    else cineText(g, it.icon || '⭐', px, py + 2, 46 * k, '#fff', null, 'center', 400);
+    cineText(g, it.name, px, py + 70, 20, '#fff', it.color, 'center', 700); });
   g.globalAlpha = 1;
   if (t > 2.4) cineHud(g, W, H, t < 9 ? 'תחנות לגלות' : 'שאלות בחידון', String(Math.round((t < 9 ? items.length * span(t, 2.4, 2.5 + items.length * .7) : quizOf(w).length * span(t, 9, 10.5)))), S.accent, span(t, 2.4, 2.9));
 };
@@ -1797,9 +1837,10 @@ function worldEditor(c){
     <section class="we-ai"><h3>✨ יצירה עם AI</h3>
       <p class="muted">כתבו נושא, ו-AI יבנה עולם שלם: פתיח, תחנות עם עובדות, קריינות וחידון. אחר כך אפשר לערוך הכל.</p>
       <textarea data-ai="topic" rows="2" placeholder="לדוגמה: מחזור המים, השברים, ירושלים בימי בית שני, חרקים, מערכת השמש"></textarea>
-      <div class="we-row"><label>כיתה<select data-ai="grade">${'אבגדהוזח'.split('').map(x => `<option ${x === 'ה' ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-        <label>מקצוע<input data-ai="subject" placeholder="מדע, היסטוריה…"></label>
-        <label>סגנון<select data-ai="style"><option value="">AI יבחר</option>${opt(WSTYLES)}</select></label>
+      <div class="we-pick"><span>כיתות (אפשר כמה):</span>${GRADES.map(x => `<label class="chk"><input type="checkbox" data-grade="${x}" ${(W.grades || ['ה']).includes(x) ? 'checked' : ''}>${x}׳</label>`).join('')}</div>
+      <div class="we-pick"><span>מקצועות (אפשר כמה):</span>${SUBJECTS.map(x => `<label class="chk"><input type="checkbox" data-subj="${esc(x)}" ${(W.subjects || []).includes(x) ? 'checked' : ''}>${esc(x)}</label>`).join('')}</div>
+      <div class="we-row"><label class="chk" style="flex:none"><input type="checkbox" data-ai="imgs" checked> 🖼 ליצור תמונת AI לכל תחנה</label></div>
+      <div class="we-row"><label>סגנון<select data-ai="style"><option value="">AI יבחר</option>${opt(WSTYLES)}</select></label>
         <label>תחנות<select data-ai="items">${[4, 5, 6, 7, 8].map(x => `<option ${x === 6 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         <label>שאלות<select data-ai="quiz">${[4, 6, 8, 10].map(x => `<option ${x === 6 ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
       <input data-ai="notes" placeholder="הערות למורה ל-AI (לא חובה): לדוגמה, להתמקד במושגים מהספר, לשלב הומור">
@@ -1823,8 +1864,10 @@ function worldEditor(c){
     W.lines = [...form.querySelectorAll('[data-line]')].map(i => i.value.trim()).filter(Boolean);
     W.welcome = v('welcome').trim(); W.badge = v('badge').trim();
     W.items = [...form.querySelectorAll('[data-item]')].map(r => ({id: r.dataset.item, icon: r.querySelector('[data-f=icon]').value.trim() || '⭐', name: r.querySelector('[data-f=name]').value.trim(),
-      shape: r.querySelector('[data-f=shape]').value, color: r.querySelector('[data-f=color]').value,
+      shape: r.querySelector('[data-f=shape]').value, color: r.querySelector('[data-f=color]').value, img: r.querySelector('[data-f=img]').value,
       facts: r.querySelector('[data-f=facts]').value.split('\n').map(s => s.trim()).filter(Boolean), fun: r.querySelector('[data-f=fun]').value.trim()})).filter(i => i.name);
+    W.grades = [...root.querySelectorAll('[data-grade]:checked')].map(x => x.dataset.grade);
+    W.subjects = [...root.querySelectorAll('[data-subj]:checked')].map(x => x.dataset.subj);
     W.quiz = [...form.querySelectorAll('[data-q]')].map(r => ({q: r.querySelector('[data-f=q]').value.trim(), answer: r.querySelector('[data-f=a]').value})).filter(q => q.q);
   };
   const draw = () => { ord(); const itemOpts = a => W.items.map(i => `<option value="${i.id}" ${i.id === a ? 'selected' : ''}>${esc(i.icon)} ${esc(i.name)}</option>`).join('');
@@ -1840,10 +1883,13 @@ function worldEditor(c){
       <label>תג ההישג בסוף החידון<input data-w="badge" value="${esc(W.badge || '')}" placeholder="לדוגמה: חוקרי המים"></label></section>
     <section><h3>📍 תחנות בעולם <span class="muted">(${W.items.length})</span></h3>
       ${W.items.map((it, i) => `<div class="we-item" data-item="${it.id}">
-        <div class="we-row"><input data-f="icon" value="${esc(it.icon || '')}" style="width:64px;flex:none;text-align:center;font-size:22px">
+        <div class="we-row">${WIMG.test(it.img || '') ? `<img src="${esc(it.img)}" alt="" class="we-thumb">` : ''}<input type="hidden" data-f="img" value="${esc(it.img || '')}">
+          <input data-f="icon" value="${esc(it.icon || '')}" style="width:64px;flex:none;text-align:center;font-size:22px">
           <input data-f="name" value="${esc(it.name)}" placeholder="שם התחנה" style="flex:2">
           <select data-f="shape" style="flex:1">${opt(WSHAPES, it.shape)}</select>
           <input type="color" data-f="color" value="${esc(it.color || '#ff7a1a')}" style="width:52px;flex:none;padding:2px">
+          <button type="button" class="btn sm" data-img-item="${i}" title="ליצור תמונה עם AI">🖼 ${it.img ? 'תמונה חדשה' : 'צור תמונה'}</button>
+          ${it.img ? `<button type="button" class="btn sm" data-noimg="${i}" title="להסיר את התמונה (יוצג הסמל)">🚫 תמונה</button>` : ''}
           <button type="button" class="btn sm danger" data-del-item="${i}" title="מחיקת התחנה">✕</button></div>
         <textarea data-f="facts" rows="2" placeholder="עובדה בכל שורה (2-3 עובדות)">${esc((it.facts || []).join('\n'))}</textarea>
         <input data-f="fun" value="${esc(it.fun || '')}" placeholder="🤩 עובדה מפתיעה (לא חובה)"></div>`).join('')}
@@ -1851,7 +1897,10 @@ function worldEditor(c){
     <section><h3>❓ חידון <span class="muted">(${W.quiz?.length || 0} שאלות. בלי שאלות, החידון יבקש למצוא כל תחנה)</span></h3>
       ${(W.quiz || []).map((q, i) => `<div class="we-row" data-q="${i}"><input data-f="q" value="${esc(q.q)}" placeholder="שאלה" style="flex:3">
         <select data-f="a" style="flex:2">${itemOpts(q.answer)}</select><button type="button" class="btn sm danger" data-del-q="${i}">✕</button></div>`).join('')}
-      <button type="button" class="btn sm" data-add-q>+ שאלה</button></section>
+      <div class="we-row"><button type="button" class="btn sm" data-add-q>+ שאלה</button>
+        <button type="button" class="btn sm primary" data-go="moreq">✨ עוד שאלות לחידון עם AI</button>
+        <select data-ai="moreq" style="width:auto">${[3, 5, 8].map(x => `<option value="${x}">${x} שאלות</option>`).join('')}</select>
+        <button type="button" class="btn sm" data-go="imgs">🖼 תמונות AI לכל התחנות שאין להן</button></div></section>
     <section class="we-ai"><h3>🪄 הרחבות ושיפורים עם AI</h3>
       <div class="we-chips">${['הוסיפו שתי תחנות נוספות', 'הוסיפו עובדה מפתיעה לכל תחנה', 'פתיח דרמטי ומרגש יותר', 'חידון מאתגר יותר עם 8 שאלות', 'התאימו לכיתה ג׳ בשפה פשוטה', 'התאימו לכיתה ח׳ עם מושגים מתקדמים']
         .map(t => `<button type="button" class="chip" data-chip>${t}</button>`).join('')}</div>
@@ -1863,15 +1912,33 @@ function worldEditor(c){
   draw();
   const ai = async body => {
     if (busy) return; busy = true; status.textContent = '⏳ ה-AI בונה את העולם… (עד חצי דקה)'; root.querySelectorAll('[data-go]').forEach(b => b.disabled = true);
-    try { const w = await api.worldAI(body); Object.assign(W, w); draw(); status.textContent = '✓ מוכן! עברו על התוכן, ערכו ושמרו.'; }
+    try { const w = await api.worldAI(body); Object.assign(W, w); draw(); status.textContent = '✓ מוכן! עברו על התוכן, ערכו ושמרו.';
+      if (body.topic && root.querySelector('[data-ai="imgs"]')?.checked) { busy = false; await images(); } }
     catch (e) { status.textContent = '✕ ' + e.message; }
     finally { busy = false; root.querySelectorAll('[data-go]').forEach(b => b.disabled = false); }
+  };
+  // תמונת AI לתחנה (אחת אחרי השנייה, כדי לא להעמיס). תמונה שנכשלה משאירה את הסמל.
+  const drawImg = async it => { it.img = await api.worldImage({name: it.name, topic: W.title, style: W.style}); };
+  const images = async (only) => {
+    if (busy) return; busy = true; root.querySelectorAll('[data-go]').forEach(b => b.disabled = true);
+    const todo = only ? [only] : W.items.filter(it => it.name && !it.img); let ok = 0, fail = '';
+    for (const [n, it] of todo.entries()) { status.textContent = `🖼 יוצר תמונה ${n + 1} מתוך ${todo.length}: ${it.name}…`;
+      try { await drawImg(it); ok++; draw(); } catch (e) { fail = e.message; } }
+    status.textContent = fail ? `✓ נוצרו ${ok} תמונות. חלק נכשלו: ${fail}` : `✓ ${ok} תמונות מוכנות. אפשר להחליף או להסיר כל תמונה.`;
+    busy = false; root.querySelectorAll('[data-go]').forEach(b => b.disabled = false);
   };
   root.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     const val = k => root.querySelector(`[data-ai="${k}"]`)?.value || '';
     if (t.dataset.go === 'create') { if (!val('topic').trim()) return toast('כתבו נושא לעולם', true);
-      return ai({topic: val('topic'), grade: val('grade'), subject: val('subject'), style: val('style'), items: +val('items'), quiz: +val('quiz'), notes: val('notes')}); }
+      const grades = [...root.querySelectorAll('[data-grade]:checked')].map(x => x.dataset.grade), subjects = [...root.querySelectorAll('[data-subj]:checked')].map(x => x.dataset.subj);
+      if (!grades.length) return toast('בחרו לפחות כיתה אחת', true);
+      return ai({topic: val('topic'), grades, subjects, style: val('style'), items: +val('items'), quiz: +val('quiz'), notes: val('notes')}); }
+    if (t.dataset.go === 'moreq') { sync(); if (W.items.length < 2) return toast('צריך קודם תחנות', true);
+      return ai({world: W, instruction: `הוסיפו ${val('moreq')} שאלות חדשות לחידון, שונות מהשאלות הקיימות, ושמרו על כל השאלות הקיימות. אל תשנו את התחנות.`}); }
+    if (t.dataset.go === 'imgs') { sync(); return images(); }
+    if (t.dataset.imgItem) { sync(); const it = W.items[+t.dataset.imgItem]; if (!it?.name) return toast('כתבו קודם שם לתחנה', true); return images(it); }
+    if (t.dataset.noimg) { sync(); W.items[+t.dataset.noimg].img = ''; draw(); return; }
     if (t.dataset.go === 'improve') { sync(); if (!val('instr').trim()) return toast('כתבו מה לשפר, או בחרו הצעה', true); return ai({world: W, instruction: val('instr')}); }
     if ('chip' in t.dataset) { root.querySelector('[data-ai="instr"]').value = t.textContent; return; }
     if ('addItem' in t.dataset) { sync(); W.items.push({id: '', icon: '⭐', name: '', shape: 'sphere', color: '#4da3ff', facts: [], fun: ''}); draw(); return; }
@@ -1935,6 +2002,7 @@ async function renderContent(c, el, opts = {}){
         ${opts.admin && (c.type === 'link' || c.type === 'robokeff') ? '<div class="pnote">נשאר ריק? האתר חוסם הטמעה. הדבק קוד הטמעה (embed) או בחר "חלון מלא" בעריכת התוכן.</div>' : ''}`;
     }
   } catch (e) {
+    errLog('content', 'שגיאה בטעינת תוכן: ' + (e.message || e), {title: c.title, type: c.type, url: c.url, stack: String(e.stack || '').slice(0, 800)});
     el.innerHTML = `<div class="empty" style="margin:30px">שגיאה בטעינת התוכן: ${esc(e.message)}</div>`;
   }
 }
@@ -2492,6 +2560,27 @@ async function renderReports(m){
 }
 
 /* ---------- בקשות הצטרפות (מנהל-על) ---------- */
+async function renderErrors(m){
+  if (!isSuper()) { m.innerHTML = ''; return; }
+  m.innerHTML = '<div class="empty">טוען…</div>';
+  let rows = []; try { rows = await api.errors(); } catch (e) { m.innerHTML = `<div class="empty">לא ניתן לטעון: ${esc(e.message)}</div>`; return; }
+  const KIND = {ai: '✨ AI', tts: '🗣 קריינות', js: '💥 קוד', promise: '💥 קוד', content: '📦 תוכן', api: '🌐 שרת'};
+  const SRC = {admin: 'לוח ניהול', player: 'משקפת', 'vr-world-ai': 'שרת: יצירת עולמות', 'vr-tts': 'שרת: קריינות'};
+  const f = st.errKind || '', list = rows.filter(r => !f || (KIND[r.kind] || r.kind) === f);
+  const day = Date.now() - 864e5, last24 = rows.filter(r => new Date(r.created_at) > day).length;
+  m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">כל תקלה במערכת, במשקפות ובשרת נרשמת כאן אוטומטית. ${rows.length} רשומות, ${last24} ב-24 השעות האחרונות.</span>
+      <select id="ekind" style="width:auto"><option value="">כל הסוגים</option>${[...new Set(Object.values(KIND))].map(k => `<option ${k === f ? 'selected' : ''}>${k}</option>`).join('')}</select>
+      <button class="btn" id="erefresh">↻ רענון</button><button class="btn danger" id="eclear">ניקוי היומן</button></div>
+    ${list.length ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>מתי</th><th>סוג</th><th>מקור</th><th>הודעה</th><th>פרטים</th></tr></thead><tbody>
+      ${list.map(r => `<tr><td style="white-space:nowrap">${new Date(r.created_at).toLocaleString('he-IL', {dateStyle: 'short', timeStyle: 'medium'})}</td>
+        <td>${esc(KIND[r.kind] || r.kind || '')}</td><td>${esc(SRC[r.source] || r.source || '')}</td><td style="min-width:240px">${esc(r.message)}</td>
+        <td>${r.detail || r.url ? `<details><summary class="muted">הצג</summary><pre dir="ltr" style="white-space:pre-wrap;max-width:520px;font-size:11px">${esc(r.detail || '')}${r.version ? '\nversion: ' + esc(r.version) : ''}${r.url ? '\n' + esc(r.url) : ''}${r.ua ? '\n' + esc(r.ua) : ''}</pre></details>` : ''}</td></tr>`).join('')}
+    </tbody></table></div>` : '<div class="empty">אין שגיאות רשומות 🎉</div>'}`;
+  $('#ekind').onchange = e => { st.errKind = e.target.value; renderErrors(m); };
+  $('#erefresh').onclick = () => renderErrors(m);
+  $('#eclear').onclick = async () => { if (await confirmBox('למחוק את כל הרשומות ביומן השגיאות?')) { await api.clearErrors(); renderErrors(m); } };
+}
+
 function renderRequests(m){
   const rs = st.data.requests || [];
   const STAT = {pending: ['ממתינה', 'brand'], approved: ['אושרה', 'blue'], rejected: ['נדחתה', '']};
@@ -2584,7 +2673,7 @@ function renderShell(){
   if (isSuper()) tabs.push(['profiles', '🎒 פרופילים']);
   tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
   const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
-  if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`]);
+  if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`], ['errors', '🐞 יומן שגיאות']);
   const roleSel = api.demo ? `<label class="muted" style="font-size:14px">החלף משתמש:</label>
       <select id="role" style="width:auto">${api.db.s.profiles.filter(p => p.active).map(p => `<option value="${p.user_id}">${esc(p.full_name)}</option>`).join('')}</select>` : '';
   $('#app').innerHTML = `
@@ -2611,7 +2700,7 @@ async function refresh(){ await loadAll(); renderMain(); }
 
 function renderMain(){
   const m = $('#main'); if (!m) return;
-  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests}[st.tab] || renderLive)(m);
+  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests, errors: renderErrors}[st.tab] || renderLive)(m);
 }
 
 /* ---------- בקרה חיה ---------- */

@@ -1,11 +1,27 @@
 // VRKeff world creator: builds (or improves) a full Hebrew VR learning world with Gemini.
 // Input: {topic, grade, subject, style, items, quiz, notes} to create, or {world, instruction} to improve an existing world.
+// Or {image: {name, topic, style}} to draw one picture for a station (stored in the public bucket "vr-world").
 // Secret: GEMINI_API_KEY. Requires a signed-in staff member (verify_jwt).
+import { createClient } from "jsr:@supabase/supabase-js@2";
+const IMAGE_MODEL = "gemini-2.5-flash-image";
 const MODEL = "gemini-2.5-flash";
 const STYLES = ["space", "body", "lab", "workshop", "ocean", "desert", "jungle", "arctic", "volcano", "forest", "ancient", "story"];
 const SHAPES = ["sphere", "box", "cone", "cylinder", "torus", "tetra", "octa", "dodeca", "icosa"];
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
+// Every failure goes to the error log (vr_error_log), so it can be followed remotely.
+async function logErr(message: string, detail: unknown) {
+  try { await createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!).from("vr_error_log")
+    .insert({ source: "vr-world-ai", kind: "ai", message: message.slice(0, 500), detail: (typeof detail === "string" ? detail : JSON.stringify(detail)).slice(0, 4000) }); } catch { /* ignore */ }
+}
+// Gemini error → a clear Hebrew message for the teacher
+function why(status: number, body: string) {
+  if (status === 429 || /RESOURCE_EXHAUSTED|quota/i.test(body)) return "המכסה של Gemini נגמרה או שיש עומס. נסו שוב בעוד דקה, או בדקו את החיוב בחשבון Google AI Studio";
+  if (status === 400 && /API key|API_KEY/i.test(body)) return "מפתח ה-Gemini לא תקין";
+  if (status === 403 || /PERMISSION_DENIED/i.test(body)) return "למפתח ה-Gemini אין הרשאה למודל הזה";
+  if (status === 404) return "המודל לא נמצא בחשבון ה-Gemini";
+  return "שירות ה-AI החזיר שגיאה " + status;
+}
 const str = (v: unknown, n: number) => String(v ?? "").replace(/[*|<>`]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 
 const FORMAT = `Return ONLY JSON in this exact shape:
@@ -25,21 +41,24 @@ function clean(w: any, nItems = 0) {
     shape: SHAPES.includes(it?.shape) ? it.shape : SHAPES[i % SHAPES.length],
     color: /^#[0-9a-f]{6}$/i.test(it?.color) ? it.color : ["#ff7a1a", "#4da3ff", "#2fd27a", "#ffc53d", "#ff5a8a", "#c77dff"][i % 6],
     facts: (Array.isArray(it?.facts) ? it.facts : []).map((f: unknown) => str(f, 90)).filter(Boolean).slice(0, 3),
-    fun: str(it?.fun, 110) })).filter((it: any) => it.name);
+    fun: str(it?.fun, 110), img: /^https:\/\/[a-z0-9.-]+\.supabase\.co\/storage\/v1\/object\/public\/vr-world\//.test(it?.img || "") ? it.img : "" })).filter((it: any) => it.name);
   const quiz = (Array.isArray(w?.quiz) ? w.quiz : []).map((q: any) => ({ q: str(q?.q, 110), answer: Number.isInteger(q?.answer) ? q.answer : -1 }))
     .filter((q: any) => q.q && q.answer >= 0 && q.answer < items.length).slice(0, 12)
     .map((q: any) => ({ q: q.q, answer: items[q.answer].id }));
   return { title: str(w?.title, 50), subtitle: str(w?.subtitle, 80), icon: str(w?.icon, 4) || "✨",
     style: STYLES.includes(w?.style) ? w.style : "lab",
     lines: (Array.isArray(w?.lines) ? w.lines : []).map((l: unknown) => str(l, 60)).filter(Boolean).slice(0, 5),
-    welcome: str(w?.welcome, 220), badge: str(w?.badge, 30) || "אלופי העולם", items, quiz };
+    welcome: str(w?.welcome, 220), badge: str(w?.badge, 30) || "אלופי העולם", items, quiz,
+    grades: (Array.isArray(w?.grades) ? w.grades : []).map((g: unknown) => str(g, 4)).filter(Boolean).slice(0, 9),
+    subjects: (Array.isArray(w?.subjects) ? w.subjects : []).map((g: unknown) => str(g, 30)).filter(Boolean).slice(0, 8) };
 }
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   if (req.method !== "POST") return json({ error: "method" }, 405);
-  const key = Deno.env.get("GEMINI_API_KEY"); if (!key) return json({ error: "no_key" }, 503);
+  const key = Deno.env.get("GEMINI_API_KEY"); if (!key) { await logErr("no GEMINI_API_KEY secret", ""); return json({ error: "no_key", message: "חסר מפתח Gemini בהגדרות השרת" }, 503); }
   let b: any; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
+  if (b.image) return drawImage(key, b.image);
   let prompt: string;
   if (b.world && b.instruction) {
     // improve / extend an existing world, keeping item order so the quiz answers stay valid
@@ -55,7 +74,7 @@ ${FORMAT}`;
     const topic = str(b.topic, 300); if (!topic) return json({ error: "no_topic" }, 400);
     const n = Math.min(8, Math.max(3, Number(b.items) || 6)), nq = Math.min(10, Math.max(3, Number(b.quiz) || 6));
     prompt = `You are an expert Israeli teacher and VR game designer. Design an exciting interactive VR learning world.
-Topic: ${topic}. Grade: ${str(b.grade, 20) || "ה"}. Subject: ${str(b.subject, 40) || "general"}. ${STYLES.includes(b.style) ? `Use style "${b.style}".` : "Pick the best style."}
+Topic: ${topic}. Grades: ${(Array.isArray(b.grades) ? b.grades : [b.grade]).map((g: unknown) => str(g, 4)).filter(Boolean).join(", ") || "ה"} (write so all these grades understand; if several, aim at the middle and keep it simple). Subjects: ${(Array.isArray(b.subjects) ? b.subjects : [b.subject]).map((g: unknown) => str(g, 30)).filter(Boolean).join(", ") || "general"} (connect the subjects when there are several). ${STYLES.includes(b.style) ? `Use style "${b.style}".` : "Pick the best style."}
 Exactly ${n} items (stations the kids click in the 3D world, each a key concept of the topic) and exactly ${nq} quiz questions.
 Teacher notes: ${str(b.notes, 400) || "none"}
 ${RULES}
@@ -68,11 +87,40 @@ ${FORMAT}`;
       body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } }) });
     if (r.status !== 429 && r.status < 500) break; await new Promise((ok) => setTimeout(ok, 2500));
   }
-  if (!r!.ok) return json({ error: "ai_failed", status: r!.status, detail: (await r!.text()).slice(0, 300) }, 502);
+  if (!r!.ok) { const body = (await r!.text()).slice(0, 2000); const msg = why(r!.status, body); await logErr("world: " + msg, { status: r!.status, body, topic: b.topic, instruction: b.instruction }); return json({ error: "ai_failed", message: msg, status: r!.status }, 502); }
   const data = await r!.json();
   const text = (data.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
-  let w: any; try { w = JSON.parse(text.replace(/^```json|```$/g, "")); } catch { return json({ error: "bad_ai_json", detail: text.slice(0, 200) }, 502); }
-  const world = clean(w);
-  if (!world.items.length) return json({ error: "empty_world" }, 502);
+  let w: any; try { w = JSON.parse(text.replace(/^```json|```$/g, "")); } catch { await logErr("world: AI returned invalid JSON", { text: text.slice(0, 1500), finish: data.candidates?.[0]?.finishReason }); return json({ error: "bad_ai_json", message: "ה-AI החזיר תשובה לא תקינה. נסו שוב" }, 502); }
+  const world: any = clean(w);
+  if (!world.items.length) { await logErr("world: empty world", { text: text.slice(0, 1500) }); return json({ error: "empty_world", message: "ה-AI לא החזיר תחנות. נסו לנסח את הנושא אחרת" }, 502); }
+  if (b.world) { const old = clean(b.world); world.items.forEach((it: any, i: number) => { if (old.items[i] && old.items[i].name === it.name) it.img = old.items[i].img; });
+    world.grades = old.grades; world.subjects = old.subjects; }
+  else { world.grades = (Array.isArray(b.grades) ? b.grades : []).map((g: unknown) => str(g, 4)).filter(Boolean); world.subjects = (Array.isArray(b.subjects) ? b.subjects : []).map((g: unknown) => str(g, 30)).filter(Boolean); }
   return json({ world });
 });
+
+// One illustration per station: bright, friendly, no text, stored once in Storage.
+async function drawImage(key: string, im: any) {
+  const name = str(im?.name, 60), topic = str(im?.topic, 120), style = str(im?.style, 20);
+  if (!name) return json({ error: "no_name" }, 400);
+  const prompt = `Bright, friendly 3D-style educational illustration for children aged 6-14, for a VR learning world${style ? ` with a ${style} theme` : ""}.
+Subject: "${name}"${topic ? ` (topic: ${topic})` : ""}. Accurate and clear, centered single subject, soft lighting, simple dark background, no text, no letters, no watermark.`;
+  let r: Response | null = null;
+  for (let i = 0; i < 2; i++) {
+    r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${Deno.env.get("GEMINI_IMAGE_MODEL") || IMAGE_MODEL}:generateContent`, {
+      method: "POST", headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseModalities: ["IMAGE"] } }) });
+    if (r.status !== 429 && r.status < 500) break; await new Promise((ok) => setTimeout(ok, 3000));
+  }
+  if (!r!.ok) { const body = (await r!.text()).slice(0, 2000); const msg = why(r!.status, body); await logErr("image: " + msg, { status: r!.status, body, name }); return json({ error: "image_failed", message: msg }, 502); }
+  const data = await r!.json();
+  const part = (data.candidates?.[0]?.content?.parts || []).find((p: any) => p.inlineData?.data || p.inline_data?.data);
+  const inline = part?.inlineData || part?.inline_data; if (!inline) { await logErr("image: no image returned", { name, finish: data.candidates?.[0]?.finishReason, text: JSON.stringify(data).slice(0, 800) }); return json({ error: "no_image", message: "לא התקבלה תמונה" }, 502); }
+  const type = inline.mimeType || inline.mime_type || "image/png", ext = type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : "png";
+  const bytes = Uint8Array.from(atob(inline.data), (c) => c.charCodeAt(0));
+  const sb = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+  const path = `img/${crypto.randomUUID()}.${ext}`;
+  const up = await sb.storage.from("vr-world").upload(path, bytes, { contentType: type, upsert: false });
+  if (up.error) { await logErr("image: storage failed", up.error.message); return json({ error: "store_failed", message: "שמירת התמונה נכשלה" }, 500); }
+  return json({ url: sb.storage.from("vr-world").getPublicUrl(path).data.publicUrl });
+}
