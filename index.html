@@ -329,7 +329,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207190249'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207192018'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -775,7 +775,7 @@ async function makeSupabaseApi(){
         const msg = d.message || (d.error === 'no_key' ? 'חסר מפתח Gemini בהגדרות השרת' : 'היצירה נכשלה, נסו שוב בעוד רגע');
         errLog('ai', 'vr-world-ai: ' + msg, {status: error?.context?.status, error: d.error || error?.message, topic: body.topic, instruction: body.instruction, image: body.image?.name});
         throw new Error(msg); } return data[field]; },
-    worldAI(body){ return this.aiCall(body, 'world'); },
+    worldAI(body){ return this.aiCall({...body, models: typeof WMODEL_NAMES !== 'undefined' ? WMODEL_NAMES : undefined}, 'world'); },
     worldImage(image){ return this.aiCall({image}, 'url'); },
     async logError(row){ await sb.from('vr_error_log').insert(row); },
     errors: () => q(sb.from('vr_error_log').select('*').order('created_at', {ascending: false}).limit(300)),
@@ -940,7 +940,7 @@ function registerFace(){
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
 async function buildShowcase(el, cfg, key){
-  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove();
+  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
   // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
@@ -2283,9 +2283,43 @@ function registerWorldFx(){
     }});
 }
 
+
+// ---------- מודלים אמיתיים (GLB) מספריית Quaternius, ברישיון CC0 (assets/models) ----------
+// key → [שם בעברית, התאמה: h = לפי גובה (עצים, מבנים), m = לפי המידה הגדולה (חיות, חפצים)]. אם קובץ לא נטען, מוצג הדגם הבנוי בקוד.
+const WGLB = {"tree": ["עץ", "h"], "pine": ["עץ אורן", "h"], "birch": ["עץ ליבנה", "h"], "willow": ["ערבה (עץ)", "h"], "autumntree": ["עץ בסתיו", "h"], "snowtree": ["עץ מושלג", "h"], "palmtree": ["עץ דקל (בלי פירות)", "h"], "bush": ["שיח", "m"], "berries": ["שיח פירות יער", "m"], "cactus": ["קקטוס פורח", "m"], "flower": ["פרחים", "m"], "plant": ["צמח", "m"], "rock": ["סלע", "m"], "lilypad": ["עלה נופר", "m"], "carrot": ["גזר", "m"], "corn": ["צמח תירס", "m"], "rice": ["אורז", "m"], "bamboo": ["במבוק", "h"], "mushroom": ["פטריות", "m"], "applegrowing": ["עץ תפוחים", "h"], "orangetree": ["עץ תפוזים", "h"], "cow": ["פרה", "m"], "bull": ["שור", "m"], "horse": ["סוס", "m"], "donkey": ["חמור", "m"], "alpaca": ["אלפקה", "m"], "deer": ["צבי", "m"], "stag": ["אייל", "m"], "fox": ["שועל", "m"], "wolf": ["זאב", "m"], "dog": ["כלב", "m"], "fish": ["דג (דג ליצן)", "m"], "goldfish": ["דג זהב", "m"], "puffer": ["אבו נפחא", "m"], "swordfish": ["דג חרב", "m"], "tuna": ["טונה", "m"], "shark": ["כריש", "m"], "whale": ["לווייתן", "m"], "dolphin": ["דולפין", "m"], "manta": ["טריגון (מנטה)", "m"], "trex": ["טירנוזאורוס", "m"], "triceratops": ["טריצרטופס", "m"], "stegosaurus": ["סטגוזאורוס", "m"], "apatosaurus": ["אפטוזאורוס", "m"], "parasaurolophus": ["פרזאורולופוס", "m"], "velociraptor": ["ולוסירפטור", "m"], "planet": ["כוכב לכת", "m"], "rover": ["רכב חלל", "m"], "dome": ["כיפת בסיס חלל", "m"], "spaceship": ["חללית", "m"], "sailship": ["ספינת מפרש", "m"], "viking": ["ספינת ויקינגים", "m"], "cruise": ["אוניית נוסעים", "m"], "boat": ["סירה", "m"], "crown": ["כתר", "m"], "book": ["ספר", "m"], "scroll": ["מגילה", "m"], "coin": ["מטבע", "m"], "chest": ["תיבת אוצר", "m"], "crystal": ["גביש", "m"], "potion": ["בקבוקון", "m"], "key": ["מפתח", "m"], "star": ["כוכב", "m"], "snowflake": ["פתית שלג", "m"], "compass": ["מצפן", "m"], "tent": ["אוהל", "h"], "bonfire": ["מדורה", "m"], "radio": ["רדיו", "m"], "phone": ["טלפון", "m"], "backpack": ["תיק גב", "m"], "firstaid": ["ערכת עזרה ראשונה", "m"], "torch": ["לפיד", "h"], "bottle": ["בקבוק מים", "m"], "raft": ["רפסודה", "m"], "well": ["באר", "h"], "house": ["בית", "h"], "mill": ["טחנת רוח", "h"], "belltower": ["מגדל פעמון", "h"], "barrel": ["חבית", "m"], "cart": ["עגלה", "m"], "stall": ["דוכן בשוק", "h"], "stable": ["אורווה", "h"], "building": ["בניין", "h"], "shop": ["חנות", "h"], "bed": ["מיטה", "m"], "chair": ["כיסא", "m"], "table": ["שולחן", "m"], "bookshelf": ["ספרייה (מדף ספרים)", "h"], "lamp": ["מנורת שולחן", "h"], "houseplant": ["עציץ", "m"], "fridge": ["מקרר", "h"], "oven": ["תנור", "m"], "trafficlight": ["רמזור", "h"], "streetlight": ["פנס רחוב", "h"], "stopsign": ["תמרור עצור", "h"]};
+Object.entries(WGLB).forEach(([k, v]) => { if (!WMODEL_NAMES[k]) WMODEL_NAMES[k] = v[0]; });
+const WGLB_OVERRIDE = new Set(['tree', 'cow', 'horse', 'fox', 'dog', 'fish', 'whale', 'dolphin', 'crown', 'book', 'scroll', 'star', 'snowflake', 'compass', 'tent', 'well', 'house', 'planet', 'flower', 'cactus', 'mushroom']);
+function registerGlb(){
+  if (AFRAME.components['rk-glb']) return;
+  AFRAME.registerComponent('rk-glb', {
+    schema: {src: {default: ''}, fit: {default: 'm'}, size: {default: 1.05}, fb: {default: ''}},
+    init(){
+      const el = this.el, d = this.data, holder = document.createElement('a-entity');
+      holder.setAttribute('gltf-model', `url(${d.src})`); el.appendChild(holder); this.holder = holder;
+      holder.addEventListener('model-loaded', () => {
+        const obj = holder.getObject3D('mesh'); if (!obj) return;
+        // תיבה תוחמת ביחס ל-holder (בלי הסיבובים של העולם), כדי לכוונן גודל ולהעמיד את הדגם על הבסיס
+        const localBox = () => { holder.object3D.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(holder.object3D.matrixWorld).invert(), b = new THREE.Box3(), m = new THREE.Matrix4();
+          obj.traverse(o => { if (o.isMesh && o.geometry) { if (!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(m.multiplyMatrices(inv, o.matrixWorld))); } }); return b; };
+        const sz = localBox().getSize(new THREE.Vector3());
+        const k = d.fit === 'h' ? (d.size * 1.25) / Math.max(sz.y, 0.001) : d.size / Math.max(sz.x, sz.y, sz.z, 0.001);
+        obj.scale.multiplyScalar(k); const b2 = localBox(), c = b2.getCenter(new THREE.Vector3());
+        obj.position.x -= c.x; obj.position.z -= c.z; obj.position.y -= b2.min.y;
+        obj.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+        const clips = obj.animations || holder.components['gltf-model']?.model?.animations || [];
+        if (clips.length) { this.mixer = new THREE.AnimationMixer(obj);
+          const clip = [/idle/i, /swim/i, /fly/i, /walk/i].map(r => clips.find(a => r.test(a.name) && !/attack|death|hit/i.test(a.name))).find(Boolean) || clips[0]; this.mixer.clipAction(clip).play(); }
+      });
+      holder.addEventListener('model-error', () => { holder.remove(); const f = WMODELS[d.fb]; el.innerHTML = f && d.fb !== 'mini' ? f() : ''; });
+    },
+    tick(t, dt){ if (this.mixer && dt) this.mixer.update(Math.min(dt, 100) / 1000); }
+  });
+}
+
 // דגם של תחנה: model → דגם, אחרת תמונת AI, אחרת הסמל בגדול. לעולם לא צורה גאומטרית סתמית.
 function wModelHtml(it, S){
   const [name, ...rest] = String(it.model || '').split(':'), arg = rest.join(':'), f = WMODELS[name];
+  if (WGLB[name] && (!f || WGLB_OVERRIDE.has(name))) return `<a-entity rk-glb="src: assets/models/${name}.glb; fit: ${WGLB[name][1]}; fb: ${f ? name : 'mini'}"></a-entity>`;
   const raw = ['fraction', 'letter', 'number', 'solid'].includes(name);
   if (f && name !== 'mini') return f(raw ? (arg.replace(/[;"'<>|*:]/g, '').slice(0, name === 'fraction' || name === 'solid' ? 10 : 3) || undefined) : (/^#[0-9a-f]{6}$/i.test(arg) ? arg : undefined), S);
   if (WIMG.test(it.img || '')) return `<a-image src="${it.img}" crossorigin="anonymous" rk-face width="0.95" height="0.95" position="0 0.6 0" material="shader:flat; transparent:true; side:double"></a-image>`;

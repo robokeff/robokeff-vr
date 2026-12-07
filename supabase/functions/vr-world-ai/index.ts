@@ -22,9 +22,12 @@ async function gem(key: string, models: string[], envName: string, body: unknown
 }
 const STYLES = ["space", "body", "lab", "workshop", "ocean", "desert", "jungle", "arctic", "volcano", "forest", "ancient", "story"];
 // 3D models the VR app can draw (see WMODELS in index.html). "name" or "name:#rrggbb" or "fraction:k/n".
-const MODELS: Record<string, string> = {"tree": "עץ", "olive": "עץ זית", "palm": "דקל", "wheat": "שיבולי חיטה", "barley": "שעורה", "grapes": "אשכול ענבים", "fruit": "פרי עגול", "pomegranate": "רימון", "fig": "תאנה", "flower": "פרח", "mountain": "הרים ירוקים", "snowpeak": "הר מושלג", "sea": "ים וסירה", "saltsea": "ים המלח", "coast": "חוף ועיר", "dunes": "דיונות במדבר", "crater": "מכתש", "volcano": "הר געש", "cloud": "ענן וגשם", "sun": "שמש", "drop": "טיפת מים", "planet": "כוכב לכת", "house": "בית", "city": "עיר", "temple": "מקדש עם עמודים", "theater": "תיאטרון", "castle": "מבצר", "medal": "מדליה", "shield": "מגן", "scroll": "מגילה", "book": "ספר", "clock": "שעון", "robot": "רובוט", "heart": "לב", "fraction": "pie with k of n slices colored: fraction:k/n", "cat": "חתול", "dog": "כלב", "lion": "אריה", "elephant": "פיל", "horse": "סוס", "cow": "פרה", "fish": "דג", "bird": "ציפור", "butterfly": "פרפר", "rocket": "חללית", "moon": "ירח", "earth": "כדור הארץ", "star": "כוכב", "telescope": "טלסקופ", "brain": "מוח", "lungs": "ריאות", "tooth": "שן", "eye": "עין", "bone": "עצם", "hand": "יד", "atom": "אטום", "magnet": "מגנט", "bulb": "נורה", "flask": "מבחנה", "microscope": "מיקרוסקופ", "battery": "סוללה", "gear": "גלגל שיניים", "seedling": "נבט בעציץ", "leaf": "עלה", "mushroom": "פטרייה", "cactus": "קקטוס", "snowflake": "פתית שלג", "rainbow": "קשת בענן", "lightning": "ברק", "windturbine": "טורבינת רוח", "solarpanel": "לוח סולארי", "factory": "מפעל", "globe": "גלובוס", "compass": "מצפן", "map": "מפה", "river": "נהר", "island": "אי", "lighthouse": "מגדלור", "bridge": "גשר", "pyramid": "פירמידות", "tent": "אוהל", "well": "באר", "wall": "חומת אבנים", "ship": "ספינה", "crown": "כתר", "menorah": "מנורה", "column": "עמוד", "drum": "תוף", "guitar": "גיטרה", "piano": "פסנתר", "note": "תו מוזיקלי", "palette": "פלטת צבעים", "ball": "כדור", "soccer": "כדורגל", "trophy": "גביע", "car": "מכונית", "bus": "אוטובוס", "train": "רכבת", "plane": "מטוס", "bicycle": "אופניים", "rabbit": "ארנב", "turtle": "צב", "frog": "צפרדע", "penguin": "פינגווין", "bee": "דבורה", "ant": "נמלה", "ladybug": "פרת משה רבנו", "snail": "חילזון", "whale": "לווייתן", "dolphin": "דולפין", "snake": "נחש", "owl": "ינשוף", "chicken": "תרנגולת", "camel": "גמל", "giraffe": "ג׳ירפה", "fox": "שועל", "letter": "letter block: letter:א or letter:A", "number": "number block: number:7", "solid": "geometric solid ONLY for geometry lessons: solid:cube|sphere|cone|cylinder|pyramid|prism", "ruler": "סרגל", "scale": "מאזניים", "coins": "מטבעות", "pencil": "עיפרון", "computer": "מחשב"};
+// Fallback catalog (key only); the app normally sends the full catalog with Hebrew names.
+const MODELS: Record<string, string> = Object.fromEntries("tree olive palm wheat barley grapes fruit pomegranate fig flower mountain snowpeak sea saltsea coast dunes crater volcano cloud sun drop planet house city temple theater castle medal shield scroll book clock robot heart fraction cat dog lion elephant horse cow fish bird butterfly rocket moon earth star telescope brain lungs tooth eye bone hand atom magnet bulb flask microscope battery gear seedling leaf mushroom cactus snowflake rainbow lightning windturbine solarpanel factory globe compass map river island lighthouse bridge pyramid tent well wall ship crown menorah column drum guitar piano note palette ball soccer trophy car bus train plane bicycle rabbit turtle frog penguin bee ant ladybug snail whale dolphin snake owl chicken camel giraffe fox letter number solid ruler scale coins pencil computer".split(" ").map((k) => [k, k]));
 const LAYOUTS = ["arc", "orbit", "path", "islands", "gallery", "bubbles", "hub", "stage", "market", "portals"];
-const okModel = (m: unknown) => { const [n, ...r] = String(m ?? "").split(":"), a = r.join(":"); if (!MODELS[n]) return "";
+// The app sends its current model catalog ({key: Hebrew name}), so new models need no redeploy here.
+let CAT: Record<string, string> = MODELS;
+const okModel = (m: unknown) => { const [n, ...r] = String(m ?? "").split(":"), a = r.join(":"); if (!CAT[n]) return "";
   if (n === "fraction") return /^\d{1,2}\/\d{1,2}$/.test(a) ? `fraction:${a}` : "fraction:1/2";
   if (n === "letter" || n === "number") return `${n}:${a.replace(/[;"'<>|*:]/g, "").slice(0, 3) || (n === "letter" ? "א" : "1")}`;
   if (n === "solid") return /^(cube|sphere|cone|cylinder|pyramid|prism)$/.test(a) ? `solid:${a}` : "solid:cube"; return /^#[0-9a-f]{6}$/i.test(a) ? `${n}:${a}` : n; };
@@ -45,14 +48,14 @@ function why(status: number, body: string) {
 }
 const str = (v: unknown, n: number) => String(v ?? "").replace(/[*|<>`]/g, "").replace(/\s+/g, " ").trim().slice(0, n);
 
-const FORMAT = `Return ONLY JSON in this exact shape:
+const FORMAT = () => `Return ONLY JSON in this exact shape:
 {"title": string (max 40 chars), "subtitle": string (instruction to the child, max 60),
  "icon": one emoji, "style": one of ${JSON.stringify(STYLES)},
  "layout": one of ${JSON.stringify(LAYOUTS)} (arc=exhibition pedestals, orbit=stations floating around the kids, path=numbered trail for sequences/timelines, islands=floating islands, gallery=museum room (max 6 stations), bubbles=floating bubbles, hub=mind map, stage=rotating stage, market=market stalls, portals=magic gates),
  "lines": [4 short dramatic opening lines for a cinematic intro, max 45 chars each],
  "welcome": string (narrator welcome, 1-2 sentences, tells the kids what to do),
  "badge": string (badge the class wins at the end, plural, 2-3 words, e.g. "חוקרי החלל"),
- "items": [{"name": string, "icon": one emoji that depicts the item itself, "model": the 3D model that looks like the item itself, chosen from ${JSON.stringify(MODELS)} (optionally "name:#rrggbb" for color, "fraction:k/n" for fractions), or "" if none of them truly depicts it (then the emoji and an AI picture are shown big), "color": "#rrggbb", "facts": [2-3 short facts, max 60 chars each], "fun": string (one surprising fun fact, max 70)}],
+ "items": [{"name": string, "icon": one emoji that depicts the item itself, "model": the 3D model that looks like the item itself, chosen from ${JSON.stringify(CAT)} (optionally "name:#rrggbb" for color, "fraction:k/n" for fractions), or "" if none of them truly depicts it (then the emoji and an AI picture are shown big), "color": "#rrggbb", "facts": [2-3 short facts, max 60 chars each], "fun": string (one surprising fun fact, max 70)}],
  "quiz": [{"q": string (question whose answer is exactly one of the items), "answer": index of the correct item (0-based)}]}`;
 const RULES = `Every station must SHOW the real thing it teaches (the animal, plant, place, building, object), never an abstract geometric shape.
 All text in correct, natural Israeli Hebrew suited to the grade, addressed to the class in plural (אתם). Gender-neutral wording, no slashes like "חוקר/ת".
@@ -82,6 +85,8 @@ Deno.serve(async (req) => {
   const key = Deno.env.get("GEMINI_API_KEY"); if (!key) { await logErr("no GEMINI_API_KEY secret", ""); return json({ error: "no_key", message: "חסר מפתח Gemini בהגדרות השרת" }, 503); }
   let b: any; try { b = await req.json(); } catch { return json({ error: "bad_json" }, 400); }
   if (b.image) return drawImage(key, b.image);
+  CAT = { ...MODELS };
+  if (b.models && typeof b.models === "object") for (const [k, v] of Object.entries(b.models).slice(0, 300)) if (/^[a-z0-9]{2,20}$/.test(k) && typeof v === "string") CAT[k] = str(v, 40);
   let prompt: string;
   if (b.world && b.instruction) {
     // improve / extend an existing world, keeping item order so the quiz answers stay valid
@@ -92,7 +97,7 @@ Keep everything the request does not ask to change. Keep existing items in the s
 Teacher's request (Hebrew): ${str(b.instruction, 500)}
 Current world: ${JSON.stringify(asIdx)}
 ${RULES}
-${FORMAT}`;
+${FORMAT()}`;
   } else {
     const topic = str(b.topic, 300); if (!topic) return json({ error: "no_topic" }, 400);
     const n = Math.min(8, Math.max(3, Number(b.items) || 6)), nq = Math.min(10, Math.max(3, Number(b.quiz) || 6));
@@ -101,7 +106,7 @@ Topic: ${topic}. Grades: ${(Array.isArray(b.grades) ? b.grades : [b.grade]).map(
 Exactly ${n} items (stations the kids click in the 3D world, each a key concept of the topic) and exactly ${nq} quiz questions.
 Teacher notes: ${str(b.notes, 400) || "none"}
 ${RULES}
-${FORMAT}`;
+${FORMAT()}`;
   }
   const r = await gem(key, MODELS_TEXT, "GEMINI_WORLD_MODEL", { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } });
   if (!r.ok) { const body = (await r.text()).slice(0, 2000); const msg = why(r.status, body); await logErr("world: " + msg, { status: r.status, body, topic: b.topic, instruction: b.instruction }); return json({ error: "ai_failed", message: msg, status: r.status }, 502); }
