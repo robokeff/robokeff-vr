@@ -244,6 +244,11 @@
   .rkx-intro>.rkx-skip{position:absolute;bottom:24px;left:24px}
   .rkx-hud{position:absolute;top:12px;left:12px;z-index:30;display:flex;gap:8px}
   .rkx-hud button{width:46px;height:46px;border-radius:50%;border:0;background:rgba(11,16,32,.75);color:#fff;font-size:22px;cursor:pointer}
+  .rkx-hud button.off{opacity:.4}
+  .rkx-menu{position:absolute;top:54px;left:0;background:rgba(11,16,32,.95);border:1px solid rgba(255,255,255,.15);border-radius:16px;padding:10px;display:flex;flex-direction:column;gap:6px;min-width:220px;direction:rtl}
+  .rkx-menu b{color:#fff;font-size:16px;padding:4px 8px}
+  .rkx-menu button{width:auto;height:auto;border-radius:10px;padding:10px 14px;font-size:17px;text-align:right;background:rgba(255,255,255,.07)}
+  .rkx-menu button.sel{background:#ff7a1a;color:#1a0d00;font-weight:700}
   .pstage iframe,.pstage video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
   .pstage a-scene{position:absolute;inset:0;width:100%;height:100%}
   .tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:20px;padding:30px}
@@ -278,7 +283,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261207133105'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207140913'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -709,7 +714,8 @@ async function makeSupabaseApi(){
     deleteLesson: id => q(sb.from('vr_lessons').delete().eq('id', id)),
     async activity(from){ try { await sb.rpc('vr_close_stale_activity'); } catch {} return q(sb.from('vr_activity').select('*').gte('started_at', from).order('started_at').limit(20000)); },
     quizResults: from => q(sb.from('vr_quiz_results').select('*').gte('created_at', from).order('created_at', {ascending: false}).limit(5000)),
-    async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} }
+    async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} },
+    async tts(text, voice){ const {data, error} = await sb.functions.invoke('vr-tts', {body: {text, voice}}); if (error || !data?.url) throw new Error(data?.error || error?.message || 'tts'); return data.url; }
   };
 }
 
@@ -1087,23 +1093,33 @@ const isKnownBlocker = u => { try { const h = new URL(u).hostname.replace(/^www\
    ===================================================================== */
 const WORLD_EXP = {
   'builtin:geometry': {theme: 'lab', icon: '🔷', color: '#ff7a1a', title: 'מעבדת הגופים',
-    lines: ['ברוכים הבאים למעבדה הסודית', 'כאן הגופים ההנדסיים מרחפים באוויר', 'סופרים פאות, מקצועות וקודקודים', 'מוכנים? נכנסים!'],
-    welcome: 'ברוכים הבאים למעבדת הגופים. כוונו לגוף ולחצו כדי לגלות את הסודות שלו.', badge: 'מהנדס/ת גופים', particles: 'shapes'},
+    lines: ['ברוכים הבאים למעבדה הסודית', 'כאן הגופים ההנדסיים מרחפים באוויר', 'נספור יחד פאות, מקצועות וקודקודים', 'מוכנים? נכנסים!'],
+    welcome: 'ברוכים הבאים למעבדת הגופים! כוונו אל אחד הגופים ולחצו עליו, כדי לגלות כמה פאות, מקצועות וקודקודים יש לו.', badge: 'אלופי הגופים', particles: 'shapes'},
   'builtin:solar': {theme: 'space', icon: '🚀', color: '#4da3ff', title: 'מסע למערכת השמש',
-    lines: ['5… 4… 3… 2… 1…', 'ההמראה הצליחה!', 'אנחנו מתקרבים לשמש ולשמונה כוכבי הלכת', 'פותחים את חלון החללית'],
-    welcome: 'החללית הגיעה. כוונו לכוכב לכת ולחצו כדי לחקור אותו.', badge: 'חוקר/ת החלל', particles: 'dust'},
+    lines: ['חמש, ארבע, שלוש, שתיים, אחת…', 'ההמראה הצליחה!', 'אנחנו מתקרבים אל השמש ואל שמונת כוכבי הלכת', 'פותחים את חלון החללית'],
+    welcome: 'הגענו לחלל! כוונו אל אחד מכוכבי הלכת ולחצו עליו, כדי לגלות עליו עובדות מפתיעות.', badge: 'חוקרי החלל', particles: 'dust'},
   'builtin:digestion': {theme: 'body', icon: '🔬', color: '#ff5a8a', title: 'מסע אל תוך הגוף',
-    lines: ['החללית שלנו מתכווצת…', 'קטנה יותר… ועוד יותר…', 'נכנסים עם ביס אחד לתוך הגוף', 'עקבו אחרי הביס הכתום!'],
-    welcome: 'הצלחנו להיכנס לגוף. עקבו אחרי הביס הכתום, ולחצו על כל איבר בדרך.', badge: 'מומחה/ית עיכול', particles: 'bubbles'},
+    lines: ['החללית שלנו מתכווצת…', 'היא נעשית קטנה, ועוד יותר קטנה…', 'יחד עם ביס אחד, אנחנו נכנסים אל תוך הגוף', 'עקבו אחרי הביס הכתום!'],
+    welcome: 'הצלחנו להיכנס לגוף! עקבו אחרי הביס הכתום, ולחצו על כל איבר שהוא עובר בו.', badge: 'מומחי העיכול', particles: 'bubbles'},
   'builtin:robot-parts': {theme: 'workshop', icon: '🤖', color: '#2fd27a', title: 'סדנת הרובוטים',
-    lines: ['הדלת של הסדנה נפתחת', 'הרובוט מחכה על השולחן', 'כל חלק בו עושה משהו אחר', 'בואו נבין איך הוא עובד'],
-    welcome: 'ברוכים הבאים לסדנה. לחצו על חלק של הרובוט כדי לדעת מה הוא עושה.', badge: 'מהנדס/ת רובוטיקה', particles: 'sparks'}
+    lines: ['דלת הסדנה נפתחת', 'הרובוט מחכה לנו על השולחן', 'לכל חלק בו יש תפקיד משלו', 'בואו נגלה איך הוא עובד'],
+    welcome: 'ברוכים הבאים לסדנת הרובוטים! לחצו על אחד מחלקי הרובוט, כדי לגלות מה הוא עושה.', badge: 'מהנדסי הרובוטים', particles: 'sparks'}
 };
 const LS_SND = 'rk_snd';
+const TTS_VOICES = [['Kore', 'קול נשי רגוע'], ['Leda', 'קול נשי צעיר'], ['Zephyr', 'קול נשי בהיר'], ['Puck', 'קול גברי עליז'], ['Charon', 'קול גברי מסביר'], ['Fenrir', 'קול גברי נלהב'], ['browser', 'קול המכשיר (בסיסי)'], ['off', 'בלי קריין']];
 const RKX = {
-  ctx: null, master: null, amb: null, timers: [], on: true, voice: true, watch: null, el: null,
-  prefs(){ try { const p = JSON.parse(localStorage.getItem(LS_SND) || '{}'); this.on = p.on !== false; this.voice = p.voice !== false; } catch {} },
-  save(){ try { localStorage.setItem(LS_SND, JSON.stringify({on: this.on, voice: this.voice})); } catch {} },
+  ctx: null, master: null, amb: null, timers: [], on: true, music: true, voice: 'Kore', watch: null, el: null, mus: null, vo: null, sayId: 0,
+  prefs(){ try { const p = JSON.parse(localStorage.getItem(LS_SND) || '{}'); this.on = p.on !== false; this.music = p.music !== false;
+    this.voice = typeof p.voice === 'string' ? p.voice : (p.voice === false ? 'off' : 'Kore'); } catch {} },
+  save(){ try { localStorage.setItem(LS_SND, JSON.stringify({on: this.on, music: this.music, voice: this.voice})); } catch {} },
+  playMusic(theme){
+    this.stopMusic(); if (!theme) return;
+    const a = new Audio(`assets/music/${theme}.mp3`); a.loop = true; a.volume = 0; this.mus = a; this.musTheme = theme;
+    if (this.music) a.play().then(() => this.fadeMusic(0.32)).catch(() => {});
+  },
+  fadeMusic(to, ms = 1200){ const a = this.mus; if (!a) return; clearInterval(this.mf); const from = a.volume, t0 = performance.now();
+    this.mf = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = Math.max(0, Math.min(1, from + (to - from) * k)); if (k >= 1) clearInterval(this.mf); }, 50); },
+  stopMusic(){ clearInterval(this.mf); if (this.mus) { try { this.mus.pause(); } catch {} this.mus = null; } },
   init(){
     if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
       this.ctx = new AC(); this.master = this.ctx.createGain(); this.master.connect(this.ctx.destination); }
@@ -1138,7 +1154,7 @@ const RKX = {
   ambience(theme){
     this.stopAmb(); if (!this.init()) return;
     const c = this.ctx, bus = c.createGain(); bus.gain.value = 0; bus.connect(this.master); this.amb = bus;
-    bus.gain.linearRampToValueAtTime(0.55, c.currentTime + 2.5);
+    bus.gain.linearRampToValueAtTime(0.3, c.currentTime + 2.5);
     const drone = (freqs, type = 'sine', g = 0.05, cut = 900) => { const lp = c.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = cut; lp.connect(bus);
       const lfo = c.createOscillator(), lg = c.createGain(); lfo.frequency.value = 0.07; lg.gain.value = cut * 0.4; lfo.connect(lg); lg.connect(lp.frequency); lfo.start();
       freqs.forEach((f, i) => { const o = c.createOscillator(), v = c.createGain(); o.type = type; o.frequency.value = f; o.detune.value = (i % 2 ? 7 : -7); v.gain.value = g; o.connect(v); v.connect(lp); o.start(); }); };
@@ -1157,18 +1173,43 @@ const RKX = {
   },
   stopAmb(){ this.timers.forEach(clearTimeout); this.timers = []; if (this.amb) { const b = this.amb; this.amb = null;
     try { b.gain.cancelScheduledValues(this.ctx.currentTime); b.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3); setTimeout(() => b.disconnect(), 1500); } catch {} } },
-  speak(text){
-    if (!this.voice || !this.on || !window.speechSynthesis) return;
+  // קריינות: קול Google איכותי (נשמר בשרת), ואם אין חיבור או מפתח - קול הדפדפן
+  shutUp(){ this.sayId++; try { speechSynthesis?.cancel(); } catch {} if (this.vo) { try { this.vo.pause(); } catch {} this.vo = null; } if (this.mus && this.music) this.fadeMusic(0.32, 400); },
+  async speak(text){
+    if (this.voice === 'off' || !this.on) return;
+    const t = String(text).replace(/\*/g, '').replace(/\|/g, '. ').replace(/\s+/g, ' ').trim(); if (!t) return;
+    this.shutUp(); const id = this.sayId;
+    if (this.voice !== 'browser' && typeof api !== 'undefined' && api?.tts && !this.noKey) {
+      try {
+        const url = await api.tts(t, this.voice); if (id !== this.sayId) return;
+        const a = new Audio(url); this.vo = a; if (this.mus && this.music) this.fadeMusic(0.12, 300);
+        a.onended = () => { if (this.vo === a) { this.vo = null; if (this.mus && this.music) this.fadeMusic(0.32, 600); } };
+        await a.play(); return;
+      } catch (e) { if (/no_key|503/.test(String(e?.message))) this.noKey = true; if (id !== this.sayId) return; }
+    }
+    if (!window.speechSynthesis) return;
     const v = speechSynthesis.getVoices().find(x => /^he|^iw/i.test(x.lang)); if (!v) return;
-    speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(String(text).replace(/\*/g, '').replace(/\|/g, '. '));
-    u.voice = v; u.lang = v.lang; u.rate = 0.95; speechSynthesis.speak(u);
+    const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = 0.95; speechSynthesis.speak(u);
   },
-  stop(){ this.stopAmb(); try { speechSynthesis?.cancel(); } catch {} clearInterval(this.watch); this.watch = null; this.el = null; },
+  stop(){ this.stopAmb(); this.stopMusic(); this.shutUp(); clearInterval(this.watch); this.watch = null; this.el = null; },
   hud(el){
     el.querySelector('.rkx-hud')?.remove();
     const h = document.createElement('div'); h.className = 'rkx-hud';
-    const draw = () => { h.innerHTML = `<button data-k="on" title="צלילים">${this.on ? '🔊' : '🔇'}</button><button data-k="voice" title="קריין" style="${this.voice && this.on ? '' : 'opacity:.45'}">🗣</button>`; };
-    draw(); h.onclick = e => { const k = e.target.closest('button')?.dataset.k; if (!k) return; this[k] = !this[k]; this.save(); this.init(); if (!this.voice || !this.on) try { speechSynthesis.cancel(); } catch {} draw(); };
+    const draw = (menu = false) => { h.innerHTML = `
+      <button data-k="music" title="מנגינת רקע" class="${this.music && this.on ? '' : 'off'}">🎵</button>
+      <button data-k="on" title="כל הצלילים">${this.on ? '🔊' : '🔇'}</button>
+      <button data-k="menu" title="בחירת קריין" class="${this.voice !== 'off' && this.on ? '' : 'off'}">🗣</button>
+      ${menu ? `<div class="rkx-menu"><b>בחירת קריין</b>${TTS_VOICES.map(([id, t]) => `<button data-v="${id}" class="${this.voice === id ? 'sel' : ''}">${t}</button>`).join('')}</div>` : ''}`; };
+    draw();
+    h.onclick = e => {
+      const b = e.target.closest('button'); if (!b) return; this.init();
+      if (b.dataset.v) { this.voice = b.dataset.v; this.noKey = false; this.save(); draw(); this.voice === 'off' ? this.shutUp() : this.speak('שלום! אני הקריין שילווה אתכם בעולם הזה.'); return; }
+      const k = b.dataset.k;
+      if (k === 'menu') return draw(!h.querySelector('.rkx-menu'));
+      if (k === 'music') { this.music = !this.music; if (this.music && this.mus) this.mus.play().then(() => this.fadeMusic(0.32)).catch(() => {}); else this.fadeMusic(0, 400); }
+      if (k === 'on') { this.on = !this.on; this.master && (this.master.gain.value = this.on ? 0.9 : 0); if (this.mus) this.on && this.music ? (this.mus.play().catch(() => {}), this.fadeMusic(0.32)) : this.fadeMusic(0, 300); if (!this.on) this.shutUp(); }
+      this.save(); draw();
+    };
     el.append(h);
   }
 };
@@ -1220,7 +1261,7 @@ function worldIntro(el, x){
 
 // סיום חגיגי: קונפטי בעולם, פסקול ניצחון ותג הישג
 function worldCelebrate(el, x, score, total){
-  RKX.fx('win'); RKX.speak(`כל הכבוד! קיבלת את התג ${x?.badge || ''}`);
+  RKX.fx('win'); RKX.speak(`כל הכבוד! ענית נכון על ${score} מתוך ${total} שאלות, וזכית בתג: ${x?.badge || ''}`);
   const sc = el.querySelector('a-scene'); if (!sc) return;
   const box = document.createElement('a-entity'); const cols = ['#ff7a1a', '#4da3ff', '#2fd27a', '#ffc53d', '#ff5a8a', '#c77dff'];
   box.innerHTML = Array.from({length: 70}, (_, i) => { const x0 = (Math.random() * 6 - 3).toFixed(2), z0 = (-1 - Math.random() * 4).toFixed(2), d = 2200 + Math.random() * 1800;
@@ -1240,6 +1281,7 @@ async function playWorld(el, key, build){
   const holder = document.createElement('div'); holder.style.cssText = 'position:absolute;inset:0'; 
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
   el.append(holder);
+  RKX.init(); RKX.playMusic(x.theme);
   const intro = worldIntro(el, x);
   await build(holder);
   const sc = holder.querySelector('a-scene');
