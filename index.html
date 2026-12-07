@@ -336,7 +336,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207195926'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207211857'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -2706,7 +2706,7 @@ function worldEditor(c){
       <div class="we-row"><button type="button" class="btn sm" data-padd>+ תחנה</button></div>
       <div class="we-row"><label>שאלות בחידון<select data-p="quiz">${[6, 8, 10].map(x => `<option ${x === P.quiz ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
         <label>רמת השפה והאתגר<select data-p="level">${[['easy', 'פשוטה (לצעירים)'], ['normal', 'רגילה לכיתה'], ['hard', 'מאתגרת (למתקדמים)']].map(([k, n]) => `<option value="${k}" ${k === P.level ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
-        <label class="chk" style="flex:none;align-self:flex-end"><input type="checkbox" data-p="imgs" ${P.imgs ? 'checked' : ''}> 🖼 תמונת AI לכל תחנה</label></div>
+        <label class="chk" style="flex:none;align-self:flex-end"><input type="checkbox" data-p="imgs" ${P.imgs ? 'checked' : ''}> 🖼 תמונת AI לכל תחנה (נוצרת אוטומטית)</label></div>
       <label class="chk" style="flex-direction:row;color:inherit;font-size:14px"><input type="checkbox" data-p="quest" ${P.quest ? 'checked' : ''}> 🎯 מסע לימודי: משימה קצרה וכוכב בכל תחנה, ואתגר סיום שחוזר על מה שטעו בו</label>
       <label>דגשים ל-AI (לא חובה)<input data-p="notes" value="${esc(P.notes)}" placeholder="לדוגמה: להתמקד במושגים מהספר, לשלב הומור, לקשר לחגים"></label>
       <div class="we-create"><button type="button" class="btn primary" data-go="create">✨ צרו את העולם לפי ההגדרות</button>
@@ -2722,11 +2722,16 @@ function worldEditor(c){
     W.title = v('title').trim(); W.subtitle = v('subtitle').trim(); W.icon = v('icon').trim(); W.style = v('style'); W.layout = v('layout');
     W.lines = [...form.querySelectorAll('[data-line]')].map(i => i.value.trim()).filter(Boolean);
     W.welcome = v('welcome').trim(); W.badge = v('badge').trim();
+    const oldItems = W.items || [];
     W.items = [...form.querySelectorAll('[data-item]')].map(r => ({id: r.dataset.item, icon: r.querySelector('[data-f=icon]').value.trim() || '⭐', name: r.querySelector('[data-f=name]').value.trim(),
       model: (m => m && r.querySelector('[data-f=marg]').value.trim() ? m + ':' + r.querySelector('[data-f=marg]').value.trim() : m)(r.querySelector('[data-f=model]').value), color: r.querySelector('[data-f=color]').value, img: r.querySelector('[data-f=img]').value,
       facts: r.querySelector('[data-f=facts]').value.split('\n').map(s => s.trim()).filter(Boolean), fun: r.querySelector('[data-f=fun]').value.trim(),
       task: (q => { if (!q) return undefined; const o = [0, 1, 2].map(k => r.querySelector(`[data-f=t${k}]`).value.trim()).filter(Boolean); return o.length >= 2 ? {q, options: o, answer: 0} : {q, options: o, answer: 0}; })(r.querySelector('[data-f=tq]')?.value.trim())
-    })).filter(i => i.name).map(i => { if (!i.task) delete i.task; return i; });
+    })).filter(i => i.name).map(i => { if (!i.task) delete i.task;
+      // סימונים של התמונות האוטומטיות: תמונה שהוסרה בכוונה (noimg) לא נוצרת מחדש; ניסיונות וציור בתהליך נשמרים כל עוד השם לא השתנה
+      const o = oldItems.find(x => x.id === i.id); if (o?.noimg && !i.img) i.noimg = true;
+      if (o && o.name === i.name && !i.img) { if (o.img_try) i.img_try = o.img_try; if (o.img_wait) i.img_wait = o.img_wait; }
+      return i; });
     W.quest = form.querySelector('[data-w="quest"]')?.checked !== false;
     syncPlan(); W.grades = [...P.grades]; W.subjects = [...P.subjects];
     W.quiz = [...form.querySelectorAll('[data-q]')].map(r => ({q: r.querySelector('[data-f=q]').value.trim(), answer: r.querySelector('[data-f=a]').value})).filter(q => q.q);
@@ -2795,8 +2800,10 @@ function worldEditor(c){
     ideasBox.querySelectorAll('.chip').forEach(c => c.classList.toggle('brand', c === b)); plan(); });
   const ai = async body => {
     if (busy) return; busy = true; status.textContent = '⏳ ה-AI בונה את העולם… (עד חצי דקה)'; root.querySelectorAll('[data-go]').forEach(b => b.disabled = true);
-    try { const w = await api.worldAI(body); if (!w.layout) delete w.layout; Object.assign(W, w);
-      if (body.plan) { W.quest = P.quest; if (!P.quest) W.items.forEach(i => delete i.task); if (P.style) W.style = P.style; if (P.layout) W.layout = P.layout; if (P.title) W.title = P.title; if (P.icon) W.icon = P.icon; W.grades = [...P.grades]; W.subjects = [...P.subjects]; }
+    try { const noImg = new Set((W.items || []).filter(i => i.noimg).map(i => i.name));
+      const w = await api.worldAI(body); if (!w.layout) delete w.layout; Object.assign(W, w);
+      W.items.forEach(i => { if (noImg.has(i.name) && !i.img) i.noimg = true; });
+      if (body.plan) { if (!P.imgs) W.items.forEach(i => { if (!i.img) i.noimg = true; }); W.quest = P.quest; if (!P.quest) W.items.forEach(i => delete i.task); if (P.style) W.style = P.style; if (P.layout) W.layout = P.layout; if (P.title) W.title = P.title; if (P.icon) W.icon = P.icon; W.grades = [...P.grades]; W.subjects = [...P.subjects]; }
       const first = form.hidden; form.hidden = false; draw(); showQA(worldQA(W)); status.textContent = '✓ העולם מוכן! עברו על התוכן למטה, ערכו ושמרו.';
       if (first) form.scrollIntoView({behavior: 'smooth', block: 'start'});
       if (body.plan && P.imgs) { busy = false; await images(); } }
@@ -2819,7 +2826,7 @@ function worldEditor(c){
     finally { busy = false; root.querySelectorAll('[data-go]').forEach(b => b.disabled = false); }
   };
   // תמונת AI לתחנה (אחת אחרי השנייה, כדי לא להעמיס). תמונה שנכשלה משאירה את הסמל.
-  const drawImg = async it => { it.img = await api.worldImage({name: it.name, topic: W.title, style: W.style}); };
+  const drawImg = async it => { it.img = await api.worldImage({name: it.name, topic: W.title, style: W.style}); delete it.noimg; delete it.img_try; };
   const images = async (only) => {
     if (busy) return; busy = true; root.querySelectorAll('[data-go]').forEach(b => b.disabled = true);
     const todo = only ? [only] : W.items.filter(it => it.name && !it.img); let ok = 0, fail = '';
@@ -2853,7 +2860,7 @@ function worldEditor(c){
     if (t.dataset.go === 'qafix') { sync(); ord(); const qa = worldQA(W); showQA(qa); if (!qa.warn.length && !qa.err.length) return toast('אין מה לתקן 🎉');
       return ai({world: W, instruction: ('תקנו את ההערות האלה: ' + [...qa.err, ...qa.warn].slice(0, 12).join('; ') + '. ' + WORLD_SPEC_HINT).slice(0, 490)}); }
     if (t.dataset.imgItem) { sync(); const it = W.items[+t.dataset.imgItem]; if (!it?.name) return toast('כתבו קודם שם לתחנה', true); return images(it); }
-    if (t.dataset.noimg) { sync(); W.items[+t.dataset.noimg].img = ''; draw(); return; }
+    if (t.dataset.noimg) { sync(); Object.assign(W.items[+t.dataset.noimg], {img: '', noimg: true}); draw(); toast('התמונה הוסרה ולא תיווצר מחדש אוטומטית'); return; }
     if (t.dataset.go === 'improve') { sync(); if (!val('instr').trim()) return toast('כתבו מה לשפר, או בחרו הצעה', true); return ai({world: W, instruction: val('instr')}); }
     if ('chip' in t.dataset) { root.querySelector('[data-ai="instr"]').value = t.textContent === 'שפרו את כל העולם לפי האפיון' ? ('שפרו את כל העולם. ' + WORLD_SPEC_HINT).slice(0, 490) : t.textContent === 'כתבו משימה לכל תחנה' ? 'כתבו לכל תחנה משימה (task): שאלה קצרה שבודקת הבנה של מה שלמדו בתחנה (לא רק את השם שלה), תשובה נכונה ושתי תשובות שגויות סבירות, עד 40 תווים כל אחת. אל תשנו שום דבר אחר.' : t.textContent; return; }
     if ('addItem' in t.dataset) { sync(); W.items.push({id: '', icon: '⭐', name: '', model: '', color: '#4da3ff', facts: [], fun: ''}); draw(); return; }
