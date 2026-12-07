@@ -189,6 +189,11 @@
   .cookie{position:fixed;bottom:16px;right:16px;left:16px;max-width:720px;margin:0 auto;z-index:95;background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;box-shadow:0 14px 40px rgba(0,0,0,.35);color:var(--text)}
   .cookie p{margin:0;flex:1;min-width:220px;font-size:15px;line-height:1.5}
   .a11y-btn{position:fixed;bottom:18px;left:18px;z-index:96;width:54px;height:54px;border-radius:50%;border:none;background:#1f6feb;color:#fff;font-size:28px;cursor:pointer;box-shadow:0 8px 24px rgba(0,0,0,.35)}
+  .updbar{position:fixed;top:12px;left:50%;transform:translateX(-50%);z-index:99;background:var(--brand);color:#1a0d00;padding:10px 12px 10px 14px;border-radius:14px;display:flex;gap:12px;align-items:center;box-shadow:0 12px 34px rgba(0,0,0,.45);width:max-content;max-width:calc(100vw - 24px);flex-wrap:wrap;animation:ubIn .35s ease-out}
+  .updbar .ub-t{display:flex;flex-direction:column;gap:2px;min-width:0}.updbar small{opacity:.8;font-size:12.5px}
+  .updbar .ub-go{background:#1a0d00;color:#fff;border:none;font-weight:700}.updbar .ub-x{background:none;border:none;color:#1a0d00;font-size:18px;cursor:pointer;padding:4px 6px;border-radius:8px}
+  .updbar .ub-x:hover{background:rgba(0,0,0,.12)}@keyframes ubIn{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
+  .ver-chip{font-size:12.5px;opacity:.85;white-space:nowrap}
   .a11y-panel{position:fixed;bottom:84px;left:18px;z-index:96;width:min(300px,calc(100vw - 36px));background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.4)}
   .a11y-panel h4{margin:0 0 10px}.a11y-panel button{width:100%;margin-bottom:8px;text-align:right}
   .a11y-panel button[aria-pressed="true"]{border-color:var(--brand);background:rgba(255,122,26,.15)}
@@ -331,7 +336,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207195117'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207195519'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -3023,7 +3028,7 @@ function waFloat(){
 
 function lpFoot(){
   return `<div class="lp-foot">© רובוכיף · VRKeff · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 ·
-    <a href="#terms">תקנון ופרטיות</a> · <a href="#accessibility">הצהרת נגישות</a> · <a href="https://robokeff.co.il" target="_blank" rel="noopener">robokeff.co.il</a></div>`;
+    <a href="#terms">תקנון ופרטיות</a> · <a href="#accessibility">הצהרת נגישות</a> · <a href="https://robokeff.co.il" target="_blank" rel="noopener">robokeff.co.il</a> · <span dir="rtl">גרסה ${fmtVer(APP_VERSION)}</span></div>`;
 }
 const DOCS = {
   terms: {title: 'תקנון האתר, תנאי שימוש ומדיניות פרטיות', body: `
@@ -3576,6 +3581,7 @@ function renderPending(){
     <p class="muted">המשתמש לא פעיל או שלא הוגדר לו תפקיד. פנה למנהל המערכת.</p>
     <button class="btn" id="out">יציאה</button></div>`;
   $('#out').onclick = async () => { await api.signOut(); location.reload(); };
+  $('#ver').onclick = e => checkNow(e.currentTarget);
 }
 
 function renderShell(){
@@ -3593,6 +3599,7 @@ function renderShell(){
       <span class="chip ${isSuper() ? 'brand' : 'blue'}">${isSuper() ? 'מנהל-על' : 'מנהל: ' + esc(schoolName(st.me.school_id))}</span>
       <span class="muted" style="font-size:14px">${esc(st.me.full_name || '')}</span>
       ${api.demo ? '<button class="btn sm" id="reset">איפוס הדגמה</button>' : ''}
+      <button class="btn sm ver-chip" id="ver" title="גרסת המערכת. לחצו כדי לבדוק אם יש עדכון">🏷 גרסה ${fmtVer(APP_VERSION)}</button>
       <button class="btn sm" id="out">יציאה</button>
     </div>
     <div class="tabs">${tabs.map(([k, l]) => `<div class="tab ${st.tab === k ? 'on' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>
@@ -4249,6 +4256,33 @@ async function startDevice(){
   setInterval(timeTick, 1000);
 }
 
+// מספר גרסה קריא: 20261207195117 (שעון UTC) → "7.12.2026 · 21:51" בשעון ישראל
+function fmtVer(v){ const m = String(v || '').match(/^(\d{4})(\d\d)(\d\d)(\d\d)(\d\d)/); if (!m) return String(v || '—');
+  const d = new Date(Date.UTC(+m[1], m[2] - 1, +m[3], +m[4], +m[5]));
+  try { return d.toLocaleString('he-IL', {timeZone: 'Asia/Jerusalem', day: 'numeric', month: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit'}).replace(',', ' ·'); } catch { return d.toISOString().slice(0, 16).replace('T', ' '); } }
+// פס "גרסה חדשה": למעלה באמצע (לא מתחת לכפתור הנגישות או הוואטסאפ), עם מספרי הגרסאות, רענון וסגירה
+let updDismissed = '';
+function showUpdBar(v){
+  if (updDismissed === v) return; document.getElementById('updbar')?.remove();
+  const b = document.createElement('div'); b.id = 'updbar'; b.className = 'updbar'; b.setAttribute('role', 'status');
+  b.innerHTML = `<span style="font-size:22px">🚀</span><div class="ub-t"><b>עלתה גרסה חדשה של המערכת</b>
+      <small>הגרסה שלכם: ${esc(fmtVer(APP_VERSION))} · החדשה: ${esc(fmtVer(v))}</small></div>
+    <button class="btn sm ub-go">🔄 רענון לגרסה החדשה</button><button class="ub-x" aria-label="סגירה" title="אחר כך">✕</button>`;
+  b.querySelector('.ub-go').onclick = () => reloadToVersion(v);
+  b.querySelector('.ub-x').onclick = () => { updDismissed = v; b.remove(); };
+  document.body.append(b);
+}
+// לחיצה על מספר הגרסה בסרגל העליון: בדיקה מיידית
+async function checkNow(btn){
+  if (btn) { btn.disabled = true; btn.textContent = '⏳ בודק עדכונים…'; }
+  let v = '';
+  try { const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); v = (await r.json()).v; } catch {}
+  if (btn) { btn.disabled = false; btn.textContent = '🏷 גרסה ' + fmtVer(APP_VERSION); }
+  if (!v) return toast('לא הצלחתי לבדוק עדכונים כרגע', true);
+  if (v === APP_VERSION) return toast('✓ המערכת מעודכנת לגרסה האחרונה (' + fmtVer(v) + ')');
+  updDismissed = ''; showUpdBar(v);
+}
+
 /* ---------- עדכון אוטומטי ----------
    כל דקה בודקים אם עלתה גרסה חדשה לאתר (version.json).
    לוח הניהול מציג פס "גרסה חדשה"; המשקפת מתעדכנת לבד כשהיא במסך הבית
@@ -4265,12 +4299,7 @@ async function checkVersion(){
     if (MODE === 'device') {
       const atHome = !document.querySelector('#stage iframe, #stage video, #stage a-scene, .pover');
       if (atHome || Date.now() - pendingSince > 10 * 60e3) reloadToVersion(v);
-    } else if (!document.getElementById('updbar')) {
-      const b = document.createElement('div'); b.id = 'updbar';
-      b.style.cssText = 'position:fixed;bottom:16px;left:16px;z-index:90;background:var(--brand);color:#1a0d00;padding:12px 16px;border-radius:12px;font-weight:700;display:flex;gap:10px;align-items:center;box-shadow:0 10px 30px rgba(0,0,0,.4)';
-      b.innerHTML = '🚀 עלתה גרסה חדשה של המערכת <button class="btn sm" style="background:#1a0d00;color:#fff;border:none">רענון</button>';
-      b.querySelector('button').onclick = () => reloadToVersion(v); document.body.append(b);
-    }
+    } else showUpdBar(v);
   } catch {}
 }
 setInterval(checkVersion, 60e3); setTimeout(checkVersion, 8000);
