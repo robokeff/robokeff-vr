@@ -283,7 +283,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261207140913'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207151229'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1106,7 +1106,7 @@ const WORLD_EXP = {
     welcome: 'ברוכים הבאים לסדנת הרובוטים! לחצו על אחד מחלקי הרובוט, כדי לגלות מה הוא עושה.', badge: 'מהנדסי הרובוטים', particles: 'sparks'}
 };
 const LS_SND = 'rk_snd';
-const TTS_VOICES = [['Kore', 'קול נשי רגוע'], ['Leda', 'קול נשי צעיר'], ['Zephyr', 'קול נשי בהיר'], ['Puck', 'קול גברי עליז'], ['Charon', 'קול גברי מסביר'], ['Fenrir', 'קול גברי נלהב'], ['browser', 'קול המכשיר (בסיסי)'], ['off', 'בלי קריין']];
+const TTS_VOICES = [['Kore', 'קול נשי רגוע'], ['Leda', 'קול נשי צעיר'], ['Aoede', 'קול נשי בהיר'], ['Puck', 'קול גברי עליז'], ['Charon', 'קול גברי מסביר'], ['Fenrir', 'קול גברי נלהב'], ['browser', 'קול המכשיר (בסיסי)'], ['off', 'בלי קריין']];
 const RKX = {
   ctx: null, master: null, amb: null, timers: [], on: true, music: true, voice: 'Kore', watch: null, el: null, mus: null, vo: null, sayId: 0,
   prefs(){ try { const p = JSON.parse(localStorage.getItem(LS_SND) || '{}'); this.on = p.on !== false; this.music = p.music !== false;
