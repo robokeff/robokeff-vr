@@ -27,7 +27,7 @@ function pcmToWav(pcm: Uint8Array, rate: number) {
 }
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 
-async function gemini(key: string, text: string, voice: string) {
+async function gemini(key: string, text: string, voice: string, tries = 2): Promise<{ bytes: Uint8Array; type: string }> {
   const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${Deno.env.get("GEMINI_TTS_MODEL") || MODEL}:generateContent`, {
     method: "POST",
     headers: { "content-type": "application/json", "x-goog-api-key": key },
@@ -36,6 +36,7 @@ async function gemini(key: string, text: string, voice: string) {
       generationConfig: { responseModalities: ["AUDIO"], speechConfig: { voiceConfig: { prebuiltVoiceConfig: { voiceName: voice } } } },
     }),
   });
+  if ((r.status === 429 || r.status >= 500) && tries > 1) { await new Promise((ok) => setTimeout(ok, 2500)); return gemini(key, text, voice, tries - 1); }
   if (!r.ok) throw new Error(`gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
   const data = await r.json();
   const part = (data.candidates?.[0]?.content?.parts || []).find((p: any) => p.inlineData?.data || p.inline_data?.data);
