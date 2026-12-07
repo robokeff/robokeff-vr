@@ -225,6 +225,11 @@
   .homebtn{font-size:20px;padding:12px 26px;border-radius:14px;background:var(--brand);color:#1a0d00;border:none;font-weight:700;cursor:pointer}
   .pstage{flex:1;position:relative;overflow:auto}
   .rkx-cv{position:absolute;inset:0;width:100%;height:100%}
+  .we section{border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:0 0 12px;display:flex;flex-direction:column;gap:8px}
+  .we section h3{margin:0 0 2px;font-size:17px}.we .we-ai{background:color-mix(in srgb, var(--brand) 8%, transparent)}
+  .we label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.we-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.we-row>label{flex:1;min-width:110px}
+  .we-lines{display:grid;grid-template-columns:1fr 1fr;gap:6px}.we-item{border:1px dashed var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
+  .we-chips{display:flex;flex-wrap:wrap;gap:6px}.we-chips .chip{cursor:pointer;border:0}
   .rkx-top{position:absolute;top:22px;right:28px;z-index:1;display:flex;align-items:center;gap:12px}
   .rkx-top .rkx-ic{font-size:44px;animation:rkxpop 1s cubic-bezier(.3,1.6,.5,1) both}
   .rkx-top .rkx-t{font-size:clamp(24px,3.4vw,40px)}
@@ -290,7 +295,7 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
-const APP_VERSION = '20261207161059'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207161644'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -310,6 +315,7 @@ const isOnline = d => d.last_seen && (Date.now() - new Date(d.last_seen).getTime
 const TYPES = {
   link:     {ic:'🌐', he:'קישור / משחק'},
   robokeff: {ic:'🤖', he:'תוכן רובוכיף'},
+  world:    {ic:'✨', he:'עולם VR שנוצר במערכת'},
   webxr:    {ic:'🥽', he:'סצנת VR (WebXR)'},
   image360: {ic:'🌄', he:'תמונת 360°'},
   video360: {ic:'🎥', he:'סרטון 360°'},
@@ -546,10 +552,11 @@ function makeDemoApi(){
       Object.assign(d, {pairing_code: genCode(), device_token: null, sim: false, last_seen: null}); db.save(); return d.pairing_code;
     },
     async content(){ return S().content.filter(c => isSuper() || !c.school_id || c.school_id === me().school_id); },
+    async worldAI(){ await new Promise(r => setTimeout(r, 600)); throw new Error('יצירה עם AI זמינה באתר המחובר (בהדגמה אפשר לערוך את הדוגמה ידנית)'); },
     async saveContent(c){
       if (!isSuper()) { if (!c.school_id || c.school_id !== me().school_id) throw new Error('מנהל בית ספר יכול לערוך רק תכנים של בית הספר שלו'); }
       let id = c.id;
-      const row = {school_id: c.school_id || null, title: c.title, type: c.type, url: c.url, description: c.description || '', open_mode: c.open_mode || 'embed', category: (c.category || '').trim() || null};
+      const row = {school_id: c.school_id || null, title: c.title, type: c.type, url: c.url, description: c.description || '', open_mode: c.open_mode || 'embed', category: (c.category || '').trim() || null, world: c.world || null};
       if (id) Object.assign(S().content.find(x => x.id === id), row); else { id = uid(); S().content.push({id, ...row}); }
       db.save(); return {id};
     },
@@ -689,7 +696,7 @@ async function makeSupabaseApi(){
     async repairDevice(id){ const code = genCode(); await q(sb.from('vr_devices').update({pairing_code: code, device_token: null}).eq('id', id)); return code; },
     content: () => q(sb.from('vr_content').select('*').order('title')),
     async saveContent(c){
-      const row = {school_id: c.school_id || null, title: c.title, type: c.type, url: c.url, description: c.description || null, open_mode: c.open_mode || 'embed', category: (c.category || '').trim() || null};
+      const row = {school_id: c.school_id || null, title: c.title, type: c.type, url: c.url, description: c.description || null, open_mode: c.open_mode || 'embed', category: (c.category || '').trim() || null, world: c.world || null};
       return c.id ? q(sb.from('vr_content').update(row).eq('id', c.id).select('id').single())
                   : q(sb.from('vr_content').insert(row).select('id').single());
     },
@@ -724,6 +731,9 @@ async function makeSupabaseApi(){
     async activity(from){ try { await sb.rpc('vr_close_stale_activity'); } catch {} return q(sb.from('vr_activity').select('*').gte('started_at', from).order('started_at').limit(20000)); },
     quizResults: from => q(sb.from('vr_quiz_results').select('*').gte('created_at', from).order('created_at', {ascending: false}).limit(5000)),
     async notifyJoin(){ try { await sb.functions.invoke('vr-notify', {body: {kind: 'join'}}); } catch {} },
+    async worldAI(body){ const {data, error} = await sb.functions.invoke('vr-world-ai', {body});
+      if (error || !data?.world) { let m = data?.error || error?.message || ''; try { m = (await error?.context?.json?.())?.error || m; } catch {}
+        throw new Error(m === 'no_key' ? 'חסר מפתח Gemini בהגדרות השרת' : 'היצירה נכשלה, נסו שוב בעוד רגע'); } return data.world; },
     async tts(text, voice){ const {data, error} = await sb.functions.invoke('vr-tts', {body: {text, voice}}); if (error || !data?.url) throw new Error(data?.error || error?.message || 'tts'); return data.url; }
   };
 }
@@ -1615,8 +1625,8 @@ const CINE = {
   }
 };
 
-function runCine(canvas, theme){
-  const g = canvas.getContext('2d'), st = {}, t0 = performance.now(); let raf = 0;
+function runCine(canvas, theme, x){
+  const g = canvas.getContext('2d'), st = {x}, t0 = performance.now(); let raf = 0;
   const fit = () => { const r = canvas.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); canvas.width = r.width * d; canvas.height = r.height * d; g.setTransform(d, 0, 0, d, 0, 0); return [r.width, r.height]; };
   let [W, H] = fit(); const onR = () => { [W, H] = fit(); }; addEventListener('resize', onR);
   const frame = now => { const t = (now - t0) / 1000; try { CINE[theme]?.(g, W, H, Math.min(t, CINE_LEN + 30), st); } catch {} raf = requestAnimationFrame(frame); };
@@ -1639,7 +1649,7 @@ function worldIntro(el, x){
     o.querySelectorAll('.rkx-skip,.rkx-go').forEach(b => b.onclick = () => { RKX.init(); RKX.shutUp(); finish(); });
     if (x.video) { o.querySelector('video').onended = finish; return; }
     RKX.init(); RKX.fx('boom');
-    stopCine = runCine(o.querySelector('.rkx-cv'), x.cine || x.theme);
+    stopCine = runCine(o.querySelector('.rkx-cv'), x.cine || x.theme, x);
     const total = CINE_LEN * 1000, L = o.querySelector('.rkx-l'), step = (total - 900) / x.lines.length;
     x.lines.forEach((ln, i) => tm.push(setTimeout(() => { L.textContent = ln; L.classList.remove('in'); void L.offsetWidth; L.classList.add('in'); RKX.fx('whoosh'); }, 900 + i * step)));
     o.querySelector('.rkx-bar i').style.transition = `width ${total}ms linear`;
@@ -1669,7 +1679,7 @@ function worldCelebrate(el, x, score, total){
 function worldTexts(key){
   const x = WORLD_EXP[key]; if (!x) return [];
   const out = [x.lines.join('. ').replace(/…/g, ''), x.welcome];
-  const cfg = {'builtin:solar': SOLAR, 'builtin:digestion': DIGEST, 'builtin:heart': HEART, 'builtin:robot-parts': PARTS}[key];
+  const cfg = WORLD_CFG[key] || {'builtin:solar': SOLAR, 'builtin:digestion': DIGEST, 'builtin:heart': HEART, 'builtin:robot-parts': PARTS}[key];
   if (cfg) { cfg.items.forEach(d => out.push(`${d.he}. ${d.info.join('. ')}`)); cfg.quiz.forEach(q => out.push(q[0])); }
   if (key === 'builtin:geometry') { SOLIDS.forEach(sd => out.push(solidSay(sd))); QUIZ.forEach(q => out.push(q[0])); }
   out.push(`כל הכבוד! סיימתם את החידון וזכיתם בתג: ${x.badge}`);
@@ -1683,7 +1693,7 @@ async function playWorld(el, key, build){
   const holder = document.createElement('div'); holder.style.cssText = 'position:absolute;inset:0'; 
   if (getComputedStyle(el).position === 'static') el.style.position = 'relative';
   el.append(holder);
-  RKX.init(); RKX.playMusic(x.theme);
+  RKX.init(); RKX.playMusic(x.music || x.theme);
   RKX.texts = worldTexts(key);
   const intro = worldIntro(el, x);
   setTimeout(() => RKX.prewarm(RKX.texts), 300);
@@ -1696,11 +1706,192 @@ async function playWorld(el, key, build){
   clearInterval(RKX.watch); RKX.watch = setInterval(() => { if (!el.isConnected || !el.contains(holder)) RKX.stop(); }, 1000);
 }
 
+/* =====================================================================
+   עולמות שנוצרים במערכת (type: world): סגנונות, בנייה תלת-ממדית מנתונים, פתיח כללי
+   ===================================================================== */
+const WSTYLES = {
+  space:    {name: 'חלל', emoji: '🚀', sky: '#03040d', floor: '#0d1030', accent: '#4da3ff', amb: 'space', particles: 'dust', cine: 'space'},
+  body:     {name: 'גוף האדם', emoji: '🫀', sky: '#2a1030', floor: '#3a1d3f', accent: '#ff5a8a', amb: 'body', particles: 'bubbles'},
+  lab:      {name: 'מעבדת מדע', emoji: '🧪', sky: '#16204a', floor: '#22305e', accent: '#ff7a1a', amb: 'lab', particles: 'shapes'},
+  workshop: {name: 'סדנת רובוטיקה', emoji: '🤖', sky: '#0b2a4a', floor: '#163a5a', accent: '#2fd27a', amb: 'workshop', particles: 'sparks'},
+  ocean:    {name: 'מתחת לים', emoji: '🐠', sky: '#03243f', floor: '#0a4f66', accent: '#67e8f9', amb: 'space', particles: 'bubbles'},
+  desert:   {name: 'מדבר', emoji: '🐪', sky: '#b45309', floor: '#d6a35c', accent: '#fde68a', amb: 'space', particles: 'dust'},
+  jungle:   {name: 'ג׳ונגל', emoji: '🦜', sky: '#052e16', floor: '#14532d', accent: '#bef264', amb: 'lab', particles: 'shapes'},
+  arctic:   {name: 'קוטב', emoji: '🐧', sky: '#0c4a6e', floor: '#dbeafe', accent: '#e0f2fe', amb: 'space', particles: 'dust'},
+  volcano:  {name: 'הר געש', emoji: '🌋', sky: '#1c0a05', floor: '#3b0f0a', accent: '#fb923c', amb: 'workshop', particles: 'sparks'},
+  forest:   {name: 'יער בארץ', emoji: '🌳', sky: '#14532d', floor: '#3f6212', accent: '#fef08a', amb: 'lab', particles: 'shapes'},
+  ancient:  {name: 'העולם העתיק', emoji: '🏛️', sky: '#422006', floor: '#7c5a1e', accent: '#fde68a', amb: 'lab', particles: 'dust'},
+  story:    {name: 'עולם הסיפור', emoji: '📖', sky: '#2e1065', floor: '#4c1d95', accent: '#f0abfc', amb: 'lab', particles: 'shapes'}
+};
+const WSHAPES = {sphere: ['a-sphere', 'radius="0.38"', 'כדור'], box: ['a-box', 'width="0.6" height="0.6" depth="0.6"', 'קובייה'], cone: ['a-cone', 'radius-bottom="0.42" height="0.75"', 'חרוט'],
+  cylinder: ['a-cylinder', 'radius="0.32" height="0.7"', 'גליל'], torus: ['a-torus', 'radius="0.32" radius-tubular="0.1"', 'טבעת'], tetra: ['a-tetrahedron', 'radius="0.45"', 'פירמידה'],
+  octa: ['a-octahedron', 'radius="0.42"', 'יהלום'], dodeca: ['a-dodecahedron', 'radius="0.4"', 'כדור פאות'], icosa: ['a-icosahedron', 'radius="0.4"', 'אבן חן']};
+const WORLD_CFG = {};
+const quizOf = w => (w.quiz?.length ? w.quiz : w.items.map(i => ({q: `מצאו את: ${i.name}`, answer: i.id}))).filter(q => w.items.some(i => i.id === q.answer)).map(q => [q.q, q.answer]);
+function registerWorld(key, w){
+  const S = WSTYLES[w.style] || WSTYLES.lab, n = w.items.length, R = 3.1, span = Math.min(160, 34 * (n - 1));
+  const pos = i => { const a = (n < 2 ? 0 : (-span / 2 + i * span / (n - 1))) * Math.PI / 180; return {x: R * Math.sin(a), z: -R * Math.cos(a), rot: -a * 180 / Math.PI}; };
+  const stars = w.style === 'space' ? Array.from({length: 140}, () => { const a = Math.random() * 6.283, e = Math.random() * 1.2 - .1, r = 40;
+    return `<a-sphere radius="0.08" color="#fff" material="shader:flat" position="${(r * Math.cos(e) * Math.sin(a)).toFixed(1)} ${(r * Math.sin(e)).toFixed(1)} ${(r * Math.cos(e) * Math.cos(a)).toFixed(1)}"></a-sphere>`; }).join('') : '';
+  WORLD_EXP[key] = {theme: S.amb, music: w.style, cine: S.cine || 'generic', icon: w.icon || S.emoji, color: S.accent, title: w.title,
+    lines: w.lines?.length ? w.lines : [w.title, w.subtitle || 'בואו נצא לדרך'], welcome: w.welcome || w.subtitle || '', badge: w.badge || 'אלופי העולם', particles: S.particles, w};
+  WORLD_CFG[key] = {
+    title: w.title, subtitle: w.subtitle || 'כוונו ולחצו על כל תחנה כדי ללמוד עליה', hintTitle: 'בחרו תחנה', hint: 'כוונו את הבקר ולחצו',
+    titlePos: '0 3.75 -3.8', infoPos: '0 2.3 -2.7', quizPos: '0 0.95 -1.35',
+    env: `<a-sky color="${S.sky}"></a-sky>${stars}<a-circle rotation="-90 0 0" radius="9" color="${S.floor}"></a-circle>
+      <a-ring rotation="-90 0 0" radius-inner="3.0" radius-outer="3.2" position="0 0.01 0" color="${S.accent}" opacity="0.4"></a-ring>
+      <a-entity light="type:hemisphere; color:#ffffff; groundColor:${S.floor}; intensity:0.7"></a-entity><a-entity light="type:directional; intensity:0.85" position="1 4 2"></a-entity>`,
+    world: w.items.map((it, i) => { const p = pos(i), [tag, attrs] = WSHAPES[it.shape] || WSHAPES.sphere; return `
+      <a-entity position="${p.x.toFixed(3)} 0 ${p.z.toFixed(3)}" rotation="0 ${p.rot.toFixed(1)} 0">
+        <a-cylinder radius="0.34" height="0.85" position="0 0.425 0" color="#ffffff" material="color:${S.floor}; metalness:0.3; roughness:0.5"></a-cylinder>
+        <a-ring rotation="-90 0 0" radius-inner="0.3" radius-outer="0.36" position="0 0.86 0" color="${S.accent}" material="shader:flat"></a-ring>
+        <a-entity position="0 1.38 0"><${tag} class="clickable item" data-id="${it.id}" ${attrs} color="${it.color}" material="roughness:0.35; metalness:0.15"
+          animation="property: rotation; to: 0 360 0; loop: true; dur: ${12000 + i * 900}; easing: linear" ${hoverAnim}></${tag}></a-entity>
+        <a-entity position="0 2.0 0" rk-face he-text="value:${it.icon}; width:0.5; height:0.5; size:620; bg:none"
+          animation="property: position; to: 0 2.1 0; dir: alternate; loop: true; dur: ${1800 + i * 150}; easing: easeInOutSine"></a-entity>
+        <a-entity position="0 0.62 0.36" he-text="value:*${it.name}; width:0.86; height:0.2; size:74; bg:rgba(10,15,30,0.78)"></a-entity>
+      </a-entity>`; }).join(''),
+    items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
+    quiz: quizOf(w)
+  };
+}
+// פתיח כללי לעולמות שנוצרו: סמל הנושא, טבעות, התחנות מקיפות במסלול, מונים
+CINE.generic = (g, W, H, t, st) => {
+  const x = st.x || {}, w = x.w || {items: []}, S = WSTYLES[w.style] || WSTYLES.lab, cx = W / 2, cy = H / 2, R = Math.hypot(W, H) / 2;
+  if (!st.p) st.p = Array.from({length: 160}, () => ({a: Math.random() * 6.283, r: Math.random(), s: .2 + Math.random() * .8}));
+  const bg = g.createRadialGradient(cx, cy, 0, cx, cy, R); bg.addColorStop(0, S.sky); bg.addColorStop(1, '#020309'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  st.p.forEach(p => { p.r += .0015 * p.s * (1 + span(t, 9, 11) * 6); if (p.r > 1) p.r = 0; const d = p.r * R, a = p.a + t * .05;
+    g.fillStyle = S.accent; g.globalAlpha = p.r; g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, 1 + p.r * 2.5, 0, 6.3); g.fill(); }); g.globalAlpha = 1;
+  for (let i = 0; i < 4; i++) { g.save(); g.translate(cx, cy); g.rotate(t * (.2 + i * .12) * (i % 2 ? -1 : 1)); g.strokeStyle = S.accent; g.globalAlpha = .25 + .1 * i; g.lineWidth = 2;
+    g.setLineDash([20 + i * 8, 14]); g.beginPath(); g.arc(0, 0, Math.min(W, H) * (.16 + i * .08) * ez.out(span(t, i * .3, 1.5 + i * .3)), 0, 6.3); g.stroke(); g.restore(); }
+  g.globalAlpha = 1;
+  const ic = ez.out(span(t, .3, 1.6)), pulse = 1 + Math.sin(t * 3) * .04, zoomOut = 1 - span(t, 13, 16) * .4;
+  cineText(g, x.icon || S.emoji, cx, cy, Math.min(W, H) * .2 * ic * pulse * zoomOut, '#fff', S.accent, 'center', 400);
+  const items = w.items || [], orbit = Math.min(W, H) * .34;
+  items.forEach((it, i) => { const k = ez.out(span(t, 2.5 + i * .7, 3.2 + i * .7)); if (!k) return;
+    const a = -Math.PI / 2 + i / items.length * 6.283 + t * .25, burst = span(t, 11, 13), d = orbit * k * (1 + burst * 1.5);
+    const px = cx + Math.cos(a) * d * 1.3, py = cy - H * .04 + Math.sin(a) * d * .62; g.globalAlpha = 1 - burst;
+    g.fillStyle = 'rgba(5,8,20,.6)'; g.strokeStyle = it.color || S.accent; g.lineWidth = 3; g.beginPath(); g.arc(px, py, 44 * k, 0, 6.3); g.fill(); g.stroke();
+    cineText(g, it.icon || '⭐', px, py + 2, 46 * k, '#fff', null, 'center', 400); cineText(g, it.name, px, py + 70, 20, '#fff', it.color, 'center', 700); });
+  g.globalAlpha = 1;
+  if (t > 2.4) cineHud(g, W, H, t < 9 ? 'תחנות לגלות' : 'שאלות בחידון', String(Math.round((t < 9 ? items.length * span(t, 2.4, 2.5 + items.length * .7) : quizOf(w).length * span(t, 9, 10.5)))), S.accent, span(t, 2.4, 2.9));
+};
+const WORLD_SAMPLE = {title: 'מחזור המים', subtitle: 'לחצו על כל שלב כדי לגלות לאן הולכת טיפת המים', icon: '💧', style: 'ocean',
+  lines: ['טיפת מים קטנה יוצאת למסע', 'היא עולה לשמיים…', 'הופכת לענן, ויורדת כגשם', 'בואו נצטרף אליה!'],
+  welcome: 'ברוכים הבאים למסע של טיפת המים! לחצו על כל תחנה כדי לגלות מה קורה לה.', badge: 'חוקרי המים',
+  items: [
+    {id: 'i1', name: 'התאדות', icon: '☀️', shape: 'sphere', color: '#ffc53d', facts: ['השמש מחממת את המים בים ובאגמים', 'המים הופכים לאדים ועולים למעלה'], fun: 'בכל יום מתאדים מהים מיליארדי טונות של מים'},
+    {id: 'i2', name: 'התעבות', icon: '☁️', shape: 'icosa', color: '#e0f2fe', facts: ['למעלה קר, והאדים מתקררים', 'הם הופכים לטיפות זעירות ויוצרים עננים'], fun: 'ענן אחד יכול לשקול כמו 100 פילים!'},
+    {id: 'i3', name: 'משקעים', icon: '🌧️', shape: 'cone', color: '#4da3ff', facts: ['כשהטיפות בענן מתחברות, הן נעשות כבדות', 'הן נופלות כגשם, ברד או שלג'], fun: 'אין שני פתיתי שלג זהים בעולם'},
+    {id: 'i4', name: 'זרימה', icon: '🏞️', shape: 'torus', color: '#2fd27a', facts: ['מי הגשם זורמים בנחלים ובנהרות', 'חלקם מחלחלים לאדמה ונאגרים במי תהום'], fun: 'הכנרת היא מקור מים חשוב בישראל'}],
+  quiz: [{q: 'איך קוראים לשלב שבו המים הופכים לאדים?', answer: 'i1'}, {q: 'באיזה שלב נוצרים העננים?', answer: 'i2'},
+         {q: 'איך קוראים לגשם, לשלג ולברד?', answer: 'i3'}, {q: 'באיזה שלב המים זורמים בנהרות?', answer: 'i4'}]};
+
+// ---------- עורך העולמות במערכת הניהול ----------
+function worldEditor(c){
+  const W = structuredClone(c?.world || WORLD_SAMPLE); if (!c) { W.title = ''; }
+  let busy = false;
+  const ord = () => W.items.forEach((it, i) => { if (!it.id) it.id = 'i' + Date.now().toString(36) + i; });
+  const opt = (o, v) => Object.entries(o).map(([k, s]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${s.emoji ? s.emoji + ' ' : ''}${s.name || s[2]}</option>`).join('');
+  const mm = modal({title: c ? 'עריכת עולם: ' + c.title : '✨ יצירת עולם VR חדש', wide: true, okText: '💾 שמירה ושליחה לספרייה', body: `<div class="we">
+    <section class="we-ai"><h3>✨ יצירה עם AI</h3>
+      <p class="muted">כתבו נושא, ו-AI יבנה עולם שלם: פתיח, תחנות עם עובדות, קריינות וחידון. אחר כך אפשר לערוך הכל.</p>
+      <textarea data-ai="topic" rows="2" placeholder="לדוגמה: מחזור המים, השברים, ירושלים בימי בית שני, חרקים, מערכת השמש"></textarea>
+      <div class="we-row"><label>כיתה<select data-ai="grade">${'אבגדהוזח'.split('').map(x => `<option ${x === 'ה' ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>מקצוע<input data-ai="subject" placeholder="מדע, היסטוריה…"></label>
+        <label>סגנון<select data-ai="style"><option value="">AI יבחר</option>${opt(WSTYLES)}</select></label>
+        <label>תחנות<select data-ai="items">${[4, 5, 6, 7, 8].map(x => `<option ${x === 6 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>שאלות<select data-ai="quiz">${[4, 6, 8, 10].map(x => `<option ${x === 6 ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
+      <input data-ai="notes" placeholder="הערות למורה ל-AI (לא חובה): לדוגמה, להתמקד במושגים מהספר, לשלב הומור">
+      <div class="we-row"><button type="button" class="btn primary" data-go="create">✨ צרו לי עולם</button><span class="muted" data-st></span></div>
+    </section>
+    <div data-form></div></div>`,
+    onOk: async f => {
+      sync(); ord();
+      if (!W.title) throw new Error('חסרה כותרת לעולם');
+      if (W.items.length < 2) throw new Error('צריך לפחות שתי תחנות');
+      const school_id = isSuper() ? (f.school_id || null) : st.me.school_id;
+      const r = await api.saveContent({id: c?.id, school_id, title: W.title, type: 'world', url: c?.url || 'world:' + Date.now().toString(36),
+        description: W.subtitle || '', category: f.category || c?.category || '', open_mode: 'embed', world: W});
+      if (!c && school_id && r?.id) await api.setAllowed(school_id, r.id, true);
+      await refresh(); toast('העולם נשמר בספרייה, ואפשר לשלוח אותו למשקפות');
+    }});
+  const root = mm.el, form = root.querySelector('[data-form]'), status = root.querySelector('[data-st]');
+  const sync = () => {
+    const v = k => form.querySelector(`[data-w="${k}"]`)?.value ?? '';
+    W.title = v('title').trim(); W.subtitle = v('subtitle').trim(); W.icon = v('icon').trim(); W.style = v('style');
+    W.lines = [...form.querySelectorAll('[data-line]')].map(i => i.value.trim()).filter(Boolean);
+    W.welcome = v('welcome').trim(); W.badge = v('badge').trim();
+    W.items = [...form.querySelectorAll('[data-item]')].map(r => ({id: r.dataset.item, icon: r.querySelector('[data-f=icon]').value.trim() || '⭐', name: r.querySelector('[data-f=name]').value.trim(),
+      shape: r.querySelector('[data-f=shape]').value, color: r.querySelector('[data-f=color]').value,
+      facts: r.querySelector('[data-f=facts]').value.split('\n').map(s => s.trim()).filter(Boolean), fun: r.querySelector('[data-f=fun]').value.trim()})).filter(i => i.name);
+    W.quiz = [...form.querySelectorAll('[data-q]')].map(r => ({q: r.querySelector('[data-f=q]').value.trim(), answer: r.querySelector('[data-f=a]').value})).filter(q => q.q);
+  };
+  const draw = () => { ord(); const itemOpts = a => W.items.map(i => `<option value="${i.id}" ${i.id === a ? 'selected' : ''}>${esc(i.icon)} ${esc(i.name)}</option>`).join('');
+    form.innerHTML = `
+    <section><h3>🎬 פתיח ואווירה</h3>
+      <div class="we-row"><label style="flex:3">שם העולם<input data-w="title" value="${esc(W.title)}" placeholder="לדוגמה: מסע במחזור המים"></label>
+        <label style="flex:1">סמל<input data-w="icon" value="${esc(W.icon || '')}" placeholder="💧"></label>
+        <label style="flex:2">סגנון, מוזיקה ופתיח<select data-w="style">${opt(WSTYLES, W.style)}</select></label></div>
+      <label>הוראה לילדים<input data-w="subtitle" value="${esc(W.subtitle || '')}"></label>
+      <label>שורות הפתיח (יופיעו ויוקראו בפתיח המונפש)</label>
+      <div class="we-lines">${[0, 1, 2, 3].map(i => `<input data-line value="${esc(W.lines?.[i] || '')}" placeholder="שורה ${i + 1}">`).join('')}</div>
+      <label>ברכת הקריין בכניסה לעולם<textarea data-w="welcome" rows="2">${esc(W.welcome || '')}</textarea></label>
+      <label>תג ההישג בסוף החידון<input data-w="badge" value="${esc(W.badge || '')}" placeholder="לדוגמה: חוקרי המים"></label></section>
+    <section><h3>📍 תחנות בעולם <span class="muted">(${W.items.length})</span></h3>
+      ${W.items.map((it, i) => `<div class="we-item" data-item="${it.id}">
+        <div class="we-row"><input data-f="icon" value="${esc(it.icon || '')}" style="width:64px;flex:none;text-align:center;font-size:22px">
+          <input data-f="name" value="${esc(it.name)}" placeholder="שם התחנה" style="flex:2">
+          <select data-f="shape" style="flex:1">${opt(WSHAPES, it.shape)}</select>
+          <input type="color" data-f="color" value="${esc(it.color || '#ff7a1a')}" style="width:52px;flex:none;padding:2px">
+          <button type="button" class="btn sm danger" data-del-item="${i}" title="מחיקת התחנה">✕</button></div>
+        <textarea data-f="facts" rows="2" placeholder="עובדה בכל שורה (2-3 עובדות)">${esc((it.facts || []).join('\n'))}</textarea>
+        <input data-f="fun" value="${esc(it.fun || '')}" placeholder="🤩 עובדה מפתיעה (לא חובה)"></div>`).join('')}
+      <button type="button" class="btn sm" data-add-item>+ תחנה</button></section>
+    <section><h3>❓ חידון <span class="muted">(${W.quiz?.length || 0} שאלות. בלי שאלות, החידון יבקש למצוא כל תחנה)</span></h3>
+      ${(W.quiz || []).map((q, i) => `<div class="we-row" data-q="${i}"><input data-f="q" value="${esc(q.q)}" placeholder="שאלה" style="flex:3">
+        <select data-f="a" style="flex:2">${itemOpts(q.answer)}</select><button type="button" class="btn sm danger" data-del-q="${i}">✕</button></div>`).join('')}
+      <button type="button" class="btn sm" data-add-q>+ שאלה</button></section>
+    <section class="we-ai"><h3>🪄 הרחבות ושיפורים עם AI</h3>
+      <div class="we-chips">${['הוסיפו שתי תחנות נוספות', 'הוסיפו עובדה מפתיעה לכל תחנה', 'פתיח דרמטי ומרגש יותר', 'חידון מאתגר יותר עם 8 שאלות', 'התאימו לכיתה ג׳ בשפה פשוטה', 'התאימו לכיתה ח׳ עם מושגים מתקדמים']
+        .map(t => `<button type="button" class="chip" data-chip>${t}</button>`).join('')}</div>
+      <div class="we-row"><input data-ai="instr" placeholder="או כתבו בקשה משלכם: לדוגמה, להוסיף תחנה על כוכב הצפון" style="flex:1">
+        <button type="button" class="btn primary" data-go="improve">🪄 שפרו</button></div></section>
+    <section><h3>📚 ספרייה</h3><div class="we-row"><label>קטגוריה<input name="category" value="${esc(c?.category || '')}" placeholder="מדע, היסטוריה…"></label>
+      ${isSuper() ? `<label>שייך ל<select name="school_id"><option value="">כללי (ספריית רובוכיף)</option>${schoolOpts(c?.school_id)}</select></label>` : ''}
+      <button type="button" class="btn" data-preview style="align-self:flex-end">👁 תצוגה מקדימה</button></div></section>`; };
+  draw();
+  const ai = async body => {
+    if (busy) return; busy = true; status.textContent = '⏳ ה-AI בונה את העולם… (עד חצי דקה)'; root.querySelectorAll('[data-go]').forEach(b => b.disabled = true);
+    try { const w = await api.worldAI(body); Object.assign(W, w); draw(); status.textContent = '✓ מוכן! עברו על התוכן, ערכו ושמרו.'; }
+    catch (e) { status.textContent = '✕ ' + e.message; }
+    finally { busy = false; root.querySelectorAll('[data-go]').forEach(b => b.disabled = false); }
+  };
+  root.addEventListener('click', e => {
+    const t = e.target.closest('button'); if (!t) return;
+    const val = k => root.querySelector(`[data-ai="${k}"]`)?.value || '';
+    if (t.dataset.go === 'create') { if (!val('topic').trim()) return toast('כתבו נושא לעולם', true);
+      return ai({topic: val('topic'), grade: val('grade'), subject: val('subject'), style: val('style'), items: +val('items'), quiz: +val('quiz'), notes: val('notes')}); }
+    if (t.dataset.go === 'improve') { sync(); if (!val('instr').trim()) return toast('כתבו מה לשפר, או בחרו הצעה', true); return ai({world: W, instruction: val('instr')}); }
+    if ('chip' in t.dataset) { root.querySelector('[data-ai="instr"]').value = t.textContent; return; }
+    if ('addItem' in t.dataset) { sync(); W.items.push({id: '', icon: '⭐', name: '', shape: 'sphere', color: '#4da3ff', facts: [], fun: ''}); draw(); return; }
+    if (t.dataset.delItem) { sync(); W.items.splice(+t.dataset.delItem, 1); draw(); return; }
+    if ('addQ' in t.dataset) { sync(); W.quiz = [...(W.quiz || []), {q: '', answer: W.items[0]?.id}]; draw(); return; }
+    if (t.dataset.delQ) { sync(); W.quiz.splice(+t.dataset.delQ, 1); draw(); return; }
+    if ('preview' in t.dataset) { sync(); ord(); if (W.items.length < 1) return toast('הוסיפו לפחות תחנה אחת', true);
+      const pm = modal({title: 'תצוגה מקדימה: ' + (W.title || 'עולם חדש'), wide: true, body: '<div class="preview pstage"></div>'});
+      renderContent({id: 'preview', type: 'world', title: W.title, world: structuredClone(W)}, $('.preview', pm.el), {admin: true}); }
+  });
+}
+
 async function renderContent(c, el, opts = {}){
   exitVR(el); el.innerHTML = '';
   const u = toEmbedUrl(c.url || '');
   try {
-    if (c.type === 'webxr' && u === 'builtin:geometry') {
+    if (c.type === 'world' && c.world?.items?.length) {
+      await loadAframe(); const key = 'world:' + (c.id || 'preview'); registerWorld(key, c.world);
+      await playWorld(el, key, h => buildShowcase(h, WORLD_CFG[key], key));
+    } else if (c.type === 'webxr' && u === 'builtin:geometry') {
       await loadAframe(); await playWorld(el, u, h => buildGeometryLab(h));
     } else if (c.type === 'webxr' && u === 'builtin:solar') {
       await loadAframe(); await playWorld(el, u, h => buildShowcase(h, SOLAR, u));
@@ -2625,19 +2816,20 @@ function showHowTo(){
 function renderContentTab(m){
   const list = st.data.content;
   m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
-    <div style="flex:1"></div><button class="btn primary" id="add">+ תוכן חדש</button></div>
+    <div style="flex:1"></div><button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
     ${list.length ? `<div class="cgrid">${list.map(c => {
       const canEdit = isSuper() || c.school_id === st.me.school_id;
       return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:28px">${TYPES[c.type]?.ic || '📦'}</span>
         <div style="flex:1"><div class="t">${esc(c.title)}</div><div class="muted" style="font-size:13px">${TYPES[c.type]?.he || c.type}${c.category ? ' · ' + esc(c.category) : ''}</div></div>
         <span class="chip ${c.school_id ? 'blue' : 'brand'}">${c.school_id ? esc(schoolName(c.school_id)) : 'כללי'}</span></div>
         ${c.description ? `<div style="font-size:14px">${esc(c.description)}</div>` : ''}
-        <div class="u">${esc(c.url)}</div>${c.open_mode === 'window' ? '<span class="chip" style="align-self:flex-start">🔗 נפתח בחלון מלא</span>' : ''}
+        ${c.type === 'world' ? `<div class="u" dir="rtl">${esc(c.world?.icon || '✨')} ${c.world?.items?.length || 0} תחנות · ${c.world?.quiz?.length || 0} שאלות · ${esc(WSTYLES[c.world?.style]?.name || '')}</div>` : `<div class="u">${esc(c.url)}</div>`}${c.open_mode === 'window' ? '<span class="chip" style="align-self:flex-start">🔗 נפתח בחלון מלא</span>' : ''}
         <div class="acts" style="display:flex;gap:6px;margin-top:auto"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
         ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button><button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
   $('#add', m).onclick = () => contentForm();
-  m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => contentForm(list.find(c => c.id === b.dataset.edit)));
+  $('#addw', m).onclick = () => worldEditor();
+  m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const c = list.find(c => c.id === b.dataset.edit); c.type === 'world' ? worldEditor(c) : contentForm(c); });
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את התוכן? הוא יוסר מכל המשקפות.')) { try { await api.deleteContent(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
   m.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => {
     const c = list.find(x => x.id === b.dataset.prev);
@@ -2674,7 +2866,7 @@ function contentForm(c){
     ? `<label class="f">שייך ל</label><select name="school_id"><option value="">כללי (ספריית רובוכיף)</option>${schoolOpts(c?.school_id)}</select>` : '';
   modal({title: c ? 'עריכת תוכן' : 'תוכן חדש', body: `
     <label class="f">כותרת</label><input name="title" required value="${esc(c?.title || '')}">
-    <label class="f">סוג</label><select name="type">${Object.entries(TYPES).map(([k, v]) => `<option value="${k}" ${c?.type === k ? 'selected' : ''}>${v.ic} ${v.he}</option>`).join('')}</select>
+    <label class="f">סוג</label><select name="type">${Object.entries(TYPES).filter(([k]) => k !== 'world').map(([k, v]) => `<option value="${k}" ${c?.type === k ? 'selected' : ''}>${v.ic} ${v.he}</option>`).join('')}</select>
     <label class="f">כתובת (URL) או קוד הטמעה</label><textarea name="url" required dir="ltr" rows="2" placeholder="https://...  או  <iframe src=...>">${esc(c?.url || '')}</textarea>
     <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:heart</code> הלב ומחזור הדם · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
     <label class="f">אופן פתיחה (לאתרים)</label><select name="open_mode">

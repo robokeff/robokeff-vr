@@ -527,3 +527,9 @@ begin
   );
 end $$;
 grant execute on function public.vr_device_sync(uuid, int, uuid, text) to anon, authenticated;
+
+-- 2026-12-07: עולמות שנוצרים במערכת (type 'world'), הנתונים נשמרים בעמודה world
+alter table public.vr_content add column if not exists world jsonb;
+alter table public.vr_content drop constraint if exists vr_content_type_check;
+-- Storage bucket ציבורי לקריינות: vr-tts (audio/mpeg, audio/wav)
+-- Edge functions: vr-tts (Gemini TTS, GEMINI_API_KEY), vr-world-ai (Gemini, GEMINI_API_KEY)
