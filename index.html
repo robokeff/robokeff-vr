@@ -245,6 +245,8 @@
   .we label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}.we-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.we-row>label{flex:1;min-width:110px}
   .we-lines{display:grid;grid-template-columns:1fr 1fr;gap:6px}.we-item{border:1px dashed var(--line);border-radius:12px;padding:8px;display:flex;flex-direction:column;gap:6px}
   .we-chips{display:flex;flex-wrap:wrap;gap:6px}
+  .we .we-plan{border:2px solid color-mix(in srgb, var(--brand) 45%, transparent)}.we-create{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:8px;padding-top:12px;border-top:1px solid var(--line)}.we-create .btn.primary{font-size:17px;padding:12px 22px}
+  .we-redo{border:1px solid var(--line);border-radius:14px;padding:8px 12px}.we-redo>summary{cursor:pointer;font-weight:700}.we-redo[open]{display:flex;flex-direction:column;gap:12px}
   .we-pick{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;font-size:14px}.we-pick>span{color:var(--muted);font-size:13px}
   .we .chk{flex-direction:row;align-items:center;gap:5px;color:var(--text);font-size:14px;cursor:pointer}.we .chk input{width:auto;margin:0}
   .we-thumb{width:46px;height:46px;border-radius:10px;object-fit:cover;flex:none;border:1px solid var(--line)}.we-chips .chip{cursor:pointer;border:0}
@@ -329,7 +331,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261207192018'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261207193411'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -587,6 +589,7 @@ function makeDemoApi(){
     },
     async content(){ return S().content.filter(c => isSuper() || !c.school_id || c.school_id === me().school_id); },
     async worldAI(){ await new Promise(r => setTimeout(r, 600)); throw new Error('יצירה עם AI זמינה באתר המחובר (בהדגמה אפשר לערוך את הדוגמה ידנית)'); },
+    async worldPlan(){ await new Promise(r => setTimeout(r, 300)); throw new Error('מילוי הגדרות עם AI זמין באתר המחובר. אפשר למלא ידנית'); },
     async worldImage(){ throw new Error('תמונות AI זמינות באתר המחובר'); },
     async logError(row){ const L = S().errors = S().errors || []; L.unshift({id: Date.now() + Math.random(), created_at: new Date().toISOString(), ...row}); L.length = Math.min(L.length, 200); db.save(); },
     async errors(){ return S().errors || []; },
@@ -776,6 +779,7 @@ async function makeSupabaseApi(){
         errLog('ai', 'vr-world-ai: ' + msg, {status: error?.context?.status, error: d.error || error?.message, topic: body.topic, instruction: body.instruction, image: body.image?.name});
         throw new Error(msg); } return data[field]; },
     worldAI(body){ return this.aiCall({...body, models: typeof WMODEL_NAMES !== 'undefined' ? WMODEL_NAMES : undefined}, 'world'); },
+    worldPlan(body){ return this.aiCall({...body, plan: true, models: typeof WMODEL_NAMES !== 'undefined' ? WMODEL_NAMES : undefined}, 'plan'); },
     worldImage(image){ return this.aiCall({image}, 'url'); },
     async logError(row){ await sb.from('vr_error_log').insert(row); },
     errors: () => q(sb.from('vr_error_log').select('*').order('created_at', {ascending: false}).limit(300)),
@@ -940,7 +944,7 @@ function registerFace(){
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
 async function buildShowcase(el, cfg, key){
-  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb();
+  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
   // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
@@ -1774,7 +1778,7 @@ const WSTYLES = {
   desert:   {name: 'מדבר', emoji: '🐪', sky: '#b45309', floor: '#d6a35c', accent: '#fde68a', amb: 'space', particles: 'dust'},
   jungle:   {name: 'ג׳ונגל', emoji: '🦜', sky: '#052e16', floor: '#14532d', accent: '#bef264', amb: 'lab', particles: 'shapes'},
   arctic:   {name: 'קוטב', emoji: '🐧', sky: '#0c4a6e', floor: '#dbeafe', accent: '#e0f2fe', amb: 'space', particles: 'dust'},
-  volcano:  {name: 'הר געש', emoji: '🌋', sky: '#1c0a05', floor: '#3b0f0a', accent: '#fb923c', amb: 'workshop', particles: 'sparks'},
+  volcano:  {name: 'הר געש', emoji: '🌋', sky: '#4a1a0c', floor: '#4a1f14', accent: '#fb923c', amb: 'workshop', particles: 'sparks'},
   forest:   {name: 'יער בארץ', emoji: '🌳', sky: '#14532d', floor: '#3f6212', accent: '#fef08a', amb: 'lab', particles: 'shapes'},
   ancient:  {name: 'העולם העתיק', emoji: '🏛️', sky: '#422006', floor: '#7c5a1e', accent: '#fde68a', amb: 'lab', particles: 'dust'},
   story:    {name: 'עולם הסיפור', emoji: '📖', sky: '#2e1065', floor: '#4c1d95', accent: '#f0abfc', amb: 'lab', particles: 'shapes'}
@@ -2181,7 +2185,9 @@ const WLAYOUTS = {
   hub:     {name: 'מפת רעיונות', emoji: '🕸️', fx: 'ripple'},
   stage:   {name: 'במה מסתובבת', emoji: '🎪', fx: 'spin'},
   market:  {name: 'דוכנים בשוק', emoji: '⛺', fx: 'pop'},
-  portals: {name: 'שערים קסומים', emoji: '🌀', fx: 'spin'}
+  portals: {name: 'שערים קסומים', emoji: '🌀', fx: 'spin'},
+  spiral:  {name: 'מדרגות ספירלה עולות', emoji: '🌀', fx: 'beam'},
+  timeline:{name: 'ציר זמן / רצף שלבים', emoji: '⏳', fx: 'ripple'}
 };
 const WLAYOUT_BY_STYLE = {space: 'orbit', ocean: 'bubbles', ancient: 'gallery', story: 'portals', lab: 'hub', workshop: 'stage', desert: 'path', jungle: 'islands', forest: 'islands', arctic: 'path', volcano: 'islands', body: 'hub'};
 const wArc = (i, n, R, span) => { const a = (n < 2 ? 0 : (-span / 2 + i * span / (n - 1))) * Math.PI / 180; return {x: R * Math.sin(a), z: -R * Math.cos(a), rot: -a * 180 / Math.PI}; };
@@ -2235,6 +2241,16 @@ function wPlace(L, i, n, S){
           <a-torus position="0 1.25 -0.25" radius="0.85" radius-tubular="0.06" material="color:${acc}; emissive:${acc}; emissiveIntensity:0.9"></a-torus>
           <a-circle position="0 1.25 -0.28" radius="0.8" material="color:${acc}; opacity:0.22; transparent:true; side:double; shader:flat" animation="property: rotation; to: 0 0 360; loop: true; dur: 6000; easing: linear"></a-circle>
           ${[0, 1, 2, 3].map(k => `<a-entity position="0 1.25 -0.27" rotation="0 0 ${k * 90}" animation="property: rotation; to: 0 0 ${k * 90 + 360}; loop: true; dur: ${3000 + k * 400}; easing: linear"><a-sphere position="0.6 0 0" radius="0.04" material="color:#fff; emissive:${acc}"></a-sphere></a-entity>`).join('')}`}; }
+    case 'spiral': { const span = Math.min(200, 40 * (n - 1)), a = (n < 2 ? 0 : span / 2 - i * span / (n - 1)) * Math.PI / 180, R = 3.4, x = R * Math.sin(a), z = -R * Math.cos(a), y = 0.25 + i * 0.3;
+      return {x, z, rot: wFace(x, z), h: y + 0.08, label: [Math.max(0.1, y - 0.2), 0.66],
+        base: `<a-cylinder position="0 ${f3(y / 2)} 0" radius="0.07" height="${f3(y)}" material="color:${fl}; metalness:0.5; roughness:0.4"></a-cylinder>
+          <a-cylinder position="0 ${f3(y + 0.04)} 0" radius="0.65" height="0.08" material="color:${shade(fl, 1.3)}; metalness:0.3; roughness:0.5"></a-cylinder>
+          <a-torus position="0 ${f3(y + 0.08)} 0" rotation="90 0 0" radius="0.62" radius-tubular="0.02" material="color:${acc}; emissive:${acc}; emissiveIntensity:0.8"></a-torus>`}; }
+    case 'timeline': { const x = n < 2 ? 0 : 3.7 - i * 7.4 / (n - 1), z = -3.5;
+      return {x, z, rot: wFace(x, z) * 0.35, h: 0.55, label: [0.3, 0.5],
+        base: `<a-cylinder position="0 0.27 0" radius="0.45" height="0.55" material="color:${fl}; metalness:0.3; roughness:0.5"></a-cylinder>
+          <a-ring position="0 0.56 0" rotation="-90 0 0" radius-inner="0.38" radius-outer="0.46" material="color:${acc}; shader:flat"></a-ring>
+          <a-entity position="0 2.05 -0.1" he-text="value:*${i + 1}; width:0.46; height:0.4; size:220; bg:${acc}; color:#0b1020"></a-entity>`}; }
     default: { const p = wArc(i, n, 3.1, Math.min(160, 34 * (n - 1)));
       return {...p, h: 0.86, label: [0.62, 0.36],
         base: `<a-cylinder radius="0.34" height="0.85" position="0 0.425 0" material="color:${fl}; metalness:0.3; roughness:0.5"></a-cylinder>
@@ -2260,8 +2276,132 @@ function wLayoutDecor(L, w, S, places){
   if (L === 'stage') return `<a-cylinder position="0 0.06 -3.6" radius="2.45" height="0.12" material="color:#1f2937"></a-cylinder>
       ${[-3.6, -1.8, 0, 1.8, 3.6].map((x, k) => `<a-box position="${x} 2.6 -6.6" width="1.85" height="5.2" depth="0.15" rotation="0 ${k % 2 ? 8 : -8} 0" material="color:#9f1239; roughness:0.8"></a-box>`).join('')}
       ${[-1.6, 1.6].map(x => `<a-cone position="${x} 3.1 -3.6" radius-bottom="1.0" radius-top="0.06" height="3.4" rotation="0 0 ${x > 0 ? 18 : -18}" material="color:#fff7cc; opacity:0.07; transparent:true; depthWrite:false; side:double"></a-cone>`).join('')}`;
+  if (L === 'timeline') return `<a-box position="0 0.12 -3.95" width="8.6" height="0.05" depth="0.08" material="color:${acc}; emissive:${acc}; emissiveIntensity:0.9"></a-box>
+      <a-cone position="-4.5 0.12 -3.95" rotation="0 0 90" radius-bottom="0.14" height="0.35" material="color:${acc}; emissive:${acc}"></a-cone>
+      ${places.map(p => `<a-sphere position="${f3(p.x)} 0.12 -3.95" radius="0.1" material="color:#fff; emissive:${acc}"></a-sphere>`).join('')}`;
+  if (L === 'spiral') return `<a-entity position="0 0.02 0" ${wSpin(30000)}>${places.map((p, i) => i ? `<a-sphere position="${f3((p.x + places[i - 1].x) / 2)} ${f3((p.h + places[i - 1].h) / 2 - 0.05)} ${f3((p.z + places[i - 1].z) / 2)}" radius="0.08" material="color:${acc}; emissive:${acc}"></a-sphere>` : '').join('')}</a-entity>`;
   if (L === 'orbit') return `<a-torus position="0 0.9 0" radius="3.4" radius-tubular="0.012" rotation="90 0 0" material="color:${acc}; emissive:${acc}; opacity:0.5; transparent:true"></a-torus>`;
   return '';
+}
+// ---------- נוף לכל סגנון: מה שמסביב לתחנות (רדיוס 6-14), כדי שכל עולם ירגיש כמו מקום אחר ----------
+const wG = (k, x, z, s = 1.2, ry = 0, y = 0) => `<a-entity position="${f3(x)} ${f3(y)} ${f3(z)}" rotation="0 ${Math.round(ry)} 0"><a-entity rk-glb="src: assets/models/${k}.glb; fit: ${WGLB[k][1]}; size: ${s}"></a-entity></a-entity>`;
+// n נקודות על טבעת בין r0 ל-r1, מפוזרות באקראיות קבועה (אותו עולם נראה תמיד אותו דבר)
+const wRing = (seed, n, r0, r1, from = 0, to = 360) => { const R = MRND(seed);
+  return Array.from({length: n}, (_, i) => { const a = (from + (i + 0.15 + R() * 0.7) / n * (to - from)) * Math.PI / 180, r = r0 + R() * (r1 - r0);
+    return {x: r * Math.sin(a), z: -r * Math.cos(a), ry: R() * 360, k: R(), j: R()}; }); };
+const pick = (arr, k) => arr[Math.floor(k * arr.length) % arr.length];
+const wSpin = (dur, to = '0 360 0') => `animation="property: rotation; to: ${to}; loop: true; dur: ${dur}; easing: linear"`;
+function wGear(r, c){ return `<a-torus radius="${r}" radius-tubular="${f3(r * 0.2)}" material="color:${c}; metalness:0.6; roughness:0.4"></a-torus>
+  <a-cylinder rotation="90 0 0" radius="${f3(r * 0.3)}" height="${f3(r * 0.25)}" material="color:${shade(c, 0.7)}; metalness:0.7; roughness:0.4"></a-cylinder>
+  ${Array.from({length: 10}, (_, k) => `<a-box rotation="0 0 ${k * 36}" position="${f3(Math.cos(k * 0.6283) * r * 1.27)} ${f3(Math.sin(k * 0.6283) * r * 1.27)} 0" width="${f3(r * 0.36)}" height="${f3(r * 0.3)}" depth="${f3(r * 0.26)}" material="color:${c}; metalness:0.7; roughness:0.35"></a-box>`).join('')}`; }
+function wScenery(style, S, L){
+  const fl = S.floor, acc = S.accent, out = [];
+  const glbRing = (seed, n, r0, r1, keys, s0, s1, from, to) => wRing(seed, n, r0, r1, from, to).forEach(p => out.push(wG(pick(keys, p.k), p.x, p.z, s0 + p.j * (s1 - s0), p.ry)));
+  const rocks = (seed, n, r0, r1, c, s = 0.6) => wRing(seed, n, r0, r1).forEach(p => out.push(`<a-dodecahedron position="${f3(p.x)} ${f3(s * 0.2)} ${f3(p.z)}" radius="${f3(s * (0.6 + p.j))}" scale="1 ${f3(0.45 + p.k * 0.4)} 1" rotation="0 ${Math.round(p.ry)} 0" material="color:${c}; roughness:1; flatShading:true"></a-dodecahedron>`));
+  const hills = (seed, n, r0, r1, c, h = 0.3) => wRing(seed, n, r0, r1).forEach(p => out.push(`<a-sphere position="${f3(p.x)} -0.2 ${f3(p.z)}" radius="${f3(2.2 + p.j * 2)}" scale="1 ${f3(h + p.k * h)} 1" segments-width="18" segments-height="10" material="color:${shade(c, 0.85 + p.k * 0.3)}; roughness:1"></a-sphere>`));
+  switch (style) {
+    case 'forest':
+      hills(11, 7, 12, 15, fl, 0.35);
+      glbRing(12, 12, 6.8, 11.5, ['tree', 'pine', 'birch', 'tree', 'pine'], 2.3, 3.2);
+      glbRing(13, 6, 5.4, 6.6, ['bush', 'berries', 'bush'], 0.8, 1.2);
+      glbRing(14, 5, 4.4, 5.6, ['flower', 'mushroom', 'flower'], 0.5, 0.7); rocks(15, 4, 5.5, 8, '#78716c'); break;
+    case 'jungle':
+      hills(21, 6, 12, 15, fl, 0.5);
+      glbRing(22, 11, 6.5, 11, ['palmtree', 'bamboo', 'tree', 'palmtree'], 2.6, 3.6);
+      glbRing(23, 7, 5.2, 6.5, ['plant', 'bush', 'flower', 'plant'], 0.9, 1.4);
+      out.push(`<a-circle position="0 0.02 7" rotation="-90 0 0" radius="2.2" material="color:#0e7490; roughness:0.1; metalness:0.4"></a-circle>`,
+        wG('lilypad', -0.6, 6.6, 0.6, 10, 0.03), wG('lilypad', 0.8, 7.4, 0.5, 80, 0.03)); break;
+    case 'desert':
+      hills(31, 9, 10, 15, '#e3b46c', 0.4);
+      glbRing(32, 6, 6, 10, ['cactus', 'cactus', 'rock'], 1.0, 1.6);
+      rocks(33, 6, 5.5, 9, '#a8743f', 0.7);
+      out.push(`<a-circle position="-5 0.02 5" rotation="-90 0 0" radius="1.6" material="color:#0ea5e9; roughness:0.1; metalness:0.3"></a-circle>`,
+        wG('palmtree', -6.2, 5.6, 3.0, 30), wG('palmtree', -4.2, 6.3, 2.6, 140), wG('tent', 5.5, 5.5, 2.0, -130)); break;
+    case 'arctic':
+      wRing(41, 9, 9, 14).forEach(p => out.push(`<a-cone position="${f3(p.x)} ${f3(0.8 + p.k)} ${f3(p.z)}" radius-bottom="${f3(1.5 + p.j * 1.5)}" radius-top="0.2" height="${f3(2 + p.k * 3)}" segments-radial="5" rotation="0 ${Math.round(p.ry)} 0"
+        material="color:${p.k > 0.5 ? '#f8fafc' : '#bae6fd'}; roughness:0.3; metalness:0.1; flatShading:true"></a-cone>`));
+      glbRing(42, 7, 6.5, 9, ['snowtree', 'snowtree', 'pine'], 2.2, 3.0);
+      rocks(43, 5, 5.5, 8, '#e2e8f0', 0.5); break;
+    case 'ocean':
+      wRing(51, 14, 5.2, 9).forEach((p, i) => { const h = 1.2 + p.k * 1.8;
+        out.push(`<a-entity position="${f3(p.x)} 0 ${f3(p.z)}" animation="property: rotation; from: -7 0 -5; to: 7 0 5; dir: alternate; loop: true; dur: ${2500 + i * 230}; easing: easeInOutSine">
+          ${[0, 1, 2].map(s => `<a-cylinder position="${f3((s - 1) * 0.18)} ${f3(h * (0.42 + s * 0.04))} 0" radius="0.05" height="${f3(h * (0.8 + s * 0.12))}" material="color:${shade('#16a34a', 0.8 + s * 0.2)}; roughness:0.8"></a-cylinder>`).join('')}</a-entity>`); });
+      wRing(52, 10, 4.8, 8).forEach(p => { const c = pick(['#fb7185', '#f97316', '#c084fc', '#facc15', '#f472b6'], p.k);
+        out.push(`<a-entity position="${f3(p.x)} 0 ${f3(p.z)}" rotation="0 ${Math.round(p.ry)} 0">${[0, 1, 2, 3].map(s => `<a-cone position="${f3(Math.cos(s * 1.7) * 0.2)} ${f3(0.2 + s * 0.06)} ${f3(Math.sin(s * 1.7) * 0.2)}" radius-bottom="0.09" radius-top="0.02" height="${f3(0.5 + s * 0.1)}" rotation="${(s - 1.5) * 18} 0 ${(s - 1.5) * 14}" material="color:${c}; roughness:0.7"></a-cone>`).join('')}
+          <a-sphere position="0 0.12 0" radius="0.18" scale="1 0.6 1" material="color:${shade(c, 0.75)}; roughness:0.9"></a-sphere></a-entity>`); });
+      rocks(53, 5, 6, 9, '#475569', 0.6);
+      [[-3, -6], [2, -8], [5, -2], [-6, 1]].forEach(([x, z], i) => out.push(`<a-cone position="${x} 6 ${z}" radius-bottom="1.4" radius-top="0.35" height="12" material="color:#e0f2fe; opacity:0.07; transparent:true; depthWrite:false; side:double; shader:flat"
+        animation="property: components.material.material.opacity; from: 0.03; to: 0.1; dir: alternate; loop: true; dur: ${3000 + i * 700}"></a-cone>`));
+      [['fish', 6.5, 2.3, 0.7, 26000], ['manta', 9, 3.6, 1.6, 42000], ['whale', 13, 5.5, 4.5, 70000]].forEach(([k, r, y, s, d], i) =>
+        out.push(`<a-entity rotation="0 ${i * 120} 0" ${wSpin(d)}><a-entity position="${r} ${y} 0" rotation="0 180 0"><a-entity rk-glb="src: assets/models/${k}.glb; fit: m; size: ${s}"></a-entity></a-entity></a-entity>`)); break;
+    case 'space':
+      [['#f59e0b', 30, -28, 8, 4, true], ['#60a5fa', -26, -20, 12, 2.5, false], ['#e879f9', 18, 24, 4, 1.8, true], ['#94a3b8', -14, 20, 16, 1.2, false]].forEach(([c, x, z, y, r, ring]) =>
+        out.push(`<a-entity position="${x} ${y} ${z}"><a-sphere radius="${r}" material="color:${c}; emissive:${c}; emissiveIntensity:0.35; roughness:0.8; fog:false"></a-sphere>
+          ${ring ? `<a-torus radius="${f3(r * 1.7)}" radius-tubular="${f3(r * 0.08)}" rotation="75 0 15" scale="1 1 0.15" material="color:${shade(c, 1.3)}; opacity:0.7; transparent:true; fog:false"></a-torus>` : ''}</a-entity>`));
+      wRing(61, 9, 6.5, 10).forEach((p, i) => out.push(`<a-dodecahedron position="${f3(p.x)} ${f3(2 + p.k * 3.5)} ${f3(p.z)}" radius="${f3(0.2 + p.j * 0.45)}" material="color:#78716c; roughness:1; flatShading:true" ${wSpin(9000 + i * 1500, '360 360 0')}></a-dodecahedron>`));
+      wRing(62, 6, 5, 8.5).forEach(p => out.push(`<a-ring position="${f3(p.x)} 0.015 ${f3(p.z)}" rotation="-90 0 0" radius-inner="${f3(0.4 + p.j * 0.5)}" radius-outer="${f3(0.6 + p.j * 0.7)}" material="color:${shade(fl, 1.6)}; roughness:1"></a-ring>`));
+      out.push(wG('dome', 5.5, 5, 2.4, -140), wG('rover', 3.5, 6.5, 1.3, 200)); break;
+    case 'volcano':
+      out.push(`<a-entity position="2 0 -17"><a-cone position="0 4.5 0" radius-bottom="8" radius-top="1.6" height="9" segments-radial="14" material="color:#5b4636; roughness:1; flatShading:true"></a-cone>
+        ${[-0.5, 0.15, 0.7].map((a, k) => `<a-box position="${f3(Math.sin(a) * 4.6)} 4.6 ${f3(Math.cos(a) * 4.6)}" rotation="${f3(-40)} ${f3(a * 57.3)} 0" width="${0.35 - k * 0.07}" height="8.2" depth="0.1" material="color:#f97316; emissive:#ea580c; emissiveIntensity:1.4"></a-box>`).join('')}
+        <a-cylinder position="0 9.02 0" radius="1.5" height="0.1" material="color:#f97316; emissive:#f97316; emissiveIntensity:1.5"></a-cylinder>
+        <a-entity light="type: point; color: #fb923c; intensity: 1.5; distance: 14" position="0 10 0"></a-entity>
+        ${[0, 1, 2, 3].map(k => `<a-sphere position="${k % 2 - 0.5} 9.5 0" radius="${0.9 + k * 0.3}" material="color:#57534e; opacity:0.5; transparent:true; depthWrite:false"
+          animation="property: position; from: ${k % 2 - 0.5} 9.5 0; to: ${k - 1.5} ${14 + k} 0; loop: true; dur: ${6000 + k * 1500}; delay: ${k * 1500}; easing: linear"
+          animation__o="property: components.material.material.opacity; from: 0.6; to: 0; loop: true; dur: ${6000 + k * 1500}; delay: ${k * 1500}"></a-sphere>`).join('')}</a-entity>`);
+      wRing(71, 7, 5, 9).forEach(p => out.push(`<a-box position="${f3(p.x)} 0.02 ${f3(p.z)}" rotation="0 ${Math.round(p.ry)} 0" width="${f3(1.5 + p.k * 2)}" height="0.03" depth="0.18" material="color:#f97316; emissive:#ea580c; emissiveIntensity:1.2"
+        animation="property: components.material.material.emissiveIntensity; from: 0.6; to: 1.6; dir: alternate; loop: true; dur: ${1500 + p.j * 1500}"></a-box>`));
+      rocks(72, 9, 5.5, 11, '#44403c', 0.8); break;
+    case 'ancient':
+      wRing(81, 9, 6.8, 8.5).forEach(p => { const h = p.k > 0.35 ? 3.2 : 0.8 + p.j * 1.4, c = '#e7d8b8';
+        out.push(`<a-entity position="${f3(p.x)} 0 ${f3(p.z)}"><a-box position="0 0.12 0" width="0.9" height="0.24" depth="0.9" material="color:${c}; roughness:0.9"></a-box>
+          <a-cylinder position="0 ${f3(h / 2 + 0.24)} 0" radius="0.3" height="${f3(h)}" segments-radial="12" material="color:${c}; roughness:0.85; flatShading:true"></a-cylinder>
+          ${h > 3 ? `<a-box position="0 ${f3(h + 0.32)} 0" width="0.85" height="0.18" depth="0.85" material="color:${c}; roughness:0.9"></a-box>` : `<a-dodecahedron position="0.6 0.2 0.3" radius="0.28" material="color:${c}; flatShading:true"></a-dodecahedron>`}</a-entity>`); });
+      out.push(`<a-entity position="0 0 12" rotation="0 180 0">${[-3, -1, 1, 3].map(x => `<a-cylinder position="${x} 2.2 0" radius="0.35" height="4" segments-radial="12" material="color:#e7d8b8; flatShading:true"></a-cylinder>`).join('')}
+        <a-box position="0 4.4 0" width="8" height="0.45" depth="1.2" material="color:#d6c49a"></a-box><a-cone position="0 5.2 0" rotation="90 0 0" scale="1 1 0.25" radius-bottom="4.2" radius-top="0.01" height="1.2" segments-radial="3" material="color:#d6c49a"></a-cone></a-entity>`);
+      glbRing(82, 3, 9, 11, ['palmtree'], 2.8, 3.4, 60, 300); rocks(83, 4, 5.5, 8, '#b49a6a'); break;
+    case 'lab':
+      wRing(91, 6, 6.2, 7.2).forEach((p, i) => { const c = pick(['#22d3ee', '#a3e635', '#f472b6', '#facc15'], p.k);
+        out.push(`<a-entity position="${f3(p.x)} 0 ${f3(p.z)}" rotation="0 ${f3(wFace(p.x, p.z))} 0"><a-box position="0 0.85 0" width="1.6" height="0.08" depth="0.7" material="color:#e2e8f0; metalness:0.3"></a-box>
+          ${[-0.7, 0.7].map(x => `<a-box position="${x} 0.42 0" width="0.08" height="0.84" depth="0.6" material="color:#94a3b8"></a-box>`).join('')}
+          ${[-0.45, 0, 0.45].map((x, s) => `<a-cylinder position="${x} ${f3(1.05 + s * 0.04)} 0" radius="0.08" height="${f3(0.32 + s * 0.08)}" material="color:${s === 1 ? c : '#e0f2fe'}; opacity:0.75; transparent:true; emissive:${s === 1 ? c : '#000'}; emissiveIntensity:0.6"></a-cylinder>`).join('')}</a-entity>`); });
+      glbRing(92, 3, 8.5, 9.5, ['bookshelf'], 1.6, 1.8, 100, 260);
+      [[-5, 4, -6], [5, 3.5, -5]].forEach(([x, y, z], i) => out.push(`<a-entity position="${x} ${y} ${z}" ${wSpin(14000 + i * 4000, '0 360 360')}><a-sphere radius="0.35" material="color:#ef4444; metalness:0.2"></a-sphere>
+        ${[0, 1, 2].map(k => `<a-sphere position="${f3(0.7 * Math.cos(k * 2.09))} ${f3(0.7 * Math.sin(k * 2.09))} 0" radius="0.2" material="color:#f8fafc"></a-sphere><a-cylinder position="${f3(0.35 * Math.cos(k * 2.09))} ${f3(0.35 * Math.sin(k * 2.09))} 0" rotation="0 0 ${f3(k * 120 - 90)}" radius="0.04" height="0.7" material="color:#cbd5e1"></a-cylinder>`).join('')}</a-entity>`)); break;
+    case 'workshop':
+      [[-6, 2.5, -6, 1.2, '#f59e0b', 12000], [-4.3, 1.4, -7.3, 0.7, '#94a3b8', 7000], [6, 3, -5.5, 1.5, '#2fd27a', 16000], [4, 1.6, -7.2, 0.6, '#f59e0b', 6000], [0, 5.5, -9, 1.8, '#64748b', 22000]].forEach(([x, y, z, r, c, d], i) =>
+        out.push(`<a-entity position="${x} ${y} ${z}" rotation="0 ${f3(wFace(x, z))} 0"><a-entity ${wSpin(d, `0 0 ${i % 2 ? -360 : 360}`)}>${wGear(r, c)}</a-entity></a-entity>`));
+      glbRing(102, 5, 6.5, 8.5, ['barrel', 'chest', 'barrel', 'lamp'], 0.8, 1.1, 90, 270);
+      wRing(103, 4, 5.8, 7, 300, 420).forEach(p => out.push(`<a-box position="${f3(p.x)} 0.3 ${f3(p.z)}" rotation="0 ${Math.round(p.ry)} 0" width="0.6" height="0.6" depth="0.6" material="color:#a16207; roughness:0.9"></a-box>`)); break;
+    case 'body':
+      wRing(111, 14, 5, 10).forEach((p, i) => { const y = 1 + p.k * 4;
+        out.push(`<a-entity position="${f3(p.x)} ${f3(y)} ${f3(p.z)}" rotation="${Math.round(p.ry)} ${Math.round(p.j * 360)} 0" animation="property: position; to: ${f3(p.x * 0.9)} ${f3(y + 0.6)} ${f3(p.z * 0.9)}; dir: alternate; loop: true; dur: ${4000 + i * 300}; easing: easeInOutSine">
+          <a-torus radius="0.22" radius-tubular="0.12" material="color:#dc2626; roughness:0.5"></a-torus><a-cylinder rotation="90 0 0" radius="0.2" height="0.08" material="color:#b91c1c"></a-cylinder></a-entity>`); });
+      wRing(112, 5, 7, 10).forEach(p => out.push(`<a-sphere position="${f3(p.x)} ${f3(1.5 + p.k * 3)} ${f3(p.z)}" radius="${f3(0.5 + p.j * 0.4)}" material="color:#f9a8d4; opacity:0.45; transparent:true; depthWrite:false"></a-sphere>
+        <a-sphere position="${f3(p.x)} ${f3(1.5 + p.k * 3)} ${f3(p.z)}" radius="${f3(0.18 + p.j * 0.1)}" material="color:#7e22ce"></a-sphere>`)); break;
+    case 'story':
+      out.push(`<a-entity position="-3 0 -15">${[[-3, 5, 1], [3, 5, 1], [0, 7, 1.3], [-1.5, 3.5, 0.8], [1.5, 3.5, 0.8]].map(([x, h, r]) =>
+          `<a-cylinder position="${x} ${h / 2} 0" radius="${r}" height="${h}" material="color:#e9d5ff; roughness:0.8"></a-cylinder><a-cone position="${x} ${h + r * 0.9} 0" radius-bottom="${r * 1.25}" height="${r * 1.8}" material="color:#a21caf"></a-cone>
+          <a-box position="${x} ${h * 0.6} ${r}" width="0.3" height="0.5" depth="0.05" material="color:#fde68a; emissive:#fde68a; emissiveIntensity:0.8"></a-box>`).join('')}
+        <a-box position="0 1.5 0" width="6" height="3" depth="1.5" material="color:#ddd6fe"></a-box></a-entity>`);
+      glbRing(121, 3, 7, 8.5, ['book'], 1.8, 2.2, 110, 250);
+      glbRing(122, 6, 5.2, 7, ['mushroom', 'flower', 'crystal'], 0.7, 1.0);
+      wRing(123, 7, 5, 8).forEach((p, i) => out.push(`<a-entity position="${f3(p.x)} ${f3(3 + p.k * 1.5)} ${f3(p.z)}" animation="property: position; to: ${f3(p.x)} ${f3(3.4 + p.k * 1.5)} ${f3(p.z)}; dir: alternate; loop: true; dur: ${2500 + i * 300}; easing: easeInOutSine">
+        <a-entity rk-glb="src: assets/models/star.glb; fit: m; size: 0.4"></a-entity></a-entity>`)); break;
+  }
+  if (L === 'gallery') return out.filter((_, i) => i % 2).join(''); // באולם סגור מספיק חצי מהנוף
+  return out.join('');
+}
+// שמיים בהדרגה: כהה למעלה ובהיר באופק, במקום צבע אחד
+function registerSky(){
+  if (AFRAME.components['rk-sky']) return;
+  AFRAME.registerComponent('rk-sky', {schema: {top: {default: '#000'}, mid: {default: '#333'}, bottom: {default: '#555'}},
+    init(){ const set = () => { const m = this.el.getObject3D('mesh'); if (!m) return setTimeout(set, 100);
+        const c = document.createElement('canvas'); c.width = 4; c.height = 256; const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 256);
+        gr.addColorStop(0, this.data.top); gr.addColorStop(0.47, this.data.mid); gr.addColorStop(0.53, this.data.bottom); gr.addColorStop(1, shade(this.data.bottom, 0.7));
+        g.fillStyle = gr; g.fillRect(0, 0, 4, 256); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+        m.material.map = t; m.material.color.set('#ffffff'); m.material.needsUpdate = true; };
+      set(); }});
 }
 // אפקט לחיצה על תחנה: burst (ניצוצות), pop (קפיצה), beam (עמוד אור), spin (סיבוב), ripple (גל על הרצפה)
 function registerWorldFx(){
@@ -2335,8 +2475,9 @@ function registerWorld(key, w){
     lines: w.lines?.length ? w.lines : [w.title, w.subtitle || 'בואו נצא לדרך'], welcome: w.welcome || w.subtitle || '', badge: w.badge || 'אלופי העולם', particles: S.particles, w};
   WORLD_CFG[key] = {
     title: w.title, subtitle: w.subtitle || 'כוונו ולחצו על כל תחנה כדי ללמוד עליה', hintTitle: 'בחרו תחנה', hint: 'כוונו את הבקר ולחצו',
-    titlePos: '0 3.75 -3.8', infoPos: '0 2.3 -2.7', quizPos: '0 0.95 -1.35', fog: w.style === 'space' ? '' : S.sky,
-    env: `<a-sky color="${S.sky}" material="fog:false"></a-sky>${stars}<a-circle rotation="-90 0 0" radius="9" color="${S.floor}"></a-circle>
+    titlePos: '0 3.75 -3.8', infoPos: '0 2.3 -2.7', quizPos: '0 0.95 -1.35', fog: w.style === 'space' ? '' : shade(S.sky, 1.45),
+    env: `<a-sky color="${S.sky}" material="fog:false" rk-sky="top: ${shade(S.sky, 0.45)}; mid: ${shade(S.sky, w.style === 'space' ? 1.6 : 1.45)}; bottom: ${shade(S.floor, 0.85)}"></a-sky>${stars}
+      <a-circle rotation="-90 0 0" radius="40" position="0 -0.02 0" color="${shade(S.floor, 0.88)}" material="roughness:1"></a-circle><a-circle rotation="-90 0 0" radius="9" color="${S.floor}" material="roughness:0.95"></a-circle>
       ${['arc', 'market', 'portals', 'hub', 'islands', 'bubbles'].includes(WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc')) ? `<a-ring rotation="-90 0 0" radius-inner="3.0" radius-outer="3.2" position="0 0.01 0" color="${S.accent}" opacity="0.4"></a-ring>` : ''}
       <a-entity light="type:hemisphere; color:#ffffff; groundColor:${S.floor}; intensity:0.7"></a-entity><a-entity light="type:directional; intensity:0.95" position="3 8 4"></a-entity>`,
     world: (() => { const L = WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc'), fx = WLAYOUTS[L].fx;
@@ -2354,7 +2495,7 @@ function registerWorld(key, w){
       </a-entity>`; });
       const group = L === 'stage' ? `<a-entity position="0 0.12 -3.6" animation="property: rotation; to: 0 360 0; loop: true; dur: 90000; easing: linear">${items.join('')}</a-entity>`
         : L === 'orbit' ? `<a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: 160000; easing: linear">${items.join('')}</a-entity>` : items.join('');
-      return wLayoutDecor(L, w, S, places) + group; })(),
+      return wScenery(w.style, S, L) + wLayoutDecor(L, w, S, places) + group; })(),
     items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
     quiz: quizOf(w)
   };
@@ -2434,23 +2575,20 @@ function worldEditor(c){
   const ord = () => W.items.forEach((it, i) => { if (!it.id) it.id = 'i' + Date.now().toString(36) + i; });
   const opt = (o, v) => Object.entries(o).map(([k, s]) => `<option value="${k}" ${k === v ? 'selected' : ''}>${s.emoji ? s.emoji + ' ' : ''}${s.name || s[2]}</option>`).join('');
   const mm = modal({title: c ? 'עריכת עולם: ' + c.title : '✨ יצירת עולם VR חדש', wide: true, okText: '💾 שמירה ושליחה לספרייה', body: `<div class="we">
-    <section class="we-ai"><h3>✨ יצירה עם AI</h3>
-      <p class="muted">כתבו נושא, ו-AI יבנה עולם שלם: פתיח, תחנות עם עובדות, קריינות וחידון. אחר כך אפשר לערוך הכל.</p>
+    ${c ? '<details class="we-redo"><summary>✨ יצירה מחדש של העולם עם AI (מחליפה את התוכן)</summary>' : ''}
+    <section class="we-ai"><h3>✨ שלב 1: בחרו נושא</h3>
+      <p class="muted">בחרו נושא מהרעיונות או כתבו נושא משלכם. ה-AI ימלא את כל ההגדרות בשלב 2 (שם, סגנון, תבנית, כיתות, תחנות ועוד), אתם משנים מה שרוצים, ובסוף יוצרים את העולם.</p>
       <div class="we-row"><label style="flex:none;min-width:200px">💡 רעיונות לנושאים לפי מקצוע<select data-ideas-subj><option value="">בחרו מקצוע…</option></select></label>
-        <span class="muted" style="font-size:13px">לחיצה על נושא ממלאת אותו, ומסמנת את הכיתות והמקצוע</span></div>
+        <span class="muted" style="font-size:13px">לחיצה על נושא ממלאת את כל ההגדרות</span></div>
       <div class="we-chips" data-ideas></div>
-      <textarea data-ai="topic" rows="2" placeholder="לדוגמה: מחזור המים, השברים, ירושלים בימי בית שני, חרקים, מערכת השמש"></textarea>
-      <div class="we-pick"><span>כיתות (אפשר כמה):</span>${GRADES.map(x => `<label class="chk"><input type="checkbox" data-grade="${x}" ${(W.grades || ['ה']).includes(x) ? 'checked' : ''}>${x}׳</label>`).join('')}</div>
-      <div class="we-pick"><span>מקצועות (אפשר כמה):</span>${SUBJECTS.map(x => `<label class="chk"><input type="checkbox" data-subj="${esc(x)}" ${(W.subjects || []).includes(x) ? 'checked' : ''}>${esc(x)}</label>`).join('')}</div>
-      <div class="we-row"><label class="chk" style="flex:none"><input type="checkbox" data-ai="imgs" checked> 🖼 ליצור תמונת AI לכל תחנה</label></div>
-      <div class="we-row"><label>סגנון<select data-ai="style"><option value="">AI יבחר</option>${opt(WSTYLES)}</select></label>
-        <label>תחנות<select data-ai="items">${[4, 5, 6, 7, 8].map(x => `<option ${x === 6 ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
-        <label>שאלות<select data-ai="quiz">${[6, 8, 10].map(x => `<option ${x === 8 ? 'selected' : ''}>${x}</option>`).join('')}</select></label></div>
-      <input data-ai="notes" placeholder="הערות למורה ל-AI (לא חובה): לדוגמה, להתמקד במושגים מהספר, לשלב הומור">
-      <div class="we-row"><button type="button" class="btn primary" data-go="create">✨ צרו לי עולם</button><span class="muted" data-st></span></div>
+      <textarea data-ai="topic" rows="2" placeholder="לדוגמה: מחזור המים, השברים, ירושלים בימי בית שני, חרקים, מערכת השמש">${esc(c ? W.title : '')}</textarea>
+      <div class="we-row"><button type="button" class="btn primary" data-go="plan">🪄 מלאו לי את כל ההגדרות</button><span class="muted" data-st></span></div>
     </section>
+    <section class="we-plan" data-plan></section>
+    ${c ? '</details>' : ''}
     <div data-form></div></div>`,
     onOk: async f => {
+      if (form.hidden) throw new Error('צרו קודם את העולם (בסוף שלב 2), או לחצו "עריכה ידנית"');
       sync(); ord();
       const qa = worldQA(W); showQA(qa);
       if (qa.err.length) throw new Error(qa.err[0]);
@@ -2461,7 +2599,38 @@ function worldEditor(c){
       if (!c && school_id && r?.id) await api.setAllowed(school_id, r.id, true);
       await refresh(); toast('העולם נשמר בספרייה, ואפשר לשלוח אותו למשקפות');
     }});
-  const root = mm.el, form = root.querySelector('[data-form]'), status = root.querySelector('[data-st]');
+  const root = mm.el, form = root.querySelector('[data-form]'), planBox = root.querySelector('[data-plan]');
+  const status = {set textContent(t){ root.querySelectorAll('[data-st]').forEach(x => x.textContent = t); }};
+  if (!c) form.hidden = true;
+  // הגדרות העולם לפני היצירה (שלב 2): ה-AI ממלא, המורה משנה, ובסוף "צרו את העולם"
+  const P = {title: c ? W.title : '', icon: c ? W.icon : '', style: c ? W.style : '', layout: c ? (W.layout || '') : '', grades: [...(W.grades || ['ה'])], subjects: [...(W.subjects || [])],
+    items: c ? W.items.map(i => ({name: i.name, icon: i.icon, model: String(i.model || '').split(':')[0]})) : [], count: 6, quiz: 8, level: 'normal', notes: '', imgs: true};
+  const modelOpts = v => `<option value="">🙂 AI יבחר / הסמל בגדול</option>` + Object.entries(WMODEL_NAMES).map(([k, n]) => `<option value="${k}" ${k === v ? 'selected' : ''}>🧊 ${n}</option>`).join('');
+  const drawPlan = () => { planBox.innerHTML = `<h3>⚙️ שלב 2: הגדרות העולם <span class="muted" style="font-weight:400;font-size:13px">(אפשר לשנות כל דבר)</span></h3>
+      <div class="we-row"><label style="flex:3">שם העולם<input data-p="title" value="${esc(P.title)}" placeholder="ה-AI יציע שם"></label>
+        <label style="flex:1">סמל<input data-p="icon" value="${esc(P.icon)}" placeholder="✨"></label>
+        <label style="flex:2">סגנון (מראה, מוזיקה ונוף)<select data-p="style"><option value="">AI יבחר</option>${opt(WSTYLES, P.style)}</select></label>
+        <label style="flex:2">תבנית (סידור התחנות ואפקטים)<select data-p="layout"><option value="">AI יבחר</option>${opt(WLAYOUTS, P.layout)}</select></label></div>
+      <div class="we-pick"><span>כיתות (אפשר כמה):</span>${GRADES.map(x => `<label class="chk"><input type="checkbox" data-grade="${x}" ${P.grades.includes(x) ? 'checked' : ''}>${x}׳</label>`).join('')}</div>
+      <div class="we-pick"><span>מקצועות (אפשר כמה):</span>${SUBJECTS.map(x => `<label class="chk"><input type="checkbox" data-subj="${esc(x)}" ${P.subjects.includes(x) ? 'checked' : ''}>${esc(x)}</label>`).join('')}</div>
+      <label>📍 תחנות בעולם ${P.items.length ? `(${P.items.length})` : ''}</label>
+      ${P.items.length ? P.items.map((it, i) => `<div class="we-row" data-pitem="${i}"><input data-f="icon" value="${esc(it.icon || '')}" style="width:56px;flex:none;text-align:center;font-size:20px">
+          <input data-f="name" value="${esc(it.name)}" placeholder="שם התחנה" style="flex:2"><select data-f="model" style="flex:1" title="הדגם התלת-ממדי">${modelOpts(it.model)}</select>
+          <button type="button" class="btn sm danger" data-pdel="${i}" title="הסרת התחנה">✕</button></div>`).join('')
+        : `<div class="we-row"><span class="muted">ה-AI יבחר</span><select data-p="count" style="width:auto">${[4, 5, 6, 7, 8].map(x => `<option ${x === P.count ? 'selected' : ''}>${x}</option>`).join('')}</select><span class="muted">תחנות, או הוסיפו בעצמכם</span></div>`}
+      <div class="we-row"><button type="button" class="btn sm" data-padd>+ תחנה</button></div>
+      <div class="we-row"><label>שאלות בחידון<select data-p="quiz">${[6, 8, 10].map(x => `<option ${x === P.quiz ? 'selected' : ''}>${x}</option>`).join('')}</select></label>
+        <label>רמת השפה והאתגר<select data-p="level">${[['easy', 'פשוטה (לצעירים)'], ['normal', 'רגילה לכיתה'], ['hard', 'מאתגרת (למתקדמים)']].map(([k, n]) => `<option value="${k}" ${k === P.level ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="chk" style="flex:none;align-self:flex-end"><input type="checkbox" data-p="imgs" ${P.imgs ? 'checked' : ''}> 🖼 תמונת AI לכל תחנה</label></div>
+      <label>דגשים ל-AI (לא חובה)<input data-p="notes" value="${esc(P.notes)}" placeholder="לדוגמה: להתמקד במושגים מהספר, לשלב הומור, לקשר לחגים"></label>
+      <div class="we-create"><button type="button" class="btn primary" data-go="create">✨ צרו את העולם לפי ההגדרות</button>
+        ${c ? '' : '<button type="button" class="btn" data-go="manual">✍️ עריכה ידנית בלי AI</button>'}<span class="muted" data-st></span></div>`; };
+  const syncPlan = () => { const v = k => planBox.querySelector(`[data-p="${k}"]`);
+    P.title = v('title').value.trim(); P.icon = v('icon').value.trim(); P.style = v('style').value; P.layout = v('layout').value;
+    P.grades = [...planBox.querySelectorAll('[data-grade]:checked')].map(x => x.dataset.grade); P.subjects = [...planBox.querySelectorAll('[data-subj]:checked')].map(x => x.dataset.subj);
+    P.items = [...planBox.querySelectorAll('[data-pitem]')].map(r => ({icon: r.querySelector('[data-f=icon]').value.trim(), name: r.querySelector('[data-f=name]').value.trim(), model: r.querySelector('[data-f=model]').value}));
+    if (v('count')) P.count = +v('count').value; P.quiz = +v('quiz').value; P.level = v('level').value; P.notes = v('notes').value.trim(); P.imgs = v('imgs').checked; };
+  drawPlan();
   const sync = () => {
     const v = k => form.querySelector(`[data-w="${k}"]`)?.value ?? '';
     W.title = v('title').trim(); W.subtitle = v('subtitle').trim(); W.icon = v('icon').trim(); W.style = v('style'); W.layout = v('layout');
@@ -2470,8 +2639,7 @@ function worldEditor(c){
     W.items = [...form.querySelectorAll('[data-item]')].map(r => ({id: r.dataset.item, icon: r.querySelector('[data-f=icon]').value.trim() || '⭐', name: r.querySelector('[data-f=name]').value.trim(),
       model: (m => m && r.querySelector('[data-f=marg]').value.trim() ? m + ':' + r.querySelector('[data-f=marg]').value.trim() : m)(r.querySelector('[data-f=model]').value), color: r.querySelector('[data-f=color]').value, img: r.querySelector('[data-f=img]').value,
       facts: r.querySelector('[data-f=facts]').value.split('\n').map(s => s.trim()).filter(Boolean), fun: r.querySelector('[data-f=fun]').value.trim()})).filter(i => i.name);
-    W.grades = [...root.querySelectorAll('[data-grade]:checked')].map(x => x.dataset.grade);
-    W.subjects = [...root.querySelectorAll('[data-subj]:checked')].map(x => x.dataset.subj);
+    syncPlan(); W.grades = [...P.grades]; W.subjects = [...P.subjects];
     W.quiz = [...form.querySelectorAll('[data-q]')].map(r => ({q: r.querySelector('[data-f=q]').value.trim(), answer: r.querySelector('[data-f=a]').value})).filter(q => q.q);
   };
   const draw = () => { ord(); const itemOpts = a => W.items.map(i => `<option value="${i.id}" ${i.id === a ? 'selected' : ''}>${esc(i.icon)} ${esc(i.name)}</option>`).join('');
@@ -2529,15 +2697,31 @@ function worldEditor(c){
   ideasSel.onchange = () => { const l = IDEAS[ideasSel.value] || [];
     ideasBox.innerHTML = l.map((x, i) => `<button type="button" class="chip" data-idea="${i}" title="כיתות ${x.g.join(', ')}">${esc(x.t)} <span class="muted">${x.g.join('')}</span></button>`).join(''); };
   ideasBox.addEventListener('click', e => { const b = e.target.closest('[data-idea]'); if (!b) return; const x = IDEAS[ideasSel.value][+b.dataset.idea];
-    root.querySelector('[data-ai="topic"]').value = x.t;
-    root.querySelectorAll('[data-grade]').forEach(c => c.checked = x.g.includes(c.dataset.grade));
-    root.querySelectorAll('[data-subj]').forEach(c => { if (c.dataset.subj === ideasSel.value) c.checked = true; });
-    root.querySelector('[data-ai="notes"]').value = 'דגמים מתאימים לתחנות: ' + x.m.join(', ');
-    ideasBox.querySelectorAll('.chip').forEach(c => c.classList.toggle('brand', c === b)); });
+    root.querySelector('[data-ai="topic"]').value = x.t; syncPlan();
+    P.grades = [...x.g]; P.subjects = [ideasSel.value]; P.hintModels = x.m; drawPlan();
+    ideasBox.querySelectorAll('.chip').forEach(c => c.classList.toggle('brand', c === b)); plan(); });
   const ai = async body => {
     if (busy) return; busy = true; status.textContent = '⏳ ה-AI בונה את העולם… (עד חצי דקה)'; root.querySelectorAll('[data-go]').forEach(b => b.disabled = true);
-    try { const w = await api.worldAI(body); if (!w.layout) delete w.layout; Object.assign(W, w); draw(); showQA(worldQA(W)); status.textContent = '✓ מוכן! עברו על התוכן ועל בדיקת האיכות, ערכו ושמרו.';
-      if (body.topic && root.querySelector('[data-ai="imgs"]')?.checked) { busy = false; await images(); } }
+    try { const w = await api.worldAI(body); if (!w.layout) delete w.layout; Object.assign(W, w);
+      if (body.plan) { if (P.style) W.style = P.style; if (P.layout) W.layout = P.layout; if (P.title) W.title = P.title; if (P.icon) W.icon = P.icon; W.grades = [...P.grades]; W.subjects = [...P.subjects]; }
+      const first = form.hidden; form.hidden = false; draw(); showQA(worldQA(W)); status.textContent = '✓ העולם מוכן! עברו על התוכן למטה, ערכו ושמרו.';
+      if (first) form.scrollIntoView({behavior: 'smooth', block: 'start'});
+      if (body.plan && P.imgs) { busy = false; await images(); } }
+    catch (e) { status.textContent = '✕ ' + e.message; }
+    finally { busy = false; root.querySelectorAll('[data-go]').forEach(b => b.disabled = false); }
+  };
+  const usedLayouts = () => (st.data?.content || []).filter(x => x.type === 'world' && x.id !== c?.id).map(x => x.world?.layout || WLAYOUT_BY_STYLE[x.world?.style]).filter(Boolean);
+  // שלב 2: ה-AI מציע את כל ההגדרות לפי הנושא, ומשאיר למורה לשנות
+  const plan = async () => {
+    const topic = root.querySelector('[data-ai="topic"]').value.trim(); if (!topic) return toast('כתבו נושא או בחרו רעיון', true);
+    if (busy) return; busy = true; syncPlan(); status.textContent = '⏳ ה-AI ממלא את ההגדרות…'; root.querySelectorAll('[data-go]').forEach(b => b.disabled = true);
+    try { const r = await api.worldPlan({topic, grades: P.grades, subjects: P.subjects, subjectList: SUBJECTS, usedLayouts: usedLayouts(), notes: P.hintModels ? 'דגמים מתאימים: ' + P.hintModels.join(', ') : ''});
+      Object.assign(P, {title: r.title || P.title, icon: r.icon || P.icon, style: WSTYLES[r.style] ? r.style : P.style, layout: WLAYOUTS[r.layout] ? r.layout : P.layout,
+        grades: r.grades?.length ? r.grades.filter(g => GRADES.includes(g)) : P.grades, subjects: r.subjects?.length ? r.subjects.filter(x => SUBJECTS.includes(x)) : P.subjects,
+        items: (r.items || []).map(i => ({name: i.name, icon: i.icon, model: WMODEL_NAMES[String(i.model || '').split(':')[0]] ? String(i.model).split(':')[0] : ''})),
+        quiz: [6, 8, 10].includes(r.quiz) ? r.quiz : P.quiz, level: ['easy', 'normal', 'hard'].includes(r.level) ? r.level : P.level, notes: r.notes || P.notes});
+      if (!P.grades.length) P.grades = ['ה']; drawPlan(); status.textContent = '✓ ההגדרות מולאו. שנו מה שרוצים ולחצו "צרו את העולם".';
+      planBox.scrollIntoView({behavior: 'smooth', block: 'start'}); }
     catch (e) { status.textContent = '✕ ' + e.message; }
     finally { busy = false; root.querySelectorAll('[data-go]').forEach(b => b.disabled = false); }
   };
@@ -2554,10 +2738,20 @@ function worldEditor(c){
   root.addEventListener('click', e => {
     const t = e.target.closest('button'); if (!t) return;
     const val = k => root.querySelector(`[data-ai="${k}"]`)?.value || '';
-    if (t.dataset.go === 'create') { if (!val('topic').trim()) return toast('כתבו נושא לעולם', true);
-      const grades = [...root.querySelectorAll('[data-grade]:checked')].map(x => x.dataset.grade), subjects = [...root.querySelectorAll('[data-subj]:checked')].map(x => x.dataset.subj);
-      if (!grades.length) return toast('בחרו לפחות כיתה אחת', true);
-      return ai({topic: val('topic'), grades, subjects, style: val('style'), items: +val('items'), quiz: +val('quiz'), notes: (val('notes') + ' ' + WORLD_SPEC_HINT).trim().slice(0, 390)}); }
+    if (t.dataset.go === 'plan') return plan();
+    if (t.dataset.go === 'create') { syncPlan(); const topic = val('topic').trim() || P.title;
+      if (!topic) return toast('כתבו נושא בשלב 1', true);
+      if (!P.grades.length) return toast('בחרו לפחות כיתה אחת', true);
+      const level = {easy: 'שפה פשוטה מאוד ומשפטים קצרים, לילדים צעירים.', normal: '', hard: 'רמה מאתגרת: עובדות מעמיקות ושאלות חשיבה.'}[P.level] || '';
+      const items = P.items.filter(i => i.name);
+      return ai({topic, grades: P.grades, subjects: P.subjects, style: P.style, usedLayouts: usedLayouts(), items: items.length || P.count, quiz: P.quiz,
+        plan: {title: P.title, icon: P.icon, style: P.style, layout: P.layout, items},
+        notes: [P.notes, level, P.hintModels && !items.length ? 'דגמים מתאימים לתחנות: ' + P.hintModels.join(', ') : '', WORLD_SPEC_HINT].filter(Boolean).join(' ').slice(0, 390)}); }
+    if (t.dataset.go === 'manual') { syncPlan(); if (P.title) W.title = P.title; if (P.icon) W.icon = P.icon; if (P.style) W.style = P.style; W.layout = P.layout;
+      if (P.items.some(i => i.name)) W.items = P.items.filter(i => i.name).map((i, k) => ({id: '', icon: i.icon || '⭐', name: i.name, model: i.model, color: ['#ff7a1a', '#4da3ff', '#2fd27a', '#ffc53d', '#ff5a8a', '#c77dff'][k % 6], facts: [], fun: ''}));
+      W.quiz = []; form.hidden = false; draw(); form.scrollIntoView({behavior: 'smooth', block: 'start'}); return; }
+    if ('padd' in t.dataset) { syncPlan(); P.items.push({icon: '⭐', name: '', model: ''}); drawPlan(); return; }
+    if (t.dataset.pdel) { syncPlan(); P.items.splice(+t.dataset.pdel, 1); drawPlan(); return; }
     if (t.dataset.go === 'moreq') { sync(); if (W.items.length < 2) return toast('צריך קודם תחנות', true);
       return ai({world: W, instruction: `הוסיפו ${val('moreq')} שאלות חדשות לחידון, שונות מהשאלות הקיימות, ושמרו על כל השאלות הקיימות. אל תשנו את התחנות.`}); }
     if (t.dataset.go === 'imgs') { sync(); return images(); }

@@ -24,7 +24,7 @@ const STYLES = ["space", "body", "lab", "workshop", "ocean", "desert", "jungle",
 // 3D models the VR app can draw (see WMODELS in index.html). "name" or "name:#rrggbb" or "fraction:k/n".
 // Fallback catalog (key only); the app normally sends the full catalog with Hebrew names.
 const MODELS: Record<string, string> = Object.fromEntries("tree olive palm wheat barley grapes fruit pomegranate fig flower mountain snowpeak sea saltsea coast dunes crater volcano cloud sun drop planet house city temple theater castle medal shield scroll book clock robot heart fraction cat dog lion elephant horse cow fish bird butterfly rocket moon earth star telescope brain lungs tooth eye bone hand atom magnet bulb flask microscope battery gear seedling leaf mushroom cactus snowflake rainbow lightning windturbine solarpanel factory globe compass map river island lighthouse bridge pyramid tent well wall ship crown menorah column drum guitar piano note palette ball soccer trophy car bus train plane bicycle rabbit turtle frog penguin bee ant ladybug snail whale dolphin snake owl chicken camel giraffe fox letter number solid ruler scale coins pencil computer".split(" ").map((k) => [k, k]));
-const LAYOUTS = ["arc", "orbit", "path", "islands", "gallery", "bubbles", "hub", "stage", "market", "portals"];
+const LAYOUTS = ["arc", "orbit", "path", "islands", "gallery", "bubbles", "hub", "stage", "market", "portals", "spiral", "timeline"];
 // The app sends its current model catalog ({key: Hebrew name}), so new models need no redeploy here.
 let CAT: Record<string, string> = MODELS;
 const okModel = (m: unknown) => { const [n, ...r] = String(m ?? "").split(":"), a = r.join(":"); if (!CAT[n]) return "";
@@ -51,7 +51,7 @@ const str = (v: unknown, n: number) => String(v ?? "").replace(/[*|<>`]/g, "").r
 const FORMAT = () => `Return ONLY JSON in this exact shape:
 {"title": string (max 40 chars), "subtitle": string (instruction to the child, max 60),
  "icon": one emoji, "style": one of ${JSON.stringify(STYLES)},
- "layout": one of ${JSON.stringify(LAYOUTS)} (arc=exhibition pedestals, orbit=stations floating around the kids, path=numbered trail for sequences/timelines, islands=floating islands, gallery=museum room (max 6 stations), bubbles=floating bubbles, hub=mind map, stage=rotating stage, market=market stalls, portals=magic gates),
+ "layout": one of ${JSON.stringify(LAYOUTS)} (arc=exhibition pedestals, orbit=stations floating around the kids, path=numbered trail for sequences/timelines, islands=floating islands, gallery=museum room (max 6 stations), bubbles=floating bubbles, hub=mind map, stage=rotating stage, market=market stalls, portals=magic gates, spiral=rising spiral steps for growing levels/stages, timeline=straight numbered time line for history or ordered processes),
  "lines": [4 short dramatic opening lines for a cinematic intro, max 45 chars each],
  "welcome": string (narrator welcome, 1-2 sentences, tells the kids what to do),
  "badge": string (badge the class wins at the end, plural, 2-3 words, e.g. "חוקרי החלל"),
@@ -87,6 +87,8 @@ Deno.serve(async (req) => {
   if (b.image) return drawImage(key, b.image);
   CAT = { ...MODELS };
   if (b.models && typeof b.models === "object") for (const [k, v] of Object.entries(b.models).slice(0, 300)) if (/^[a-z0-9]{2,20}$/.test(k) && typeof v === "string") CAT[k] = str(v, 40);
+  const VARIETY = Array.isArray(b.usedLayouts) && b.usedLayouts.length ? `Variety: other worlds already use these layouts (count = how often): ${JSON.stringify(b.usedLayouts.filter((x: unknown) => LAYOUTS.includes(x as string)).slice(0, 60).reduce((m: Record<string, number>, x: string) => (m[x] = (m[x] || 0) + 1, m), {}))}. Prefer a layout that fits the topic and is used less, so each world feels different.` : "";
+  if (b.plan === true) return planWorld(key, b, VARIETY);
   let prompt: string;
   if (b.world && b.instruction) {
     // improve / extend an existing world, keeping item order so the quiz answers stay valid
@@ -105,6 +107,8 @@ ${FORMAT()}`;
 Topic: ${topic}. Grades: ${(Array.isArray(b.grades) ? b.grades : [b.grade]).map((g: unknown) => str(g, 4)).filter(Boolean).join(", ") || "ה"} (write so all these grades understand; if several, aim at the middle and keep it simple). Subjects: ${(Array.isArray(b.subjects) ? b.subjects : [b.subject]).map((g: unknown) => str(g, 30)).filter(Boolean).join(", ") || "general"} (connect the subjects when there are several). ${STYLES.includes(b.style) ? `Use style "${b.style}".` : "Pick the best style."}
 Exactly ${n} items (stations the kids click in the 3D world, each a key concept of the topic) and exactly ${nq} quiz questions.
 Teacher notes: ${str(b.notes, 400) || "none"}
+${VARIETY}
+${b.plan && typeof b.plan === "object" ? `The teacher already chose these settings. Follow them exactly:${b.plan.title ? ` title "${str(b.plan.title, 50)}",` : ""}${b.plan.icon ? ` icon ${str(b.plan.icon, 4)},` : ""}${STYLES.includes(b.plan.style) ? ` style "${b.plan.style}",` : ""}${LAYOUTS.includes(b.plan.layout) ? ` layout "${b.plan.layout}",` : ""}${Array.isArray(b.plan.items) && b.plan.items.length ? ` and EXACTLY these stations in this order (keep each name; write facts for each): ${JSON.stringify(b.plan.items.slice(0, 10).map((i: any) => ({ name: str(i?.name, 30), icon: str(i?.icon, 4), model: CAT[String(i?.model || "").split(":")[0]] ? i.model : "" })))}` : ""}.` : ""}
 ${RULES}
 ${FORMAT()}`;
   }
@@ -115,11 +119,42 @@ ${FORMAT()}`;
   let w: any; try { w = JSON.parse(text.replace(/^```json|```$/g, "")); } catch { await logErr("world: AI returned invalid JSON", { text: text.slice(0, 1500), finish: data.candidates?.[0]?.finishReason }); return json({ error: "bad_ai_json", message: "ה-AI החזיר תשובה לא תקינה. נסו שוב" }, 502); }
   const world: any = clean(w);
   if (!world.items.length) { await logErr("world: empty world", { text: text.slice(0, 1500) }); return json({ error: "empty_world", message: "ה-AI לא החזיר תחנות. נסו לנסח את הנושא אחרת" }, 502); }
+  if (b.plan && typeof b.plan === "object" && !b.world) { const P = b.plan;
+    if (STYLES.includes(P.style)) world.style = P.style; if (LAYOUTS.includes(P.layout)) world.layout = P.layout;
+    if (P.title) world.title = str(P.title, 50); if (P.icon) world.icon = str(P.icon, 4);
+    (Array.isArray(P.items) ? P.items : []).forEach((pi: any, i: number) => { const it = world.items[i]; if (!it || !pi?.name) return;
+      it.name = str(pi.name, 30); if (pi.icon) it.icon = str(pi.icon, 4); if (pi.model && okModel(pi.model)) it.model = okModel(pi.model); }); }
   if (b.world) { const old = clean(b.world); world.items.forEach((it: any, i: number) => { if (old.items[i] && old.items[i].name === it.name) it.img = old.items[i].img; });
     world.grades = old.grades; world.subjects = old.subjects; if (old.layout) world.layout = old.layout; }
   else { world.grades = (Array.isArray(b.grades) ? b.grades : []).map((g: unknown) => str(g, 4)).filter(Boolean); world.subjects = (Array.isArray(b.subjects) ? b.subjects : []).map((g: unknown) => str(g, 30)).filter(Boolean); }
   return json({ world });
 });
+
+// Step 2 of the editor: suggest all settings for a topic; the teacher edits them and then creates the world.
+async function planWorld(key: string, b: any, variety: string) {
+  const topic = str(b.topic, 300); if (!topic) return json({ error: "no_topic" }, 400);
+  const subj = (Array.isArray(b.subjectList) ? b.subjectList : []).map((x: unknown) => str(x, 30)).filter(Boolean).slice(0, 20);
+  const prompt = `You are an expert Israeli teacher and VR game designer. A teacher wants a VR learning world about: "${topic}".
+Grades already marked: ${(Array.isArray(b.grades) ? b.grades : []).map((g: unknown) => str(g, 4)).join(", ") || "none"}. Subjects marked: ${(Array.isArray(b.subjects) ? b.subjects : []).map((g: unknown) => str(g, 30)).join(", ") || "none"}.
+Teacher notes: ${str(b.notes, 300) || "none"}
+${variety}
+Suggest the best settings. Return ONLY JSON:
+{"title": Hebrew title (max 40), "icon": one emoji, "style": one of ${JSON.stringify(STYLES)}, "layout": one of ${JSON.stringify(LAYOUTS)} (arc=exhibition pedestals, orbit=stations floating around the kids, path=numbered trail, islands=floating islands, gallery=museum room (max 6), bubbles=floating bubbles, hub=mind map of one idea, stage=rotating stage, market=market stalls, portals=magic gates, spiral=rising spiral steps for levels/stages, timeline=numbered time line for history or ordered processes),
+ "grades": recommended grades from ["א","ב","ג","ד","ה","ו","ז","ח"] (1-3, keep the marked ones if they fit), "subjects": 1-2 from ${JSON.stringify(subj)},
+ "items": [5-7 stations, each a key concept that can be SHOWN as a real thing: {"name": Hebrew (max 30), "icon": one emoji of the thing itself, "model": a 3D model key from ${JSON.stringify(CAT)} that truly looks like the thing, or ""}],
+ "quiz": 6 or 8 or 10, "level": "easy" | "normal" | "hard" (by the grades), "notes": short Hebrew focus for the content (max 120 chars)}
+${RULES}`;
+  const r = await gem(key, MODELS_TEXT, "GEMINI_WORLD_MODEL", { contents: [{ parts: [{ text: prompt }] }], generationConfig: { responseMimeType: "application/json", temperature: 0.8 } });
+  if (!r.ok) { const body = (await r.text()).slice(0, 2000); const msg = why(r.status, body); await logErr("plan: " + msg, { status: r.status, body, topic }); return json({ error: "ai_failed", message: msg, status: r.status }, 502); }
+  const data = await r.json(); const text = (data.candidates?.[0]?.content?.parts || []).map((p: any) => p.text || "").join("");
+  let w: any; try { w = JSON.parse(text.replace(/^```json|```$/g, "")); } catch { await logErr("plan: invalid JSON", { text: text.slice(0, 1500) }); return json({ error: "bad_ai_json", message: "ה-AI החזיר תשובה לא תקינה. נסו שוב" }, 502); }
+  const plan = { title: str(w?.title, 50), icon: str(w?.icon, 4), style: STYLES.includes(w?.style) ? w.style : "", layout: LAYOUTS.includes(w?.layout) ? w.layout : "",
+    grades: (Array.isArray(w?.grades) ? w.grades : []).map((g: unknown) => str(g, 2)).filter((g: string) => "אבגדהוזח".includes(g) && g).slice(0, 8),
+    subjects: (Array.isArray(w?.subjects) ? w.subjects : []).map((g: unknown) => str(g, 30)).filter((g: string) => subj.includes(g)).slice(0, 3),
+    items: (Array.isArray(w?.items) ? w.items : []).slice(0, 8).map((i: any) => ({ name: str(i?.name, 30), icon: str(i?.icon, 4) || "⭐", model: okModel(i?.model).split(":")[0] })).filter((i: any) => i.name),
+    quiz: [6, 8, 10].includes(Number(w?.quiz)) ? Number(w.quiz) : 8, level: ["easy", "normal", "hard"].includes(w?.level) ? w.level : "normal", notes: str(w?.notes, 160) };
+  return json({ plan });
+}
 
 // One illustration per station: bright, friendly, no text, stored once in Storage.
 async function drawImage(key: string, im: any) {
