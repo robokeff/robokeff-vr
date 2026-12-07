@@ -37,11 +37,11 @@ async function gemini(key: string, text: string, voice: string, tries = 2): Prom
     }),
   });
   if ((r.status === 429 || r.status >= 500) && tries > 1) { await new Promise((ok) => setTimeout(ok, 2500)); return gemini(key, text, voice, tries - 1); }
-  if (!r.ok) throw new Error(`gemini ${r.status}: ${(await r.text()).slice(0, 200)}`);
+  if (!r.ok) throw new Error(`gemini ${r.status}: ${(await r.text()).slice(0, 600)}`);
   const data = await r.json();
   const part = (data.candidates?.[0]?.content?.parts || []).find((p: any) => p.inlineData?.data || p.inline_data?.data);
   const inline = part?.inlineData || part?.inline_data;
-  if (!inline) throw new Error("gemini: no audio");
+  if (!inline) throw new Error("gemini: no audio " + JSON.stringify(data).slice(0, 300));
   const rate = Number(/rate=(\d+)/.exec(inline.mimeType || inline.mime_type || "")?.[1]) || 24000;
   return { bytes: pcmToWav(b64(inline.data), rate), type: "audio/wav" };
 }
