@@ -344,7 +344,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261208121559'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261208124551'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -957,11 +957,11 @@ function registerFace(){
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
 async function buildShowcase(el, cfg, key){
-  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky(); registerXR();
+  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky(); registerXR(); registerGfx();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
   // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
-  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: hand-tracking, local-floor" rk-xr cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows
+  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: hand-tracking, local-floor" rk-xr ${cfg.envmap ? `rk-env="src: ${cfg.envmap}; intensity: ${cfg.envInt || 0.9}"` : ''} cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows
       renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" ${cfg.fog ? `fog="type: exponential; color: ${cfg.fog}; density: 0.028"` : ''}>
     ${cfg.env}
     <a-plane class="clickable rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
@@ -2192,6 +2192,78 @@ Object.assign(WMODELS, {
 WMODEL_NAMES.barley = 'שעורה';
 
 // ---------- תנועה בעולם: טלפורט בלחיצה על הרצפה, ג'ויסטיק, סיבוב בקפיצות, מקלדת; ותאורה עם צללים ----------
+// ---------- גרפיקה: תאורת סביבה אמיתית (HDRI של Poly Haven, CC0) ורצפות עם טקסטורה ותבליט ----------
+const WENV = {forest: 'forest', jungle: 'park', desert: 'sky', ocean: 'sky', arctic: 'sky', volcano: 'sunset', ancient: 'venice',
+  space: 'night', body: 'studio', lab: 'lab', workshop: 'workshop', story: 'dawn'};
+const WENV_INT = {story: 0.55, arctic: 0.75, desert: 0.8, space: 1.1};
+const WGROUND = {forest: 'grass', jungle: 'moss', desert: 'sand', ocean: 'seabed', arctic: 'snow', volcano: 'basalt', ancient: 'paving',
+  space: 'regolith', body: 'tissue', lab: 'tiles', workshop: 'plates', story: 'meadow'};
+// רעש חלק שחוזר על עצמו (כדי שהטקסטורה תתחבר בלי תפרים)
+function tileNoise(N, cells, seed){ const R = MRND(seed), g = Array.from({length: cells * cells}, () => R()), sm = t => t * t * (3 - 2 * t), out = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const fx = x / N * cells, fy = y / N * cells, x0 = Math.floor(fx), y0 = Math.floor(fy), tx = sm(fx - x0), ty = sm(fy - y0);
+    const v = (i, j) => g[((j % cells) * cells) + (i % cells)], a = v(x0, y0), b = v(x0 + 1, y0), c = v(x0, y0 + 1), d = v(x0 + 1, y0 + 1);
+    out[y * N + x] = (a + (b - a) * tx) + ((c + (d - c) * tx) - (a + (b - a) * tx)) * ty; } return out; }
+function fbm(N, seed, base = 4, oct = 5){ const out = new Float32Array(N * N); let amp = 1, tot = 0;
+  for (let o = 0; o < oct; o++) { const n = tileNoise(N, base << o, seed + o * 17); for (let i = 0; i < out.length; i++) out[i] += n[i] * amp; tot += amp; amp *= 0.5; }
+  for (let i = 0; i < out.length; i++) out[i] /= tot; return out; }
+const GROUND_CACHE = new Map();
+function makeGround(kind, color){
+  const key = kind + color; if (GROUND_CACHE.has(key)) return GROUND_CACHE.get(key);
+  const N = 256, h = fbm(N, kind.length * 31 + 7), fine = fbm(N, 99, 32, 2), col = new Float32Array(N * N * 3), hgt = new Float32Array(N * N);
+  const base = new THREE.Color(color), hsl = {}; base.getHSL(hsl);
+  const C = (dl, ds = 0, dh = 0) => new THREE.Color().setHSL((hsl.h + dh + 1) % 1, Math.min(1, Math.max(0, hsl.s + ds)), Math.min(0.95, Math.max(0.03, hsl.l + dl)));
+  let lo = C(-0.12), hi = C(0.1), acc = null, rough = 0.95;
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, n = h[i], f = fine[i]; let v = n, a = 0;
+    switch (kind) {
+      case 'grass': case 'moss': case 'meadow': v = n * 0.6 + f * 0.4; if (f > 0.7) a = kind === 'meadow' && f > 0.82 ? 2 : 1; break;      // גבעולים ופרחים
+      case 'sand': case 'seabed': v = n * 0.5 + (Math.sin((x + n * 60) / N * Math.PI * 14) * 0.5 + 0.5) * 0.35 + f * 0.15; rough = 1; break; // אדוות חול
+      case 'snow': v = n * 0.7 + f * 0.3; if (f > 0.86) a = 1; rough = 0.6; break;                                                         // נצנוצים
+      case 'basalt': { const c = Math.abs(n - 0.5); v = 0.3 + f * 0.4; if (c < 0.018) { a = 1; v = 0; } rough = 0.9; break; }               // סדקי לבה
+      case 'regolith': v = n * 0.5 + f * 0.5; break;
+      case 'tissue': { const c = tileNoise(N, 12, 5)[i]; v = 0.5 + Math.sin(c * 30) * 0.25 + f * 0.25; rough = 0.45; break; }
+      case 'paving': case 'tiles': case 'plates': { const T = kind === 'tiles' ? 32 : kind === 'plates' ? 64 : 43, off = kind === 'paving' && Math.floor(y / T) % 2 ? T / 2 : 0,
+          gx = (x + off) % T, gy = y % T, edge = Math.min(gx, gy, T - gx, T - gy), seam = kind === 'plates' ? 1.5 : 2;
+        v = edge < seam ? 0.05 : 0.55 + (n - 0.5) * (kind === 'tiles' ? 0.15 : 0.6) + f * 0.15;
+        if (kind === 'plates' && Math.hypot(gx - 6, gy - 6) < 2.2) v = 0.95; rough = kind === 'tiles' ? 0.35 : kind === 'plates' ? 0.5 : 0.85; break; }
+    }
+    hgt[i] = v; const c = lo.clone().lerp(hi, Math.min(1, Math.max(0, v)));
+    if (a === 1) c.lerp(kind === 'basalt' ? new THREE.Color('#ff6a1a') : kind === 'snow' ? new THREE.Color('#ffffff') : C(0.12, 0.08), kind === 'basalt' ? 1 : 0.6);
+    if (a === 2) c.set(['#ffd166', '#ff8fab', '#bde0fe', '#ffffff'][(x * 7 + y * 13) % 4]);
+    col.set([c.r, c.g, c.b], i * 3); }
+  const mk = () => { const cv = document.createElement('canvas'); cv.width = cv.height = N; return cv; };
+  const cm = mk(), cn = mk(), gm = cm.getContext('2d'), gn = cn.getContext('2d'), im = gm.createImageData(N, N), inn = gn.createImageData(N, N);
+  const lin2s = v => Math.round(255 * Math.min(1, Math.max(0, v <= 0.0031308 ? v * 12.92 : 1.055 * Math.pow(v, 1 / 2.4) - 0.055)));
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, H = (xx, yy) => hgt[((yy + N) % N) * N + ((xx + N) % N)];
+    im.data.set([lin2s(col[i * 3]), lin2s(col[i * 3 + 1]), lin2s(col[i * 3 + 2]), 255], i * 4);
+    const s = kind === 'tiles' || kind === 'plates' || kind === 'paving' ? 3 : 4, dx = (H(x - 1, y) - H(x + 1, y)) * s, dy = (H(x, y - 1) - H(x, y + 1)) * s, l = Math.hypot(dx, dy, 1);
+    inn.data.set([Math.round((dx / l * 0.5 + 0.5) * 255), Math.round((dy / l * 0.5 + 0.5) * 255), Math.round((1 / l * 0.5 + 0.5) * 255), 255], i * 4); }
+  gm.putImageData(im, 0, 0); gn.putImageData(inn, 0, 0);
+  const tex = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; if (srgb) t.colorSpace = THREE.SRGBColorSpace; return t; };
+  const out = {map: tex(cm, true), normalMap: tex(cn, false), rough, glow: kind === 'basalt'}; GROUND_CACHE.set(key, out); return out;
+}
+function registerGfx(){
+  if (AFRAME.components['rk-ground']) return;
+  AFRAME.registerComponent('rk-ground', {schema: {kind: {default: 'grass'}, color: {default: '#4a7a3a'}, repeat: {default: 6}},
+    init(){ const set = () => { const m = this.el.getObject3D('mesh'); if (!m) return setTimeout(set, 60);
+      const g = makeGround(this.data.kind, this.data.color), r = this.data.repeat;
+      const map = g.map.clone(), nm = g.normalMap.clone(); [map, nm].forEach(t => { t.repeat.set(r, r); t.needsUpdate = true; });
+      const mat = new THREE.MeshStandardMaterial({map, normalMap: nm, normalScale: new THREE.Vector2(0.9, 0.9), roughness: g.rough, metalness: this.data.kind === 'plates' ? 0.35 : 0});
+      if (g.glow) { mat.emissive = new THREE.Color('#ff5a1a'); mat.emissiveMap = map; mat.emissiveIntensity = 0.25; }
+      m.material.dispose?.(); m.material = mat; m.receiveShadow = true; }; set(); }});
+  // תאורת סביבה: PNG בקידוד RGBM → טקסטורה בדיוק גבוה → PMREM → scene.environment (השתקפויות ואור רך בכל הדגמים)
+  AFRAME.registerComponent('rk-env', {schema: {src: {default: ''}, intensity: {default: 0.9}},
+    init(){ const sc = this.el, go = () => { const img = new Image(); img.onload = () => { try {
+        const W = img.width, H = img.height, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d'); g.drawImage(img, 0, 0);
+        const px = g.getImageData(0, 0, W, H).data, half = new Uint16Array(W * H * 4), toH = THREE.DataUtils.toHalfFloat;
+        for (let i = 0; i < W * H; i++) { const M = px[i * 4 + 3] / 255; for (let c = 0; c < 3; c++) { const s = px[i * 4 + c] / 255 * M; half[i * 4 + c] = toH(s * s * 16); } half[i * 4 + 3] = toH(1); }
+        const t = new THREE.DataTexture(half, W, H, THREE.RGBAFormat, THREE.HalfFloatType); t.mapping = THREE.EquirectangularReflectionMapping;
+        t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+        const pm = new THREE.PMREMGenerator(sc.renderer), rt = pm.fromEquirectangular(t); pm.dispose(); t.dispose();
+        sc.object3D.environment = rt.texture; if ('environmentIntensity' in sc.object3D) sc.object3D.environmentIntensity = this.data.intensity; this.rt = rt;
+      } catch (e) { console.warn('rk-env', e); } }; img.src = this.data.src; };
+      sc.renderer ? go() : sc.addEventListener('renderstart', go, {once: true}); },
+    remove(){ if (this.el.object3D.environment === this.rt?.texture) this.el.object3D.environment = null; this.rt?.dispose(); }});
+}
 // ---------- יתרונות המשקפת: תפיסה ביד, ידיים בלי בקרים, רטט, מציאות מעורבת וקול מרחבי ----------
 function registerXR(){
   if (AFRAME.components['rk-xr']) return;
@@ -2655,9 +2727,10 @@ function registerWorld(key, w){
     title: w.title, subtitle: w.subtitle || 'כוונו ולחצו על כל תחנה כדי ללמוד עליה', hintTitle: 'בחרו תחנה', hint: 'כוונו את הבקר ולחצו',
     titlePos: '0 3.75 -3.8', infoPos: '0 2.3 -2.7', quizPos: '0 0.95 -1.35', fog: w.style === 'space' ? '' : shade(S.sky, 1.45),
     env: `<a-entity hide-on-enter-ar><a-sky color="${S.sky}" material="fog:false" rk-sky="top: ${shade(S.sky, 0.45)}; mid: ${shade(S.sky, w.style === 'space' ? 1.6 : 1.45)}; bottom: ${shade(S.floor, 0.85)}"></a-sky>${stars}
-      <a-circle rotation="-90 0 0" radius="40" position="0 -0.02 0" color="${shade(S.floor, 0.88)}" material="roughness:1"></a-circle><a-circle rotation="-90 0 0" radius="9" color="${S.floor}" material="roughness:0.95"></a-circle>
+      <a-circle rotation="-90 0 0" radius="40" position="0 -0.02 0" segments="48" color="${shade(S.floor, 0.88)}" rk-ground="kind: ${WGROUND[w.style] || 'grass'}; color: ${shade(S.floor, 0.85)}; repeat: 26"></a-circle>
+      <a-circle rotation="-90 0 0" radius="9" segments="64" color="${S.floor}" rk-ground="kind: ${WGROUND[w.style] || 'grass'}; color: ${S.floor}; repeat: 6"></a-circle>
       ${['arc', 'market', 'portals', 'hub', 'islands', 'bubbles'].includes(WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc')) ? `<a-ring rotation="-90 0 0" radius-inner="3.0" radius-outer="3.2" position="0 0.01 0" color="${S.accent}" opacity="0.4"></a-ring>` : ''}
-      </a-entity><a-entity light="type:hemisphere; color:#ffffff; groundColor:${S.floor}; intensity:0.7"></a-entity><a-entity light="type:directional; intensity:0.95" position="3 8 4"></a-entity>`,
+      </a-entity><a-entity light="type:hemisphere; color:#ffffff; groundColor:${S.floor}; intensity:0.45"></a-entity><a-entity light="type:directional; intensity:0.95" position="3 8 4"></a-entity>`,
     world: (() => { const L = WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc'), fx = WLAYOUTS[L].fx;
       const places = w.items.map((it, i) => wPlace(L, i, n, S));
       const items = w.items.map((it, i) => { const p = places[i], h = p.h;
@@ -2675,6 +2748,7 @@ function registerWorld(key, w){
         : L === 'orbit' ? `<a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: 160000; easing: linear">${items.join('')}</a-entity>` : items.join('');
       return `<a-entity hide-on-enter-ar>${wScenery(w.style, S, L)}</a-entity>` + wLayoutDecor(L, w, S, places) + group; })(),
     items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
+    envmap: `assets/env/${WENV[w.style] || 'sky'}.png`, envInt: WENV_INT[w.style] || 0.9,
     quiz: quizOf(w), tasks: w.quest === false ? null : Object.fromEntries(w.items.map(it => [it.id, taskOf(it, w)]).filter(([, t]) => t))
   };
 }
