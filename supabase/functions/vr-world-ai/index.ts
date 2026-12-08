@@ -20,7 +20,11 @@ async function gem(key: string, models: string[], envName: string, body: unknown
   }
   return r!;
 }
-const STYLES = ["space", "body", "lab", "workshop", "ocean", "desert", "jungle", "arctic", "volcano", "forest", "ancient", "story"];
+const STYLES = ["space", "body", "lab", "workshop", "ocean", "desert", "jungle", "arctic", "volcano", "forest", "ancient", "story",
+  "chemlab", "robolab", "library", "planetarium", "greenhouse", "music", "spacestation", "artstudio"];
+// Indoor rooms: pick one when the topic is studied in such a place (chemistry -> chemlab, coding/robots -> robolab, history/Bible/literature -> library,
+// astronomy -> planetarium, plants/biology -> greenhouse, music -> music, physics/space science -> spacestation, art -> artstudio).
+const STYLE_HELP = "outdoor: space, body (inside the human body), lab, workshop, ocean, desert, jungle, arctic, volcano, forest, ancient, story (fairy tale); indoor rooms: chemlab (chemistry lab), robolab (robotics & coding lab), library (old library: history, Bible, literature, language), planetarium (star dome: astronomy), greenhouse (plants, biology), music (music hall), spacestation (space station: physics, space science), artstudio (art studio)";
 // 3D models the VR app can draw (see WMODELS in index.html). "name" or "name:#rrggbb" or "fraction:k/n".
 // Fallback catalog (key only); the app normally sends the full catalog with Hebrew names.
 const MODELS: Record<string, string> = Object.fromEntries("tree olive palm wheat barley grapes fruit pomegranate fig flower mountain snowpeak sea saltsea coast dunes crater volcano cloud sun drop planet house city temple theater castle medal shield scroll book clock robot heart fraction cat dog lion elephant horse cow fish bird butterfly rocket moon earth star telescope brain lungs tooth eye bone hand atom magnet bulb flask microscope battery gear seedling leaf mushroom cactus snowflake rainbow lightning windturbine solarpanel factory globe compass map river island lighthouse bridge pyramid tent well wall ship crown menorah column drum guitar piano note palette ball soccer trophy car bus train plane bicycle rabbit turtle frog penguin bee ant ladybug snail whale dolphin snake owl chicken camel giraffe fox letter number solid ruler scale coins pencil computer".split(" ").map((k) => [k, k]));
@@ -50,7 +54,7 @@ const str = (v: unknown, n: number) => String(v ?? "").replace(/[*|<>`]/g, "").r
 
 const FORMAT = () => `Return ONLY JSON in this exact shape:
 {"title": string (max 40 chars), "subtitle": string (instruction to the child, max 60),
- "icon": one emoji, "style": one of ${JSON.stringify(STYLES)},
+ "icon": one emoji, "style": one of ${JSON.stringify(STYLES)} (${STYLE_HELP}),
  "layout": one of ${JSON.stringify(LAYOUTS)} (arc=exhibition pedestals, orbit=stations floating around the kids, path=numbered trail for sequences/timelines, islands=floating islands, gallery=museum room (max 6 stations), bubbles=floating bubbles, hub=mind map, stage=rotating stage, market=market stalls, portals=magic gates, spiral=rising spiral steps for growing levels/stages, timeline=straight numbered time line for history or ordered processes),
  "lines": [4 short dramatic opening lines for a cinematic intro, max 45 chars each],
  "welcome": string (narrator welcome, 1-2 sentences, tells the kids what to do),
@@ -145,7 +149,7 @@ Grades already marked: ${(Array.isArray(b.grades) ? b.grades : []).map((g: unkno
 Teacher notes: ${str(b.notes, 300) || "none"}
 ${variety}
 Suggest the best settings. Return ONLY JSON:
-{"title": Hebrew title (max 40), "icon": one emoji, "style": one of ${JSON.stringify(STYLES)}, "layout": one of ${JSON.stringify(LAYOUTS)} (arc=exhibition pedestals, orbit=stations floating around the kids, path=numbered trail, islands=floating islands, gallery=museum room (max 6), bubbles=floating bubbles, hub=mind map of one idea, stage=rotating stage, market=market stalls, portals=magic gates, spiral=rising spiral steps for levels/stages, timeline=numbered time line for history or ordered processes),
+{"title": Hebrew title (max 40), "icon": one emoji, "style": one of ${JSON.stringify(STYLES)} (${STYLE_HELP}; prefer an indoor room when the topic is learned in such a place), "layout": one of ${JSON.stringify(LAYOUTS)} (arc=exhibition pedestals, orbit=stations floating around the kids, path=numbered trail, islands=floating islands, gallery=museum room (max 6), bubbles=floating bubbles, hub=mind map of one idea, stage=rotating stage, market=market stalls, portals=magic gates, spiral=rising spiral steps for levels/stages, timeline=numbered time line for history or ordered processes),
  "grades": recommended grades from ["א","ב","ג","ד","ה","ו","ז","ח"] (1-3, keep the marked ones if they fit), "subjects": 1-2 from ${JSON.stringify(subj)},
  "items": [5-7 stations, each a key concept that can be SHOWN as a real thing: {"name": Hebrew (max 30), "icon": one emoji of the thing itself, "model": a 3D model key from ${JSON.stringify(CAT)} that truly looks like the thing, or ""}],
  "quiz": 6 or 8 or 10, "level": "easy" | "normal" | "hard" (by the grades), "notes": short Hebrew focus for the content (max 120 chars)}
