@@ -194,6 +194,13 @@
   .updbar .ub-go{background:#1a0d00;color:#fff;border:none;font-weight:700}.updbar .ub-x{background:none;border:none;color:#1a0d00;font-size:18px;cursor:pointer;padding:4px 6px;border-radius:8px}
   .updbar .ub-x:hover{background:rgba(0,0,0,.12)}@keyframes ubIn{from{opacity:0;transform:translate(-50%,-14px)}to{opacity:1;transform:translate(-50%,0)}}
   .ver-chip{font-size:12.5px;opacity:.85;white-space:nowrap}
+  .cmp-wrap{overflow-x:auto;border-radius:16px;border:1px solid var(--line)}
+  .cmp{width:100%;border-collapse:collapse;min-width:560px;font-size:15px}
+  .cmp th,.cmp td{padding:12px 14px;text-align:right;border-bottom:1px solid var(--line);vertical-align:top}
+  .cmp thead th{background:color-mix(in srgb, var(--card, #111827) 85%, transparent);font-size:16px}
+  .cmp th.us{color:var(--brand)}.cmp td.us{color:var(--ok, #2fd27a);font-weight:700;background:color-mix(in srgb, var(--brand) 7%, transparent)}
+  .cmp tr:last-child td{border-bottom:none}
+  @media (max-width:640px){.cmp{min-width:0;font-size:12.5px}.cmp th,.cmp td{padding:8px 7px}.cmp thead th{font-size:13.5px}.cmp td:first-child{width:42%}}
   .a11y-panel{position:fixed;bottom:84px;left:18px;z-index:96;width:min(300px,calc(100vw - 36px));background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 14px 40px rgba(0,0,0,.4)}
   .a11y-panel h4{margin:0 0 10px}.a11y-panel button{width:100%;margin-bottom:8px;text-align:right}
   .a11y-panel button[aria-pressed="true"]{border-color:var(--brand);background:rgba(255,122,26,.15)}
@@ -337,7 +344,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261208121336'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261208121559'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -3245,7 +3252,7 @@ function wireTheme(){
 }
 function lpNav(){
   return `<nav class="lp-nav"><a href="#" class="brand-logo" aria-label="VRKeff, דף הבית"><img src="assets/icon.svg" alt=""><span>VR<b>KEFF</b></span></a>
-    <a class="l" href="#" data-go="features">יכולות</a><a class="l" href="#" data-go="content">תכני VR</a>
+    <a class="l" href="#" data-go="worlds">עולמות AI</a><a class="l" href="#" data-go="headset">חוויית המשקפת</a><a class="l" href="#" data-go="compare">השוואה</a><a class="l" href="#" data-go="features">יכולות</a>
     <a class="l" href="#" data-go="lessons">מערכי שיעור</a><a class="l" href="#" data-go="how">איך מתחילים</a><a class="l" href="#" data-go="faq">שאלות</a>
     <div style="flex:1"></div>${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
     <button class="btn sm" id="pwa-install" hidden>📲 התקנה</button>
@@ -3280,9 +3287,11 @@ function renderLanding(){
   ];
   const faq = [
     ['צריך להתקין משהו במשקפות?', 'לא. המערכת רצה בדפדפן המובנה של משקפות Meta Quest. מחברים כל משקפת פעם אחת עם קוד צימוד.'],
-    ['אילו משקפות נתמכות?', 'Meta Quest 2, 3 ו-3S. גם Quest 1 עובדת עם רוב התכנים. בנוסף אנחנו מפתחים אפליקציית נעילה ייעודית למשקפות.'],
+    ['אילו משקפות נתמכות?', 'Meta Quest 3 ו-3S (מומלצות: מציאות מעורבת בצבע וביצועים מלאים), וגם Quest 2. Quest 1 עובדת עם רוב התכנים. בנוסף אנחנו מפתחים אפליקציית נעילה ייעודית למשקפות.'],
     ['תלמיד יכול לצאת לאתרים אחרים?', 'המשקפת מציגה רק תכנים מאושרים, והמורה רואה בלוח כל משקפת שלא נמצאת בתוכן. אפשר גם לנעול את המשקפות על תוכן השיעור.'],
     ['מי רואה את הנתונים של בית הספר?', 'רק מנהלי בית הספר וצוות רובוכיף. כל בית ספר רואה ושולט רק במשקפות שלו.'],
+    ['איך יוצרים עולם חדש עם AI?', 'בלוח הניהול בוחרים נושא, ה-AI מציע את כל ההגדרות (סגנון, תבנית, תחנות, כיתות), משנים מה שרוצים ולוחצים "צרו את העולם". אחרי בדיקת איכות מאשרים אותו לבית הספר.'],
+    ['מה זה מציאות מעורבת?', 'במשקפות Quest 3 ו-3S אפשר להיכנס לעולם בלי להסתיר את הכיתה: התחנות והדגמים מופיעים בחדר האמיתי, והילדים רואים את המורה ואת החברים.'],
     ['אפשר להוסיף תכנים משלנו?', 'כן. מנהל בית הספר יכול להוסיף קישורים, סרטונים, מצגות ומשחקים כמו Wordwall ו-Canva, ולשלב אותם במערכי שיעור.']
   ];
   $('#app').innerHTML = `<div class="lp">${lpNav()}
@@ -3291,8 +3300,8 @@ function renderLanding(){
         <div>
           <img class="hero-logo" src="assets/logo.svg" alt="VRKeff מבית רובוכיף">
           <span class="chip brand" style="margin-bottom:16px">VRKeff מבית רובוכיף · חינוך טכנולוגי מאז 2007</span>
-          <h1>כיתה שלמה במציאות מדומה, <em>בשליטה ממסך אחד</em></h1>
-          <p class="lead">מערכי שיעור מוכנים, תכני VR בעברית וחידונים שהתוצאות שלהם מגיעות למורה בזמן אמת. התלמידים רואים רק תכנים מאושרים, והמורה מפעיל את כל המשקפות בלחיצה.</p>
+          <h1>עולמות לימוד תלת-ממדיים בעברית, <em>שהמורה יוצר עם AI בדקות</em></h1>
+          <p class="lead">לא סרטון 360 שצופים בו: עולם שלם שהילדים הולכים בו, תופסים ביד, שומעים קריין בעברית ופותרים משימות. המורה בוחר נושא, ה-AI בונה את העולם לפי תוכנית הלימודים, וכל הכיתה נכנסת אליו בלחיצה, בשליטה מלאה ממסך אחד.</p>
           <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="#login">כניסה למנהלים</a>${waShareBtn()}</div>
         </div>
         <div class="mock" aria-hidden="true">
@@ -3303,15 +3312,62 @@ function renderLanding(){
         </div>
       </section>
       <div class="strip">
-        <div><b>🛡 רק מה שאישרתם</b><span>רשימה לבנה לכל בית ספר</span></div>
-        <div><b>🧑‍🏫 מערכי שיעור</b><span>כל הכיתה מתקדמת יחד</span></div>
-        <div><b>🥽 3 עולמות VR בעברית</b><span>מתמטיקה, מדע ורובוטיקה</span></div>
-        <div><b>📊 דוחות וחידונים</b><span>ציונים בזמן אמת</span></div>
+        <div><b>✨ עולם חדש עם AI</b><span>נושא → עולם שלם בדקות</span></div>
+        <div><b>🎯 מסע לימודי</b><span>משימות, כוכבים ואתגר סיום</span></div>
+        <div><b>✋ תופסים ביד</b><span>ידיים, רטט ומציאות מעורבת</span></div>
+        <div><b>🛡 רק מה שאישרתם</b><span>שליטה מלאה של המורה</span></div>
       </div>
 
       <section class="sec" id="video">
         <h2>VRKeff בפעולה</h2><p class="sub">40 שניות: איך מורה מנהלת כיתה שלמה במציאות מדומה.</p>
         <div class="vid"><video src="assets/vrkeff-promo.mp4" poster="assets/vrkeff-promo.jpg" controls playsinline preload="none"></video></div>
+      </section>
+
+      <section class="sec" id="worlds">
+        <h2>עולמות חיים, לא תמונות</h2><p class="sub">כל עולם הוא מקום שלם שהילדים נכנסים אליו, עם נוף, קריין, משימות וחידון. והמורה יכול ליצור עולם חדש בכל נושא.</p>
+        <div class="feat">${[
+          ['✨', 'עולם שלם בכמה דקות', 'בוחרים נושא (או רעיון מתוך 140 נושאים לפי מקצוע), ה-AI ממלא את ההגדרות, המורה משנה מה שרוצה ולוחץ "צרו". מתקבלים תחנות, עובדות, קריינות, משימות וחידון.'],
+          ['🌍', '12 סגנונות ו-12 תבניות', 'יער, מדבר, מתחת לים, חלל, הר געש, גוף האדם ועוד, כל אחד עם נוף משלו. התחנות מסודרות כשוק, שביל, ציר זמן, איים מרחפים, מוזיאון ועוד.'],
+          ['🧊', 'דגמים תלת-ממדיים אמיתיים', 'מאות דגמים: חיות שנושמות וזזות, צמחים, מבנים, כלי שיט וחלל. לכל תחנה גם תמונת AI שנוצרת אוטומטית.'],
+          ['🎙', 'קריין בעברית', 'קול טבעי שמקריא את הפתיח, ההסברים והשאלות, עם מוזיקה ואפקטים, ופתיח קולנועי לפני הכניסה לעולם.'],
+          ['🎯', 'מסע עם משימות וכוכבים', 'בכל תחנה משימה קצרה שבודקת הבנה. כל תשובה נכונה היא כוכב, ואחרי כל הכוכבים נפתח אתגר הסיום, שחוזר על מה שהיה קשה.'],
+          ['📚', 'לפי תוכנית הלימודים', 'עברית תקנית לפי הגיל, מקצועות וכיתות א-ח, ובדיקת איכות אוטומטית לכל עולם לפני שהוא מגיע לכיתה.']
+        ].map(([ic, h, p]) => `<div><span class="ic">${ic}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+      </section>
+
+      <section class="sec" id="headset">
+        <h2>מנצלים את המשקפת עד הסוף</h2><p class="sub">דברים שאי אפשר לעשות במסך או בטאבלט: הגוף כולו לומד.</p>
+        <div class="feat">${[
+          ['✊', 'תופסים ביד', 'לוחצים על כפתור האחיזה (או צובטים ביד) ליד דגם, והוא עובר ליד: מסובבים, מקרבים לעיניים ובוחנים מכל צד.'],
+          ['🖐', 'ידיים בלי בקרים', 'מעקב ידיים: צביטה לבחירה ולתפיסה. מתאים גם לילדים שמתקשים עם בקרים.'],
+          ['🏫', 'מציאות מעורבת', 'העולם נכנס לכיתה האמיתית: התחנות עומדות בין השולחנות, והילדים רואים את החדר ואת החברים. במשקפות Quest 3 ו-Quest 3S.'],
+          ['🔍', 'גודל אמיתי', 'בלחיצה הדגם גדל פי 3.5, כדי לעמוד ליד לווייתן, דינוזאור או מקדש ולהרגיש את הגודל.'],
+          ['🔊', 'קול מרחבי', 'הקריין נשמע מכיוון התחנה, והצלילים משתנים כשמסובבים את הראש.'],
+          ['📳', 'רטט בבקרים', 'רטט קצר בתשובה נכונה, בתפיסת דגם ובכוכב. משוב מוחשי שמחזק את הלמידה.'],
+          ['🚶', 'הולכים בעולם', 'הליכה חופשית בג׳ויסטיק או בקפיצה לנקודה, סיבוב בקפיצות כדי למנוע סחרחורת.'],
+          ['🔒', 'נעול לשיעור', 'המשקפת מציגה רק את התוכן שהמורה שלח. אין דפדפן חופשי, אין רשתות חברתיות ואין חנות אפליקציות.'],
+          ['⏱', 'מותאם לגיל', 'שיעורי VR קצרים עם מגבלת זמן לכיתות הצעירות, והפסקות מובנות בין התחנות.']
+        ].map(([ic, h, p]) => `<div><span class="ic">${ic}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+      </section>
+
+      <section class="sec" id="compare">
+        <h2>VRKeff מול מערכות VR מתחרות</h2><p class="sub">מה מקבלים אצלנו לעומת מערכות VR נפוצות לבתי ספר.</p>
+        <div class="cmp-wrap"><table class="cmp"><thead><tr><th></th><th class="us">VRKeff</th><th>מערכות מתחרות</th></tr></thead><tbody>
+        ${[
+          ['תוכן בעברית ולפי תוכנית הלימודים בישראל', '✓', 'בעיקר באנגלית, לפי תוכניות לימודים בחו״ל'],
+          ['עולמות תלת-ממדיים אינטראקטיביים', '✓ כל עולם', 'חלקי: רוב התוכן תמונות וסרטוני 360'],
+          ['המורה יוצר עולם שלם עם AI בדקות', '✓ תחנות, קריינות, משימות וחידון', 'חלקי או בכלים חיצוניים'],
+          ['קריין בעברית בכל עולם', '✓', '✗'],
+          ['מסע עם משימות, כוכבים ואתגר שחוזר על טעויות', '✓', 'חידונים בסיסיים'],
+          ['תפיסת דגמים ביד, מעקב ידיים ורטט', '✓', 'מוגבל, תלוי בחומרה'],
+          ['מציאות מעורבת בתוך הכיתה', '✓ במשקפות Quest 3 ו-Quest 3S', 'בחלק מהמערכות'],
+          ['שליחת תוכן לכל המשקפות ושליטה של המורה', '✓', '✓'],
+          ['דוחות וציונים בזמן אמת', '✓', '✓'],
+          ['משקפות סטנדרטיות (Meta Quest) שאפשר לקנות בכל מקום', '✓', 'לרוב חומרה ייעודית שנקנית מהספק'],
+          ['תמיכה, הדרכה ושירות בעברית', '✓ צוות רובוכיף', 'לרוב דרך נציגים']
+        ].map(([f, us, them]) => `<tr><td>${f}</td><td class="us">${us}</td><td>${them}</td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="muted" style="font-size:13px;margin-top:10px">ההשוואה מבוססת על מידע פומבי של מערכות VR חינוכיות נפוצות, נכון לדצמבר 2026. יכולות משתנות בין מערכות וגרסאות.</p>
       </section>
 
       <section class="sec" id="features">
