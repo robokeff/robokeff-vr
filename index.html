@@ -344,7 +344,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261208150410'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261208152757'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -978,6 +978,9 @@ async function buildShowcase(el, cfg, key){
       ${cfg.tasks !== undefined ? `<a-entity data-btn="big" visible="false" position="${(q => `${(+q[0] - 0.72).toFixed(2)} ${q[1]} ${q[2]}`)((cfg.quizPos || '0 0.95 -1.35').split(' '))}" rotation="${cfg.quizRot || '-30 0 0'}"
         he-text="value:🔍 הגדלה; width:0.5; height:0.18; size:80; bg:rgba(77,163,255,0.95); color:#06121f"
         animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>` : ''}
+      <a-entity class="clickable" data-btn="guide" position="${(q => `${(+q[0] + 0.66).toFixed(2)} ${q[1]} ${q[2]}`)((cfg.quizPos || '0 0.95 -1.35').split(' '))}" rotation="${cfg.quizRot || '-30 0 0'}"
+        he-text="value:🎮 מדריך; width:0.46; height:0.18; size:80; bg:rgba(167,139,250,0.95); color:#140a2e"
+        animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
       <a-entity class="clickable" data-btn="quiz" position="${cfg.quizPos || '0 0.95 -1.35'}" rotation="${cfg.quizRot || '-30 0 0'}"
         he-text="value:${cfg.tasks ? '🔒 אתגר הסיום' : 'מצב חידון'}; width:0.6; height:0.18; size:80; bg:rgba(255,122,26,0.95); color:#1a0d00"
         animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
@@ -1091,12 +1094,18 @@ function ctrlButtons(el, cfg, s){
   });
   // רטט "חם": כשמתקרבים (פחות ממטר וחצי) לתחנה שעוד לא ביקרו בה
   const cam = () => el.sceneEl?.camera, cp = new THREE.Vector3();
-  const iv = setInterval(() => { if (!el.isConnected) return clearInterval(iv); const c = cam(); if (!c || !el.sceneEl.is('vr-mode')) return;
+  const iv = setInterval(() => { if (!el.isConnected) { el.dispatchEvent(new Event('rk-guide-off')); return clearInterval(iv); } const c = cam(); if (!c || !el.sceneEl.is('vr-mode')) return;
     c.getWorldPosition(cp); for (const it of items()) { const id = it.dataset.id; if (seen.has(id) || buzzed.has(id)) continue;
       const p = s.wpos(it); if (Math.hypot(p.x - cp.x, p.z - cp.z) < 1.5) { buzzed.add(id); RKX.buzz(0.25, 50); setTimeout(() => RKX.buzz(0.4, 70), 140); break; } } }, 500);
-  // בפעם הראשונה במשקפת: כרטיס עזרה עם מפת הכפתורים
+  // מדריך: כפתור "🎮 מדריך" בעולם, וגם בפעם הראשונה במשקפת. במשקפת - מפת השלט, במסך - עכבר ומקלדת
+  const guide = () => { const vr = el.sceneEl?.is('vr-mode') || el.sceneEl?.is('ar-mode');
+    s.say(vr ? `*🎮 מדריך: הכפתורים בשלט|הדק: לחיצה ובחירה · כפתור צד: תפיסת דגם|A או X: לשמוע שוב · B או Y: איפה אני|ג'ויסטיק שמאלי: הליכה · ימני: סיבוב|לחיצה על הג'ויסטיק: לתחנה הבאה`
+             : `*🎮 מדריך|לחיצה על תחנה: הסבר ומשימה|גרירה על דגם: סיבוב והגדלה|חצים או WASD: הליכה · גרירה ברקע: להסתכל מסביב|במשקפת: A/X לשמוע שוב, B/Y איפה אני`, '#a78bfa');
+    RKX.speak(vr ? 'הדק לבחירה. כפתור הצד לתפיסה. A לשמוע שוב. B כדי לדעת איפה אתם. לחיצה על הג\'ויסטיק לתחנה הבאה.' : 'לחצו על תחנה כדי לשמוע הסבר ולפתור משימה. גררו דגם כדי לסובב אותו.'); };
+  el.querySelector('[data-btn=guide]')?.addEventListener('click', guide);
+  document.addEventListener('rk-guide', guide); el.addEventListener('rk-guide-off', () => document.removeEventListener('rk-guide', guide));
   el.sceneEl?.addEventListener('enter-vr', () => { let shown = false; try { shown = localStorage.getItem('rk_ctrl_help') === '1'; localStorage.setItem('rk_ctrl_help', '1'); } catch {}
-    if (shown) return; setTimeout(() => s.say(`*🎮 הכפתורים בשלט|הדק: לחיצה ובחירה · כפתור צד: תפיסת דגם|A או X: לשמוע שוב · B או Y: איפה אני|ג'ויסטיק שמאלי: הליכה · ימני: סיבוב|לחיצה על הג'ויסטיק: לתחנה הבאה`, '#a78bfa'), 2500); });
+    if (!shown) setTimeout(guide, 2500); });
 }
 const QUIZ_LEN = 6;
 const hoverAnim = `animation__e="property: scale; to: 1.15 1.15 1.15; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"`;
@@ -1573,6 +1582,7 @@ const RKX = {
       <button data-k="music" title="מנגינת רקע" class="${this.music && this.on ? '' : 'off'}">🎵</button>
       <button data-k="on" title="כל הצלילים">${this.on ? '🔊' : '🔇'}</button>
       <button data-k="menu" title="בחירת קריין" class="${this.voice !== 'off' && this.on ? '' : 'off'}">🗣</button>
+      <button data-k="guide" title="מדריך: איך משחקים">🎮</button>
       ${menu ? `<div class="rkx-menu"><b>בחירת קול הקריינות</b>${TTS_VOICES.map(([id, t]) => `<button data-v="${id}" class="${this.voice === id ? 'sel' : ''}">${t}</button>`).join('')}</div>` : ''}`; };
     draw();
     h.onclick = e => {
@@ -1580,6 +1590,7 @@ const RKX = {
       if (b.dataset.v) { this.voice = b.dataset.v; this.noKey = false; this.save(); draw(); if (this.voice === 'off') this.shutUp(); else { this.speak(voiceHello(this.voice)); this.prewarm(this.texts || []); } return; }
       const k = b.dataset.k;
       if (k === 'menu') return draw(!h.querySelector('.rkx-menu'));
+      if (k === 'guide') { document.dispatchEvent(new Event('rk-guide')); return; }
       if (k === 'music') { this.music = !this.music; this.fadeMusic(400); }
       if (k === 'on') { this.on = !this.on; this.master && (this.master.gain.value = this.on ? 0.9 : 0); if (!this.on) this.shutUp(); this.fadeMusic(300); }
       this.save(); draw();
