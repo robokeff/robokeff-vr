@@ -344,7 +344,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261208124551'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261208130041'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -957,7 +957,7 @@ function registerFace(){
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
 async function buildShowcase(el, cfg, key){
-  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky(); registerXR(); registerGfx();
+  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky(); registerXR(); registerGfx(); registerCv();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
   // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
@@ -1868,7 +1868,16 @@ const WSTYLES = {
   volcano:  {name: 'הר געש', emoji: '🌋', sky: '#4a1a0c', floor: '#4a1f14', accent: '#fb923c', amb: 'workshop', particles: 'sparks'},
   forest:   {name: 'יער בארץ', emoji: '🌳', sky: '#14532d', floor: '#3f6212', accent: '#fef08a', amb: 'lab', particles: 'shapes'},
   ancient:  {name: 'העולם העתיק', emoji: '🏛️', sky: '#422006', floor: '#7c5a1e', accent: '#fde68a', amb: 'lab', particles: 'dust'},
-  story:    {name: 'עולם הסיפור', emoji: '📖', sky: '#2e1065', floor: '#4c1d95', accent: '#f0abfc', amb: 'lab', particles: 'shapes'}
+  story:    {name: 'עולם הסיפור', emoji: '📖', sky: '#2e1065', floor: '#4c1d95', accent: '#f0abfc', amb: 'lab', particles: 'shapes'},
+  // חדרים ומעבדות (room: עולם בתוך חדר סגור, בלי ערפל; mus: איזו מוזיקה מתנגנת)
+  chemlab:      {name: 'מעבדת כימיה', emoji: '🧪', sky: '#e2e8f0', floor: '#cbd5e1', accent: '#0ea5e9', amb: 'lab', particles: 'bubbles', cine: 'lab', mus: 'lab', room: true},
+  robolab:      {name: 'מעבדת רובוטיקה ותכנות', emoji: '🤖', sky: '#0f172a', floor: '#1e293b', accent: '#22d3ee', amb: 'workshop', particles: 'sparks', cine: 'workshop', mus: 'workshop', room: true},
+  library:      {name: 'ספרייה עתיקה', emoji: '📚', sky: '#3f2a1a', floor: '#6b3f1d', accent: '#fbbf24', amb: 'lab', particles: 'dust', mus: 'ancient', room: true},
+  planetarium:  {name: 'כיפת כוכבים', emoji: '🔭', sky: '#020617', floor: '#1e1b4b', accent: '#a5b4fc', amb: 'space', particles: 'dust', cine: 'space', mus: 'space', room: true},
+  greenhouse:   {name: 'חממה', emoji: '🌱', sky: '#14532d', floor: '#7c5a3a', accent: '#86efac', amb: 'lab', particles: 'shapes', mus: 'forest', room: true},
+  music:        {name: 'אולם מוזיקה', emoji: '🎵', sky: '#1e1b4b', floor: '#78350f', accent: '#c084fc', amb: 'lab', particles: 'shapes', mus: 'story', room: true},
+  spacestation: {name: 'תחנת חלל', emoji: '🛰️', sky: '#0f172a', floor: '#94a3b8', accent: '#38bdf8', amb: 'space', particles: 'dust', cine: 'space', mus: 'space', room: true},
+  artstudio:    {name: 'סטודיו לאמנות', emoji: '🎨', sky: '#f8fafc', floor: '#c8955a', accent: '#f472b6', amb: 'lab', particles: 'shapes', mus: 'story', room: true}
 };
 const WSHAPES = {sphere: ['a-sphere', 'radius="0.38"', 'כדור'], box: ['a-box', 'width="0.6" height="0.6" depth="0.6"', 'קובייה'], cone: ['a-cone', 'radius-bottom="0.42" height="0.75"', 'חרוט'],
   cylinder: ['a-cylinder', 'radius="0.32" height="0.7"', 'גליל'], torus: ['a-torus', 'radius="0.32" radius-tubular="0.1"', 'טבעת'], tetra: ['a-tetrahedron', 'radius="0.45"', 'פירמידה'],
@@ -2193,10 +2202,10 @@ WMODEL_NAMES.barley = 'שעורה';
 
 // ---------- תנועה בעולם: טלפורט בלחיצה על הרצפה, ג'ויסטיק, סיבוב בקפיצות, מקלדת; ותאורה עם צללים ----------
 // ---------- גרפיקה: תאורת סביבה אמיתית (HDRI של Poly Haven, CC0) ורצפות עם טקסטורה ותבליט ----------
-const WENV = {forest: 'forest', jungle: 'park', desert: 'sky', ocean: 'sky', arctic: 'sky', volcano: 'sunset', ancient: 'venice',
+const WENV = {chemlab: 'lab', robolab: 'workshop', library: 'sunset', planetarium: 'night', greenhouse: 'park', music: 'studio', spacestation: 'studio', artstudio: 'studio', forest: 'forest', jungle: 'park', desert: 'sky', ocean: 'sky', arctic: 'sky', volcano: 'sunset', ancient: 'venice',
   space: 'night', body: 'studio', lab: 'lab', workshop: 'workshop', story: 'dawn'};
-const WENV_INT = {story: 0.55, arctic: 0.75, desert: 0.8, space: 1.1};
-const WGROUND = {forest: 'grass', jungle: 'moss', desert: 'sand', ocean: 'seabed', arctic: 'snow', volcano: 'basalt', ancient: 'paving',
+const WENV_INT = {artstudio: 0.7, chemlab: 0.8, library: 0.8, story: 0.55, arctic: 0.75, desert: 0.8, space: 1.1};
+const WGROUND = {chemlab: 'tiles', robolab: 'plates', library: 'wood', planetarium: 'carpet', greenhouse: 'paving', music: 'wood', spacestation: 'plates', artstudio: 'wood', forest: 'grass', jungle: 'moss', desert: 'sand', ocean: 'seabed', arctic: 'snow', volcano: 'basalt', ancient: 'paving',
   space: 'regolith', body: 'tissue', lab: 'tiles', workshop: 'plates', story: 'meadow'};
 // רעש חלק שחוזר על עצמו (כדי שהטקסטורה תתחבר בלי תפרים)
 function tileNoise(N, cells, seed){ const R = MRND(seed), g = Array.from({length: cells * cells}, () => R()), sm = t => t * t * (3 - 2 * t), out = new Float32Array(N * N);
@@ -2212,7 +2221,7 @@ function makeGround(kind, color){
   const N = 256, h = fbm(N, kind.length * 31 + 7), fine = fbm(N, 99, 32, 2), col = new Float32Array(N * N * 3), hgt = new Float32Array(N * N);
   const base = new THREE.Color(color), hsl = {}; base.getHSL(hsl);
   const C = (dl, ds = 0, dh = 0) => new THREE.Color().setHSL((hsl.h + dh + 1) % 1, Math.min(1, Math.max(0, hsl.s + ds)), Math.min(0.95, Math.max(0.03, hsl.l + dl)));
-  let lo = C(-0.12), hi = C(0.1), acc = null, rough = 0.95;
+  let lo = C(-0.12), hi = C(0.1), acc = null, rough = 0.95, plank = null;
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x, n = h[i], f = fine[i]; let v = n, a = 0;
     switch (kind) {
       case 'grass': case 'moss': case 'meadow': v = n * 0.6 + f * 0.4; if (f > 0.7) a = kind === 'meadow' && f > 0.82 ? 2 : 1; break;      // גבעולים ופרחים
@@ -2220,7 +2229,10 @@ function makeGround(kind, color){
       case 'snow': v = n * 0.7 + f * 0.3; if (f > 0.86) a = 1; rough = 0.6; break;                                                         // נצנוצים
       case 'basalt': { const c = Math.abs(n - 0.5); v = 0.3 + f * 0.4; if (c < 0.018) { a = 1; v = 0; } rough = 0.9; break; }               // סדקי לבה
       case 'regolith': v = n * 0.5 + f * 0.5; break;
-      case 'tissue': { const c = tileNoise(N, 12, 5)[i]; v = 0.5 + Math.sin(c * 30) * 0.25 + f * 0.25; rough = 0.45; break; }
+      case 'wood': { const pl = Math.floor(y / 32), gx = (x + pl * 97) % 256; v = 0.45 + Math.sin((y % 32) / 32 * Math.PI) * 0.1 + ((plank || (plank = Array.from({length: 8}, (_, k) => 0.25 + MRND(k + 3)() * 0.5)))[pl % 8] - 0.5) * 0.5 + (n - 0.5) * 0.25 + Math.sin(gx / 6 + n * 12) * 0.08; if (y % 32 < 1 || gx % 256 < 1) v = 0.08; rough = 0.55; break; } // פרקט / לוחות עץ
+      case 'carpet': v = 0.45 + f * 0.35 + n * 0.2; rough = 1; break;
+      case 'panel': { const T = 128, gx = x % T, gy = y % T, edge = Math.min(gx, gy, T - gx, T - gy); v = edge < 1.5 ? 0.15 : 0.6 + (n - 0.5) * 0.12; rough = 0.7; break; }
+      case 'tissue': { const c = (plank || (plank = tileNoise(N, 12, 5)))[i]; v = 0.5 + Math.sin(c * 30) * 0.25 + f * 0.25; rough = 0.45; break; }
       case 'paving': case 'tiles': case 'plates': { const T = kind === 'tiles' ? 32 : kind === 'plates' ? 64 : 43, off = kind === 'paving' && Math.floor(y / T) % 2 ? T / 2 : 0,
           gx = (x + off) % T, gy = y % T, edge = Math.min(gx, gy, T - gx, T - gy), seam = kind === 'plates' ? 1.5 : 2;
         v = edge < seam ? 0.05 : 0.55 + (n - 0.5) * (kind === 'tiles' ? 0.15 : 0.6) + f * 0.15;
@@ -2243,11 +2255,11 @@ function makeGround(kind, color){
 }
 function registerGfx(){
   if (AFRAME.components['rk-ground']) return;
-  AFRAME.registerComponent('rk-ground', {schema: {kind: {default: 'grass'}, color: {default: '#4a7a3a'}, repeat: {default: 6}},
+  AFRAME.registerComponent('rk-ground', {schema: {kind: {default: 'grass'}, color: {default: '#4a7a3a'}, repeat: {default: 6}, repeatY: {default: 0}, side: {default: 'front'}},
     init(){ const set = () => { const m = this.el.getObject3D('mesh'); if (!m) return setTimeout(set, 60);
       const g = makeGround(this.data.kind, this.data.color), r = this.data.repeat;
-      const map = g.map.clone(), nm = g.normalMap.clone(); [map, nm].forEach(t => { t.repeat.set(r, r); t.needsUpdate = true; });
-      const mat = new THREE.MeshStandardMaterial({map, normalMap: nm, normalScale: new THREE.Vector2(0.9, 0.9), roughness: g.rough, metalness: this.data.kind === 'plates' ? 0.35 : 0});
+      const map = g.map.clone(), nm = g.normalMap.clone(), ry = this.data.repeatY || r; [map, nm].forEach(t => { t.repeat.set(r, ry); t.needsUpdate = true; });
+      const mat = new THREE.MeshStandardMaterial({map, normalMap: nm, normalScale: new THREE.Vector2(0.9, 0.9), roughness: g.rough, metalness: this.data.kind === 'plates' ? 0.35 : 0, side: this.data.side === 'back' ? THREE.BackSide : this.data.side === 'double' ? THREE.DoubleSide : THREE.FrontSide});
       if (g.glow) { mat.emissive = new THREE.Color('#ff5a1a'); mat.emissiveMap = map; mat.emissiveIntensity = 0.25; }
       m.material.dispose?.(); m.material = mat; m.receiveShadow = true; }; set(); }});
   // תאורת סביבה: PNG בקידוד RGBM → טקסטורה בדיוק גבוה → PMREM → scene.environment (השתקפויות ואור רך בכל הדגמים)
@@ -2263,6 +2275,144 @@ function registerGfx(){
       } catch (e) { console.warn('rk-env', e); } }; img.src = this.data.src; };
       sc.renderer ? go() : sc.addEventListener('renderstart', go, {once: true}); },
     remove(){ if (this.el.object3D.environment === this.rt?.texture) this.el.object3D.environment = null; this.rt?.dispose(); }});
+}
+// ---------- חדרים ומעבדות: עולמות בתוך חדר סגור (קירות, תקרה, ריהוט ותאורה) לפי סוג התוכן ----------
+// ציורים על קנבס (טבלה מחזורית, מסכים, מפות, ציורים) שמודבקים על משטחים: rk-cv="k: periodic"
+const CV_DRAW = {
+  periodic: [1024, 560, (g, W, H) => { g.fillStyle = '#f8fafc'; g.fillRect(0, 0, W, H); g.fillStyle = '#0f172a'; g.font = '700 40px Rubik, Arial'; g.textAlign = 'center'; g.fillText('הטבלה המחזורית', W / 2, 46);
+    const cols = ['#fca5a5', '#fdba74', '#fde68a', '#86efac', '#93c5fd', '#c4b5fd', '#f9a8d4'], cw = 52, ch = 58, x0 = (W - 18 * cw) / 2, y0 = 70;
+    const has = (r, c) => r === 0 ? (c === 0 || c === 17) : r < 3 ? (c < 2 || c > 11) : true;
+    for (let r = 0; r < 7; r++) for (let c = 0; c < 18; c++) if (has(r, c)) { g.fillStyle = cols[(c < 2 ? 0 : c > 11 ? 3 + (c > 15 ? 2 : 0) : 1 + r % 2)]; g.fillRect(x0 + c * cw + 2, y0 + r * ch + 2, cw - 4, ch - 4);
+      g.fillStyle = '#0f172a'; g.font = '600 20px Arial'; g.fillText(['H','He','Li','Be','B','C','N','O','F','Ne','Na','Mg','Al','Si','P','S','Cl','Ar','K','Ca','Fe','Cu','Zn','Ag','Au','Hg','Pb','U'][(r * 18 + c) % 28], x0 + c * cw + cw / 2, y0 + r * ch + ch / 2 + 7); } }],
+  code: [512, 320, (g, W, H) => { g.fillStyle = '#020617'; g.fillRect(0, 0, W, H); const R = MRND(3), cs = ['#22d3ee', '#a3e635', '#f472b6', '#facc15', '#94a3b8'];
+    for (let y = 18; y < H - 8; y += 22) { let x = 16 + Math.floor(R() * 3) * 24; while (x < W - 40 && R() > 0.18) { const w = 24 + R() * 80; g.fillStyle = cs[Math.floor(R() * 5)]; g.fillRect(x, y, Math.min(w, W - 20 - x), 9); x += w + 10; } } }],
+  robotscreen: [512, 320, (g, W, H) => { g.fillStyle = '#04111f'; g.fillRect(0, 0, W, H); g.strokeStyle = '#2fd27a'; g.lineWidth = 3; g.beginPath();
+    for (let x = 0; x < W; x += 4) g.lineTo(x, H / 2 + Math.sin(x / 22) * 60 * Math.sin(x / 150)); g.stroke(); g.fillStyle = '#2fd27a'; g.font = '700 34px Arial'; g.fillText('SENSOR 42cm', 20, 50); }],
+  map: [768, 512, (g, W, H) => { g.fillStyle = '#e8d5a6'; g.fillRect(0, 0, W, H); g.strokeStyle = '#8b5e34'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, H - 10);
+    const R = MRND(9); g.fillStyle = '#b08850'; for (let k = 0; k < 5; k++) { g.beginPath(); const cx = 80 + R() * (W - 160), cy = 80 + R() * (H - 160); for (let a = 0; a < 6.3; a += 0.5) { const r = 40 + R() * 70; g.lineTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r); } g.fill(); }
+    g.strokeStyle = '#7f5539'; g.setLineDash([12, 10]); g.lineWidth = 4; g.beginPath(); g.moveTo(90, H - 90); g.bezierCurveTo(W / 3, 80, W / 2, H - 60, W - 100, 110); g.stroke(); g.setLineDash([]);
+    g.font = '700 60px Arial'; g.fillStyle = '#7f1d1d'; g.fillText('✕', W - 130, 130); }],
+  stars: [1024, 512, (g, W, H) => { g.fillStyle = '#020617'; g.fillRect(0, 0, W, H); const R = MRND(5);
+    for (let i = 0; i < 900; i++) { const s = R() * 1.8 + 0.3; g.fillStyle = `rgba(255,255,255,${0.4 + R() * 0.6})`; g.fillRect(R() * W, R() * H, s, s); }
+    g.strokeStyle = 'rgba(125,211,252,0.6)'; g.lineWidth = 1.5; for (let k = 0; k < 7; k++) { const x0 = R() * W, y0 = R() * H * 0.8; g.beginPath(); g.moveTo(x0, y0);
+      for (let j = 0; j < 5; j++) { const x = x0 + (R() - 0.3) * 120, y = y0 + (R() - 0.5) * 90; g.lineTo(x, y); g.fillStyle = '#fff'; g.fillRect(x - 2, y - 2, 4, 4); } g.stroke(); } }],
+  earth: [512, 512, (g, W, H) => { g.fillStyle = '#000'; g.fillRect(0, 0, W, H); const R = MRND(12); for (let i = 0; i < 200; i++) { g.fillStyle = '#fff'; g.fillRect(R() * W, R() * H, 1.5, 1.5); }
+    const gr = g.createRadialGradient(W * 0.42, H * 0.4, 20, W / 2, H / 2, 200); gr.addColorStop(0, '#60a5fa'); gr.addColorStop(1, '#1e3a8a'); g.fillStyle = gr; g.beginPath(); g.arc(W / 2, H / 2, 190, 0, 6.3); g.fill();
+    g.fillStyle = '#16a34a'; for (let k = 0; k < 7; k++) { g.beginPath(); const cx = W / 2 + (R() - 0.5) * 260, cy = H / 2 + (R() - 0.5) * 260; for (let a = 0; a < 6.3; a += 0.6) g.lineTo(cx + Math.cos(a) * (20 + R() * 45), cy + Math.sin(a) * (20 + R() * 45)); g.fill(); }
+    g.fillStyle = 'rgba(255,255,255,0.55)'; for (let k = 0; k < 9; k++) { g.beginPath(); g.ellipse(W / 2 + (R() - 0.5) * 300, H / 2 + (R() - 0.5) * 300, 50, 12, R() * 3, 0, 6.3); g.fill(); } }],
+  painting: [512, 384, (g, W, H) => { const R = MRND(Math.floor(Math.random() * 99)); g.fillStyle = ['#fef3c7', '#e0f2fe', '#fce7f3'][Math.floor(R() * 3)]; g.fillRect(0, 0, W, H);
+    for (let k = 0; k < 14; k++) { g.fillStyle = ['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899', '#111827'][Math.floor(R() * 7)]; g.globalAlpha = 0.7;
+      if (R() > 0.5) { g.beginPath(); g.arc(R() * W, R() * H, 20 + R() * 70, 0, 6.3); g.fill(); } else g.fillRect(R() * W, R() * H, 30 + R() * 160, 20 + R() * 120); } g.globalAlpha = 1; }],
+  notes: [768, 256, (g, W, H) => { g.fillStyle = '#fdf6e3'; g.fillRect(0, 0, W, H); g.strokeStyle = '#1f2937'; g.lineWidth = 2; for (let l = 0; l < 5; l++) { g.beginPath(); g.moveTo(30, 70 + l * 26); g.lineTo(W - 30, 70 + l * 26); g.stroke(); }
+    g.fillStyle = '#1f2937'; g.font = '120px serif'; g.fillText('𝄞', 30, 190); const R = MRND(4); for (let x = 140; x < W - 60; x += 56) { const y = 70 + Math.floor(R() * 9) * 13; g.beginPath(); g.ellipse(x, y, 13, 9, -0.4, 0, 6.3); g.fill(); g.fillRect(x + 11, y - 70, 3, 70); } }]
+};
+const CV_CACHE = new Map();
+function registerCv(){
+  if (AFRAME.components['rk-cv']) return;
+  AFRAME.registerComponent('rk-cv', {schema: {k: {default: 'code'}, glow: {default: 0}},
+    init(){ const set = () => { const m = this.el.getObject3D('mesh'); if (!m) return setTimeout(set, 60); const d = CV_DRAW[this.data.k]; if (!d) return;
+      const key = this.data.k === 'painting' ? 'painting' + Math.random() : this.data.k; let t = CV_CACHE.get(key);
+      if (!t) { const c = document.createElement('canvas'); c.width = d[0]; c.height = d[1]; d[2](c.getContext('2d'), d[0], d[1]); t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; if (this.data.k !== 'painting') CV_CACHE.set(key, t); }
+      m.material.map = t; m.material.color?.set('#ffffff'); if (this.data.glow && m.material.emissive) { m.material.emissive.set('#ffffff'); m.material.emissiveMap = t; m.material.emissiveIntensity = this.data.glow; } m.material.needsUpdate = true; }; set(); }});
+}
+// מיקום לאורך הקיר: זווית במעלות (0 = מול הילדים), מרחק מהמרכז; הרהיט מסתובב לכיוון המרכז
+const wAt = (deg, r, y, html, s = 1) => { const a = deg * Math.PI / 180, x = r * Math.sin(a), z = -r * Math.cos(a);
+  return `<a-entity position="${f3(x)} ${f3(y)} ${f3(z)}" rotation="0 ${f3(wFace(x, z))} 0" ${s !== 1 ? `scale="${s} ${s} ${s}"` : ''}>${html}</a-entity>`; };
+const wG2 = (k, s) => `<a-entity rk-glb="src: assets/models/${k}.glb; fit: ${WGLB[k][1]}; size: ${s}"></a-entity>`;
+// קליפת החדר: קיר עגול, פס תחתון, תקרה עם פנלים מאירים (בלי צל, כדי שהאור יעבור)
+function wShell({R = 8.8, H = 4.6, wall, wallC, ceilC = '#f1f5f9', lights = '#ffffff', ceil = true, rep = 2.2}){
+  return `<a-entity class="rk-noshadow">
+    <a-cylinder radius="${R}" height="${H}" position="0 ${H / 2} 0" open-ended="true" segments-radial="56" rk-ground="kind: ${wall}; color: ${wallC}; repeat: ${Math.round(2 * Math.PI * R / rep)}; repeatY: ${(H / rep).toFixed(2)}; side: back"></a-cylinder>
+    <a-cylinder radius="${R - 0.03}" height="0.18" position="0 0.09 0" open-ended="true" segments-radial="56" material="color: ${shade(wallC, 0.45)}; side: back; roughness: 0.6"></a-cylinder>
+    ${ceil ? `<a-circle radius="${R}" position="0 ${H} 0" rotation="90 0 0" segments="56" material="color: ${ceilC}; roughness: 0.9"></a-circle>
+    ${[0, 60, 120, 180, 240, 300].map(d => wAt(d, 4.2, H - 0.02, `<a-plane rotation="90 0 0" width="1.6" height="0.5" material="color: ${lights}; emissive: ${lights}; emissiveIntensity: 1.2; shader: flat"></a-plane>`)).join('')}
+    <a-circle radius="0.9" position="0 ${H - 0.02} 0" rotation="90 0 0" material="color: ${lights}; emissive: ${lights}; emissiveIntensity: 1.3; shader: flat"></a-circle>` : ''}
+  </a-entity>`;
+}
+const wBench = (top = '#1f2937', leg = '#94a3b8', w = 1.8) => `<a-box position="0 0.9 0" width="${w}" height="0.07" depth="0.75" material="color: ${top}; roughness: 0.4"></a-box>
+  <a-box position="0 0.45 0.05" width="${w - 0.1}" height="0.85" depth="0.62" material="color: ${leg}; roughness: 0.7"></a-box>`;
+function wRoom(style, S){
+  const out = [], R = 8.8;
+  switch (style) {
+    case 'chemlab': // מעבדת כימיה: קירות אריחים, שולחנות עם מבחנות זוהרות, מנדפים, טבלה מחזורית
+      out.push(wShell({wall: 'tiles', wallC: '#e2e8f0', ceilC: '#f8fafc'}));
+      [180, 55].forEach((d, i) => out.push(wAt(d, R - 0.05, 2.6, `<a-plane width="${i ? 3.2 : 4.6}" height="${i ? 1.75 : 2.5}" material="roughness: 0.8" rk-cv="k: periodic"></a-plane>`)));
+      [120, 150, 210, 240, 75, -75].forEach((d, i) => { const c = ['#22d3ee', '#a3e635', '#f472b6', '#facc15', '#fb923c', '#a78bfa'][i];
+        out.push(wAt(d, 7.7, 0, wBench() + [-0.6, -0.2, 0.2, 0.6].map((x, k) => `<a-cylinder position="${x} ${1.05 + k % 2 * 0.04} 0.05" radius="0.07" height="${0.22 + k % 2 * 0.08}" material="color: ${k % 2 ? c : '#e0f2fe'}; opacity: 0.8; transparent: true; emissive: ${k % 2 ? c : '#000'}; emissiveIntensity: 0.7"></a-cylinder>`).join('')
+          + `<a-entity position="0.75 0.94 -0.1" scale="0.6 0.6 0.6">${WMODELS.microscope ? WMODELS.microscope() : ''}</a-entity>`)); });
+      [100, 260].forEach(d => out.push(wAt(d, 8.1, 0, `<a-box position="0 1.2 0" width="1.6" height="2.4" depth="0.9" material="color: #cbd5e1"></a-box>
+        <a-box position="0 1.35 0.46" width="1.4" height="0.9" depth="0.02" material="color: #bae6fd; opacity: 0.35; transparent: true"></a-box>
+        <a-box position="0 0.92 0.3" width="1.4" height="0.05" depth="0.5" material="color: #334155"></a-box>`)));
+      [30, -30].forEach(d => out.push(wAt(d, 8.5, 0, `${[0.6, 1.2, 1.8].map(y => `<a-box position="0 ${y} 0" width="2.2" height="0.04" depth="0.35" material="color: #94a3b8"></a-box>`).join('')}
+        ${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(k => `<a-cylinder position="${-0.9 + (k % 9) * 0.22} ${0.73 + Math.floor(k / 3) % 3 * 0.6} 0" radius="0.06" height="0.22" material="color: ${['#22c55e', '#3b82f6', '#ef4444'][k % 3]}; opacity: 0.85; transparent: true"></a-cylinder>`).join('')}`)));
+      break;
+    case 'robolab': // מעבדת רובוטיקה: חדר כהה עם פסי ניאון, זרועות רובוט, מסכי קוד, עמדות הרכבה
+      out.push(wShell({wall: 'panel', wallC: '#1e293b', ceilC: '#0f172a', lights: '#22d3ee'}));
+      [0.35, 4.2].forEach(y => out.push(`<a-torus position="0 ${y} 0" rotation="90 0 0" radius="8.7" radius-tubular="0.025" segments-radial="6" segments-tubular="96" material="color: #22d3ee; emissive: #22d3ee; emissiveIntensity: 1.5; shader: flat"></a-torus>`));
+      [140, 220].forEach((d, i) => out.push(wAt(d, 7.4, 0, `<a-cylinder position="0 0.2 0" radius="0.4" height="0.4" material="color: #f59e0b; metalness: 0.6; roughness: 0.3"></a-cylinder>
+        <a-entity position="0 0.4 0" animation="property: rotation; from: 0 -40 0; to: 0 40 0; dir: alternate; loop: true; dur: ${3200 + i * 700}; easing: easeInOutSine">
+          <a-cylinder position="0 0.45 0" radius="0.12" height="0.9" material="color: #fbbf24; metalness: 0.5"></a-cylinder><a-sphere position="0 0.92 0" radius="0.16" material="color: #334155; metalness: 0.7"></a-sphere>
+          <a-entity position="0 0.92 0" animation="property: rotation; from: 0 0 -20; to: 0 0 35; dir: alternate; loop: true; dur: ${2100 + i * 400}; easing: easeInOutSine">
+            <a-box position="0.45 0 0" width="0.9" height="0.16" depth="0.16" material="color: #fbbf24; metalness: 0.5"></a-box><a-box position="0.92 -0.08 0" width="0.1" height="0.25" depth="0.22" material="color: #334155"></a-box></a-entity></a-entity>`)));
+      [180, 110, 250].forEach(d => out.push(wAt(d, 8.6, 2.1, `<a-plane width="2.2" height="1.3" rk-cv="k: ${d === 180 ? 'robotscreen' : 'code'}; glow: 0.9" material="roughness: 0.4"></a-plane>
+        <a-plane position="0 0 -0.02" width="2.35" height="1.45" material="color: #0f172a"></a-plane>`)));
+      [70, -70, 160, 200].forEach(d => out.push(wAt(d, 7.8, 0, wBench('#334155', '#0f172a', 1.6) + `<a-entity position="0 0.94 0" scale="0.55 0.55 0.55">${WMODELS.robot ? WMODELS.robot() : ''}</a-entity>`
+        + [-0.6, 0.6].map(x => `<a-sphere position="${x} 0.97 0.25" radius="0.04" material="color: #ef4444; emissive: #ef4444; emissiveIntensity: 2" animation="property: components.material.material.emissiveIntensity; from: 0.2; to: 2; dir: alternate; loop: true; dur: 700"></a-sphere>`).join(''))));
+      break;
+    case 'library': // ספרייה: פרקט, קירות עץ, מדפי ספרים, גלובוס, שטיח, נברשת, מפה
+      out.push(wShell({wall: 'wood', wallC: '#5b3a21', ceilC: '#3f2a1a', lights: '#fde68a'}));
+      out.push(`<a-circle position="0 0.012 0" rotation="-90 0 0" radius="2.6" material="color: #7f1d1d; roughness: 1"></a-circle><a-ring position="0 0.014 0" rotation="-90 0 0" radius-inner="2.35" radius-outer="2.5" material="color: #fbbf24; shader: flat"></a-ring>`);
+      [110, 135, 160, 200, 225, 250, 80, -80].forEach(d => out.push(wAt(d, 8.3, 0, wG2('bookshelf', 2.4))));
+      out.push(wAt(180, 8.7, 2.3, `<a-plane width="3" height="2" rk-cv="k: map"></a-plane>`));
+      [45, -45].forEach(d => out.push(wAt(d, 7.6, 0, `${wG2('table', 1.1)}<a-entity position="0.3 0.78 0">${wG2('lamp', 0.5)}</a-entity><a-entity position="-0.3 0.8 0">${wG2('book', 0.35)}</a-entity>`)));
+      out.push(wAt(150, 6.6, 0, `<a-entity scale="1.6 1.6 1.6">${WMODELS.globe ? WMODELS.globe() : ''}</a-entity>`));
+      out.push(`<a-entity position="0 3.9 0">${Array.from({length: 8}, (_, k) => `<a-sphere position="${f3(Math.cos(k * 0.785) * 0.9)} 0 ${f3(Math.sin(k * 0.785) * 0.9)}" radius="0.09" material="color: #fde68a; emissive: #fde68a; emissiveIntensity: 2; shader: flat"></a-sphere>`).join('')}
+        <a-torus rotation="90 0 0" radius="0.9" radius-tubular="0.03" material="color: #b45309; metalness: 0.7"></a-torus><a-cylinder position="0 0.4 0" radius="0.02" height="0.8" material="color: #78350f"></a-cylinder></a-entity>`);
+      break;
+    case 'planetarium': { // כיפת כוכבים: כיפה מוקרנת, מושבים, טלסקופ
+      out.push(`<a-entity class="rk-noshadow"><a-sphere radius="${R}" theta-length="90" segments-width="64" segments-height="24" material="side: back; shader: flat" rk-cv="k: stars; glow: 1"
+        animation="property: rotation; to: 0 360 0; loop: true; dur: 240000; easing: linear"></a-sphere>
+        <a-cylinder radius="${R}" height="0.8" position="0 0.4 0" open-ended="true" segments-radial="56" material="color: #1e1b4b; side: back"></a-cylinder></a-entity>`);
+      [100, 125, 150, 175, 200, 225, 250, 70, -70].forEach(d => out.push(wAt(d, 7.4, 0, `<a-box position="0 0.4 0" width="0.7" height="0.12" depth="0.6" material="color: #4338ca"></a-box><a-box position="0 0.75 0.28" rotation="-20 0 0" width="0.7" height="0.6" depth="0.1" material="color: #4338ca"></a-box><a-cylinder position="0 0.2 0" radius="0.05" height="0.4" material="color: #64748b"></a-cylinder>`)));
+      out.push(wAt(180, 5.5, 0, `<a-entity scale="2 2 2">${WMODELS.telescope ? WMODELS.telescope() : ''}</a-entity>`));
+      break; }
+    case 'greenhouse': // חממה: קירות ותקרת זכוכית עם מסגרות, ערוגות עם צמחים, אור שמש
+      out.push(`<a-entity class="rk-noshadow"><a-cylinder radius="${R}" height="4" position="0 2 0" open-ended="true" segments-radial="32" material="color: #d1fae5; opacity: 0.16; transparent: true; side: double; depthWrite: false"></a-cylinder>
+        <a-sphere radius="${R}" theta-length="90" position="0 4 0" scale="1 0.35 1" segments-width="32" material="color: #d1fae5; opacity: 0.14; transparent: true; side: double; depthWrite: false"></a-sphere>
+        ${Array.from({length: 16}, (_, k) => wAt(k * 22.5, R, 2, `<a-box width="0.08" height="4" depth="0.08" material="color: #f8fafc"></a-box>`)).join('')}
+        ${[1.3, 2.7, 4].map(y => `<a-torus position="0 ${y} 0" rotation="90 0 0" radius="${R}" radius-tubular="0.04" segments-radial="6" segments-tubular="64" material="color: #f8fafc"></a-torus>`).join('')}</a-entity>`);
+      [100, 140, 180, 220, 260, 60, -60].forEach((d, i) => out.push(wAt(d, 7.5, 0, `<a-box position="0 0.3 0" width="2" height="0.6" depth="0.9" material="color: #92400e"></a-box><a-box position="0 0.61 0" width="1.9" height="0.04" depth="0.8" material="color: #3f2a1a"></a-box>
+        ${[-0.6, 0, 0.6].map((x, k) => `<a-entity position="${x} 0.62 0">${wG2(['plant', 'flower', 'houseplant', 'carrot', 'corn', 'cactus', 'bush'][(i + k) % 7], 0.55)}</a-entity>`).join('')}`)));
+      out.push(wScenery('forest', S, 'arc'));
+      break;
+    case 'music': // אולם מוזיקה: במה מוגבהת, פנלים אקוסטיים, אורות במה צבעוניים, כלי נגינה, תווים על הקיר
+      out.push(wShell({wall: 'panel', wallC: '#3b0764', ceilC: '#1e1b4b', lights: '#c084fc'}));
+      out.push(wAt(180, 6.6, 0, `<a-cylinder position="0 0.15 0" radius="2.4" height="0.3" theta-length="180" theta-start="90" material="color: #78350f"></a-cylinder>
+        <a-entity position="-0.9 0.3 0.3" scale="1.4 1.4 1.4">${WMODELS.piano ? WMODELS.piano() : ''}</a-entity><a-entity position="0.9 0.3 0.4" scale="1.3 1.3 1.3">${WMODELS.drum ? WMODELS.drum() : ''}</a-entity>`));
+      [120, 240].forEach(d => out.push(wAt(d, 7.9, 0, `<a-entity scale="1.4 1.4 1.4">${WMODELS.guitar ? WMODELS.guitar() : ''}</a-entity>`)));
+      out.push(wAt(90, 8.7, 2.4, `<a-plane width="3" height="1" rk-cv="k: notes"></a-plane>`), wAt(-90, 8.7, 2.4, `<a-plane width="3" height="1" rk-cv="k: notes"></a-plane>`));
+      [['#f472b6', -2], ['#60a5fa', 0], ['#facc15', 2]].forEach(([c, x], i) => out.push(`<a-cone position="${x} 2.3 5.8" radius-bottom="1.1" radius-top="0.08" height="4.4" material="color: ${c}; opacity: 0.12; transparent: true; depthWrite: false; side: double; shader: flat"
+        animation="property: components.material.material.opacity; from: 0.05; to: 0.2; dir: alternate; loop: true; dur: ${1400 + i * 500}"></a-cone>`));
+      break;
+    case 'spacestation': // תחנת חלל: קירות מתכת, חלונות עגולים לכדור הארץ, קונסולות, חפצים מרחפים בחוסר משקל
+      out.push(wShell({wall: 'plates', wallC: '#cbd5e1', ceilC: '#94a3b8', lights: '#e0f2fe'}));
+      [180, 120, 240, 55, -55].forEach(d => out.push(wAt(d, 8.7, 2.2, `<a-circle radius="1.15" rk-cv="k: earth; glow: 0.9"></a-circle><a-torus radius="1.2" radius-tubular="0.09" material="color: #475569; metalness: 0.7; roughness: 0.3"></a-torus>`)));
+      [70, -70, 150, 210].forEach(d => out.push(wAt(d, 8.0, 0, `<a-box position="0 0.5 0" width="1.8" height="1" depth="0.7" material="color: #64748b; metalness: 0.5"></a-box>
+        <a-plane position="0 1.25 -0.1" rotation="-25 0 0" width="1.6" height="0.7" rk-cv="k: code; glow: 0.8"></a-plane>
+        ${[-0.6, -0.3, 0, 0.3, 0.6].map((x, k) => `<a-box position="${x} 1.02 0.25" width="0.14" height="0.04" depth="0.14" material="color: ${['#ef4444', '#22c55e', '#facc15', '#3b82f6', '#f97316'][k]}; emissive: ${['#ef4444', '#22c55e', '#facc15', '#3b82f6', '#f97316'][k]}; emissiveIntensity: 1"></a-box>`).join('')}`)));
+      wRing(77, 6, 5.2, 7.5).forEach((p, i) => out.push(`<a-entity position="${f3(p.x)} ${f3(1.6 + p.k * 1.8)} ${f3(p.z)}" animation="property: position; to: ${f3(p.x)} ${f3(1.9 + p.k * 1.8)} ${f3(p.z)}; dir: alternate; loop: true; dur: ${3500 + i * 400}; easing: easeInOutSine">
+        <a-entity ${wSpin(9000 + i * 1300, '360 360 0')} scale="0.5 0.5 0.5">${wG2(['bottle', 'book', 'phone', 'firstaid', 'radio', 'backpack'][i % 6], 0.6)}</a-entity></a-entity>`));
+      break;
+    case 'artstudio': // סטודיו לאמנות: קירות לבנים, כני ציור עם ציורים, כתמי צבע ברצפה, חלון תקרה
+      out.push(wShell({wall: 'panel', wallC: '#f8fafc', ceilC: '#ffffff', lights: '#fff7ed'}));
+      [110, 150, 210, 250, 75, -75].forEach(d => out.push(wAt(d, 7.4, 0, `${[-0.35, 0.35].map(x => `<a-box position="${x} 0.9 0.1" rotation="-8 0 ${x > 0 ? -6 : 6}" width="0.05" height="1.9" depth="0.05" material="color: #92400e"></a-box>`).join('')}
+        <a-box position="0 0.75 0.18" width="0.9" height="0.05" depth="0.1" material="color: #92400e"></a-box><a-plane position="0 1.3 0.2" rotation="-8 0 0" width="1" height="0.75" rk-cv="k: painting"></a-plane>`)));
+      [180, 165, 195, 50, -50, 35, -35].forEach((d, i) => out.push(wAt(d, 8.7, 1.4 + i % 2 * 1.3, `<a-plane width="${1.4 - i * 0.2}" height="${1 - i * 0.1}" rk-cv="k: painting"></a-plane><a-plane position="0 0 -0.01" width="${1.5 - i * 0.2}" height="${1.1 - i * 0.1}" material="color: #b45309"></a-plane>`)));
+      wRing(55, 16, 1.5, 8).forEach(p => out.push(`<a-circle position="${f3(p.x)} 0.013 ${f3(p.z)}" rotation="-90 0 0" radius="${f3(0.1 + p.j * 0.3)}" material="color: ${['#ef4444', '#f59e0b', '#10b981', '#3b82f6', '#8b5cf6', '#ec4899'][Math.floor(p.k * 6)]}; roughness: 0.4"></a-circle>`));
+      out.push(wAt(90, 7.9, 1.6, `<a-entity scale="1.6 1.6 1.6">${WMODELS.palette ? WMODELS.palette() : ''}</a-entity>`));
+      break;
+  }
+  return out.join('');
 }
 // ---------- יתרונות המשקפת: תפיסה ביד, ידיים בלי בקרים, רטט, מציאות מעורבת וקול מרחבי ----------
 function registerXR(){
@@ -2407,7 +2557,7 @@ function registerWorldMove(){
         let sun = null; sc.object3D.traverse(o => { if (!sun && o.isDirectionalLight) sun = o; });
         if (sun && !sun.castShadow) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -9; c.right = c.top = 9; c.near = 0.5; c.far = 40; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02; c.updateProjectionMatrix(); }
         sc.object3D.traverse(o => { if (!o.isMesh || !o.material) return; const m = o.material, big = o.geometry?.boundingSphere?.radius > 30;
-          const see = !(m.transparent && m.opacity < 0.5) && m.visible !== false; o.receiveShadow = !big; o.castShadow = see && !big && !o.el?.classList?.contains('rk-floor'); });
+          const see = !(m.transparent && m.opacity < 0.5) && m.visible !== false; o.receiveShadow = !big; o.castShadow = see && !big && !o.el?.classList?.contains('rk-floor') && !o.el?.closest?.('.rk-noshadow'); });
         if (++n < 6) setTimeout(run, 1500); };
       if (sc.hasLoaded) run(); else sc.addEventListener('loaded', run); }
   });
@@ -2428,7 +2578,7 @@ const WLAYOUTS = {
   spiral:  {name: 'מדרגות ספירלה עולות', emoji: '🌀', fx: 'beam'},
   timeline:{name: 'ציר זמן / רצף שלבים', emoji: '⏳', fx: 'ripple'}
 };
-const WLAYOUT_BY_STYLE = {space: 'orbit', ocean: 'bubbles', ancient: 'gallery', story: 'portals', lab: 'hub', workshop: 'stage', desert: 'path', jungle: 'islands', forest: 'islands', arctic: 'path', volcano: 'islands', body: 'hub'};
+const WLAYOUT_BY_STYLE = {chemlab: 'arc', robolab: 'stage', library: 'arc', planetarium: 'orbit', greenhouse: 'path', music: 'stage', spacestation: 'orbit', artstudio: 'arc', space: 'orbit', ocean: 'bubbles', ancient: 'gallery', story: 'portals', lab: 'hub', workshop: 'stage', desert: 'path', jungle: 'islands', forest: 'islands', arctic: 'path', volcano: 'islands', body: 'hub'};
 const wArc = (i, n, R, span) => { const a = (n < 2 ? 0 : (-span / 2 + i * span / (n - 1))) * Math.PI / 180; return {x: R * Math.sin(a), z: -R * Math.cos(a), rot: -a * 180 / Math.PI}; };
 const wFace = (x, z) => Math.atan2(-x, -z) * 180 / Math.PI;
 const f3 = v => (+v).toFixed(3);
@@ -2721,11 +2871,11 @@ function registerWorld(key, w){
   const S = WSTYLES[w.style] || WSTYLES.lab, n = w.items.length;
   const stars = w.style === 'space' ? Array.from({length: 140}, () => { const a = Math.random() * 6.283, e = Math.random() * 1.2 - .1, r = 40;
     return `<a-sphere radius="0.08" color="#fff" material="shader:flat" position="${(r * Math.cos(e) * Math.sin(a)).toFixed(1)} ${(r * Math.sin(e)).toFixed(1)} ${(r * Math.cos(e) * Math.cos(a)).toFixed(1)}"></a-sphere>`; }).join('') : '';
-  WORLD_EXP[key] = {theme: S.amb, music: w.style, cine: S.cine || 'generic', icon: w.icon || S.emoji, color: S.accent, title: w.title,
+  WORLD_EXP[key] = {theme: S.amb, music: S.mus || w.style, cine: S.cine || 'generic', icon: w.icon || S.emoji, color: S.accent, title: w.title,
     lines: w.lines?.length ? w.lines : [w.title, w.subtitle || 'בואו נצא לדרך'], welcome: w.welcome || w.subtitle || '', badge: w.badge || 'אלופי העולם', particles: S.particles, w};
   WORLD_CFG[key] = {
     title: w.title, subtitle: w.subtitle || 'כוונו ולחצו על כל תחנה כדי ללמוד עליה', hintTitle: 'בחרו תחנה', hint: 'כוונו את הבקר ולחצו',
-    titlePos: '0 3.75 -3.8', infoPos: '0 2.3 -2.7', quizPos: '0 0.95 -1.35', fog: w.style === 'space' ? '' : shade(S.sky, 1.45),
+    titlePos: '0 3.75 -3.8', infoPos: '0 2.3 -2.7', quizPos: '0 0.95 -1.35', fog: w.style === 'space' || S.room ? '' : shade(S.sky, 1.45),
     env: `<a-entity hide-on-enter-ar><a-sky color="${S.sky}" material="fog:false" rk-sky="top: ${shade(S.sky, 0.45)}; mid: ${shade(S.sky, w.style === 'space' ? 1.6 : 1.45)}; bottom: ${shade(S.floor, 0.85)}"></a-sky>${stars}
       <a-circle rotation="-90 0 0" radius="40" position="0 -0.02 0" segments="48" color="${shade(S.floor, 0.88)}" rk-ground="kind: ${WGROUND[w.style] || 'grass'}; color: ${shade(S.floor, 0.85)}; repeat: 26"></a-circle>
       <a-circle rotation="-90 0 0" radius="9" segments="64" color="${S.floor}" rk-ground="kind: ${WGROUND[w.style] || 'grass'}; color: ${S.floor}; repeat: 6"></a-circle>
@@ -2746,7 +2896,7 @@ function registerWorld(key, w){
       </a-entity>`; });
       const group = L === 'stage' ? `<a-entity position="0 0.12 -3.6" animation="property: rotation; to: 0 360 0; loop: true; dur: 90000; easing: linear">${items.join('')}</a-entity>`
         : L === 'orbit' ? `<a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: 160000; easing: linear">${items.join('')}</a-entity>` : items.join('');
-      return `<a-entity hide-on-enter-ar>${wScenery(w.style, S, L)}</a-entity>` + wLayoutDecor(L, w, S, places) + group; })(),
+      return `<a-entity hide-on-enter-ar>${S.room ? wRoom(w.style, S) : wScenery(w.style, S, L)}</a-entity>` + wLayoutDecor(L, w, S, places) + group; })(),
     items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
     envmap: `assets/env/${WENV[w.style] || 'sky'}.png`, envInt: WENV_INT[w.style] || 0.9,
     quiz: quizOf(w), tasks: w.quest === false ? null : Object.fromEntries(w.items.map(it => [it.id, taskOf(it, w)]).filter(([, t]) => t))
