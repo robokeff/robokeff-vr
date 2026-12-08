@@ -344,7 +344,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261208130253'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261208150410'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1059,6 +1059,44 @@ async function buildShowcase(el, cfg, key){
       say(`*🔒 אתגר הסיום|כדאי לאסוף קודם עוד ${nItems - stars.size} כוכבים|לחצו שוב כדי להתחיל בכל זאת`, '#ffc53d'); return; }
     startQuiz();
   });
+  ctrlButtons(el, cfg, {active: () => active, stars, T, nItems, say, wpos, quizOn: () => !!quiz, cur: () => quiz});
+}
+// ----- כפתורי השלטים (מובנה בכל עולם, בלי הגדרה) -----
+// A/X: לשמוע שוב · B/Y: איפה אני (כוכבים ותחנה הבאה) · לחיצה על הג'ויסטיק: מעבר לתחנה הבאה · רטט כשמתקרבים לתחנה חדשה
+function ctrlButtons(el, cfg, s){
+  const items = () => [...el.querySelectorAll('.item')], seen = new Set(), buzzed = new Set();
+  const name = id => cfg.items.find(x => x.id === id)?.he || '';
+  const nextIt = () => { const done = id => s.T?.[id] ? s.stars.has(id) : seen.has(id);
+    const list = items(), a = s.active(), i0 = a ? list.indexOf(a) : -1;
+    for (let k = 1; k <= list.length; k++) { const it = list[(i0 + k + list.length) % list.length]; if (!done(it.dataset.id)) return it; }
+    return list[(i0 + 1) % list.length]; };
+  el.addEventListener('click', e => { const it = e.target.closest?.('.item'); if (it) seen.add(it.dataset.id); }, true);
+  const again = () => { const q = s.cur();
+    if (q) { s.say(`*🔁 השאלה שוב|${q[0]}|כוונו ולחצו על התחנה שהיא התשובה`, '#ffc53d'); RKX.speak(q[0]); return; }
+    const a = s.active(); if (!a) { RKX.speak(cfg.welcome || 'בחרו תחנה ולחצו עליה'); return; }
+    const d = cfg.items.find(x => x.id === a.dataset.id), t = s.T?.[d.id];
+    RKX.speak(`${d.he}. ${d.info.join('. ')}${t && !s.stars.has(d.id) ? `. משימה: ${t.q}` : ''}`, s.wpos(a)); };
+  const where = () => { const n = nextIt(), left = s.T ? s.nItems - s.stars.size : s.nItems - seen.size;
+    const msg = s.T ? `אספתם ${s.stars.size} כוכבים מתוך ${s.nItems}` : `ביקרתם ב-${seen.size} תחנות מתוך ${s.nItems}`;
+    const nx = left > 0 && n ? `התחנה הבאה: ${name(n.dataset.id)}` : (s.T ? 'אפשר לגשת לאתגר הסיום' : 'ביקרתם בכל התחנות');
+    s.say(`*📍 איפה אני?|${msg}|${nx}|לחיצה על הג'ויסטיק תעביר אתכם אליה`, '#4da3ff'); RKX.speak(`${msg}. ${nx}`); };
+  const goNext = () => { const it = nextIt(), rig = el.querySelector('#rkRig')?.components['rk-move']; if (!it || !rig) return;
+    const p = s.wpos(it), d = Math.hypot(p.x, p.z) || 1, k = Math.max(0, d - 1.5) / d;
+    rig.teleport({x: p.x * k, z: p.z * k}); RKX.buzz(0.4, 60);
+    setTimeout(() => { s.say(`*➡️ ${name(it.dataset.id)}|כוונו ולחצו על התחנה כדי להתחיל`, '#4da3ff'); RKX.speak(name(it.dataset.id), p); }, 400); };
+  el.querySelectorAll('[laser-controls]').forEach(c => {
+    ['abuttondown', 'xbuttondown'].forEach(ev => c.addEventListener(ev, again));
+    ['bbuttondown', 'ybuttondown'].forEach(ev => c.addEventListener(ev, where));
+    c.addEventListener('thumbstickdown', goNext);
+  });
+  // רטט "חם": כשמתקרבים (פחות ממטר וחצי) לתחנה שעוד לא ביקרו בה
+  const cam = () => el.sceneEl?.camera, cp = new THREE.Vector3();
+  const iv = setInterval(() => { if (!el.isConnected) return clearInterval(iv); const c = cam(); if (!c || !el.sceneEl.is('vr-mode')) return;
+    c.getWorldPosition(cp); for (const it of items()) { const id = it.dataset.id; if (seen.has(id) || buzzed.has(id)) continue;
+      const p = s.wpos(it); if (Math.hypot(p.x - cp.x, p.z - cp.z) < 1.5) { buzzed.add(id); RKX.buzz(0.25, 50); setTimeout(() => RKX.buzz(0.4, 70), 140); break; } } }, 500);
+  // בפעם הראשונה במשקפת: כרטיס עזרה עם מפת הכפתורים
+  el.sceneEl?.addEventListener('enter-vr', () => { let shown = false; try { shown = localStorage.getItem('rk_ctrl_help') === '1'; localStorage.setItem('rk_ctrl_help', '1'); } catch {}
+    if (shown) return; setTimeout(() => s.say(`*🎮 הכפתורים בשלט|הדק: לחיצה ובחירה · כפתור צד: תפיסת דגם|A או X: לשמוע שוב · B או Y: איפה אני|ג'ויסטיק שמאלי: הליכה · ימני: סיבוב|לחיצה על הג'ויסטיק: לתחנה הבאה`, '#a78bfa'), 2500); });
 }
 const QUIZ_LEN = 6;
 const hoverAnim = `animation__e="property: scale; to: 1.15 1.15 1.15; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"`;
