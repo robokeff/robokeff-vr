@@ -3370,6 +3370,7 @@ async function startAdmin(){
   }
   if (st.me.role === 'pending' || st.me.active === false) return renderPending();
   await loadAll(); renderShell(); renderMain();
+  syncRoomsWorlds();
   let pending = false;
   api.subscribe(async () => {
     if (pending) return; pending = true;
@@ -4042,6 +4043,29 @@ function renderShell(){
 }
 
 async function refresh(){ await loadAll(); renderMain(); }
+// ---------- ספרייה משותפת עם החדרים האימרסיביים ----------
+// עולמות של רובוכיף שנבנו בחדרים האימרסיביים נכנסים לכאן לבד (קטגוריה "מהחדרים האימרסיביים"), ומתעדכנים או נמחקים כשהם משתנים שם.
+// עולמות שנבנו כאן עוברים לחדרים לבד (החדרים קוראים אותם). עולם עובר רק בכיוון שממנו הגיע, כך שאין כפילויות.
+const ROOMS_FEED = 'https://robokeff-immersive.robokeff.workers.dev/api/public/worlds';
+async function syncRoomsWorlds(force = false){
+  if (DEMO || !isSuper()) return;
+  try {
+    const last = +localStorage.getItem('rk-rooms-sync') || 0;
+    if (!force && Date.now() - last < 10 * 60000) return;
+    localStorage.setItem('rk-rooms-sync', String(Date.now()));
+    const r = await fetch(ROOMS_FEED, {cache: 'no-store'}); if (!r.ok) return;
+    const {worlds = []} = await r.json();
+    const have = new Map(st.data.content.filter(c => String(c.url || '').startsWith('rooms:')).map(c => [c.url, c]));
+    let n = 0;
+    for (const w of worlds) {
+      const url = 'rooms:' + w.id, old = have.get(url); have.delete(url);
+      if (old && old.title === w.title && JSON.stringify(old.world) === JSON.stringify(w.world)) continue;
+      await api.saveContent({id: old?.id, school_id: null, title: w.title, type: 'world', url, description: w.world.subtitle || '', category: '🏫 מהחדרים האימרסיביים', open_mode: 'embed', world: w.world}); n++;
+    }
+    for (const old of have.values()) { await api.deleteContent(old.id); n++; }
+    if (n) { await refresh(); toast('הספרייה עודכנה מהחדרים האימרסיביים (' + n + ' עולמות)'); }
+  } catch (e) { console.warn('rooms sync', e); }
+}
 
 function renderMain(){
   const m = $('#main'); if (!m) return;
