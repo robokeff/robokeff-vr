@@ -4047,6 +4047,12 @@ async function refresh(){ await loadAll(); renderMain(); }
 // עולמות של רובוכיף שנבנו בחדרים האימרסיביים נכנסים לכאן לבד (קטגוריה "מהחדרים האימרסיביים"), ומתעדכנים או נמחקים כשהם משתנים שם.
 // עולמות שנבנו כאן עוברים לחדרים לבד (החדרים קוראים אותם). עולם עובר רק בכיוון שממנו הגיע, כך שאין כפילויות.
 const ROOMS_FEED = 'https://robokeff-immersive.robokeff.workers.dev/api/public/worlds';
+const ROOMS_SPECS = 'https://robokeff-immersive.robokeff.workers.dev/api/public/specs';
+// A world that came from the immersive rooms is adapted to VR by AI, by the VR world spec kept on the rooms site
+// (📐 אפיונים וכללים): impressive 3D models, a fitting style and layout, a cinematic opening. Once adapted to a given
+// version of the rooms world it is kept; when the rooms world changes, it is adapted again.
+const ADAPT_VR = 'התאימו את העולם הזה, שנבנה בחדרים האימרסיביים, למשקפות VR לפי אפיון העולם של VR כיף: לכל תחנה דגם תלת־ממדי מרשים ומדויק מהקטלוג (לא כוכב או צורה כללית), סגנון ואווירה ופריסה שמתאימים לנושא, פתיח קולנועי, 3 עובדות ו"הידעת?" לכל תחנה, וחידון. שמרו על התוכן, העובדות והסדר.';
+const strHash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
 async function syncRoomsWorlds(force = false){
   if (DEMO || !isSuper()) return;
   try {
@@ -4056,14 +4062,27 @@ async function syncRoomsWorlds(force = false){
     const r = await fetch(ROOMS_FEED, {cache: 'no-store'}); if (!r.ok) return;
     const {worlds = []} = await r.json();
     const have = new Map(st.data.content.filter(c => String(c.url || '').startsWith('rooms:')).map(c => [c.url, c]));
-    let n = 0;
+    let spec = '';
+    let n = 0, adapted = 0;
     for (const w of worlds) {
       const url = 'rooms:' + w.id, old = have.get(url); have.delete(url);
-      if (old && old.title === w.title && JSON.stringify(old.world) === JSON.stringify(w.world)) continue;
-      await api.saveContent({id: old?.id, school_id: null, title: w.title, type: 'world', url, description: w.world.subtitle || '', category: '🏫 מהחדרים האימרסיביים', open_mode: 'embed', world: w.world}); n++;
+      const src = strHash(w.title + JSON.stringify(w.world));
+      if (old?.world?.fromRooms === src) continue;                       // adapted to this version already
+      let world = {...w.world, origin: 'rooms'}, desc = '🏫 נבנה בחדרים · ' + (w.world.subtitle || '');
+      if (adapted < 2) {                                                  // at most two AI adaptations per visit
+        try {
+          if (!spec) spec = (await (await fetch(ROOMS_SPECS, {cache: 'no-store'})).json()).vrSpec || '';
+          // The AI request takes up to 500 characters: the spec from the rooms site, or the built-in adaptation request.
+          const instruction = spec ? ('התאימו את העולם מהחדרים האימרסיביים למשקפות VR לפי האפיון, ושמרו על התוכן והסדר: ' + spec.replace(/\s+/g, ' ')).slice(0, 500) : ADAPT_VR;
+          const vr = await api.worldAI({world: w.world, instruction});
+          world = {...vr, origin: 'rooms', fromRooms: src}; desc = '🏫 נבנה בחדרים · ✨ הותאם ל־VR ב־AI · ' + (vr.subtitle || ''); adapted++;
+        } catch (e) { console.warn('rooms adapt', w.title, e); if (old && !old.world?.fromRooms && old.title === w.title) continue; }
+      } else if (old && old.title === w.title && JSON.stringify(old.world) === JSON.stringify(world)) continue;
+      await api.saveContent({id: old?.id, school_id: null, title: w.title, type: 'world', url, description: desc.slice(0, 300), category: '🏫 מהחדרים האימרסיביים', open_mode: 'embed', world}); n++;
     }
     for (const old of have.values()) { await api.deleteContent(old.id); n++; }
-    if (n) { await refresh(); toast('הספרייה עודכנה מהחדרים האימרסיביים (' + n + ' עולמות)'); }
+    if (n) { await refresh(); toast('הספרייה עודכנה מהחדרים האימרסיביים (' + n + ' עולמות' + (adapted ? ', ' + adapted + ' הותאמו ל־VR ב־AI' : '') + ')'); }
+    if (adapted >= 2) setTimeout(() => syncRoomsWorlds(true), 60000); // maybe more to adapt: go on in a minute
   } catch (e) { console.warn('rooms sync', e); }
 }
 
