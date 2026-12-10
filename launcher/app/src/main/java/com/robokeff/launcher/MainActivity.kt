@@ -57,6 +57,11 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         web.loadUrl(Config.START_URL)
         AppInventory.report(this)
+        // עדכון עצמי: בדיקה בהפעלה ואחר כך כל 3 שעות
+        Updater.onStatus = { msg -> runOnUiThread { versionLabel.text = msg } }
+        Updater.check(this)
+        val h = Handler(Looper.getMainLooper())
+        h.postDelayed(object : Runnable { override fun run() { Updater.check(this@MainActivity); h.postDelayed(this, 3 * 3600_000L) } }, 3 * 3600_000L)
     }
 
     override fun onResume() {
@@ -177,6 +182,8 @@ class MainActivity : Activity() {
             setTextColor(muted)
             setPadding(dp(12), 0, dp(12), 0)
             text = versionText()
+            // לחיצה על מספר הגרסה = בדיקת עדכון עכשיו
+            setOnClickListener { text = "🔎 בודק עדכונים..."; Updater.check(this@MainActivity, manual = true) }
         }
         bar.addView(versionLabel)
         bar.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))

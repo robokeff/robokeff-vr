@@ -7,6 +7,8 @@
     <!-- "תצוגה מעל אפליקציות אחרות": מאפשר לפתוח את המסך כשהמשקפת נדלקת גם בלי Device Owner
          (מאשרים פעם אחת: adb shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow) -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
+    <!-- עדכון עצמי מ-GitHub (פעם אחת: adb shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow) -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
@@ -70,5 +72,7 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <!-- תוצאת התקנת עדכון -->
+        <receiver android:name=".InstallReceiver" android:exported="false" />
     </application>
 </manifest>
