@@ -37,6 +37,7 @@ class MainActivity : Activity() {
 
     private lateinit var web: WebView
     private lateinit var status: TextView
+    private lateinit var versionLabel: TextView
     private val handler = Handler(Looper.getMainLooper())
 
     /** אחרי הקוד הסודי: לא נועלים מחדש עד הפעלה מחדש של האפליקציה */
@@ -91,6 +92,16 @@ class MainActivity : Activity() {
         } catch (e: Exception) {
             Log.e(TAG, "startLockTask failed", e)
         }
+    }
+
+    /** "גרסה 1.12 · נבנתה 10.12 02:26 · הותקנה 10.12 02:31" (שעון ישראל) */
+    private fun versionText(): String {
+        val fmt = java.text.SimpleDateFormat("dd.MM.yyyy HH:mm", java.util.Locale.US)
+            .apply { timeZone = java.util.TimeZone.getTimeZone("Asia/Jerusalem") }
+        val installed = try { packageManager.getPackageInfo(packageName, 0).lastUpdateTime } catch (e: Exception) { 0L }
+        val ver = try { packageManager.getPackageInfo(packageName, 0).versionName } catch (e: Exception) { "?" }
+        return "גרסה $ver · נבנתה ${fmt.format(java.util.Date(BuildConfig.BUILD_TIME))}" +
+            (if (installed > 0) " · הותקנה ${fmt.format(java.util.Date(installed))}" else "")
     }
 
     private fun updateStatus() {
@@ -161,6 +172,13 @@ class MainActivity : Activity() {
         val spacer = View(this)
         bar.addView(title)
         bar.addView(status)
+        versionLabel = TextView(this).apply {
+            textSize = 15f
+            setTextColor(muted)
+            setPadding(dp(12), 0, dp(12), 0)
+            text = versionText()
+        }
+        bar.addView(versionLabel)
         bar.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
         bar.addView(bigButton("⌂ בית") { web.loadUrl(Config.START_URL) },
             LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { marginStart = dp(12) })

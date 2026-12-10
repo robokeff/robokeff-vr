@@ -43,7 +43,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: launcher-latest
-          name: RoboKeff Launcher (גרסת ניסוי)
+          name: "RoboKeff Launcher 1.${{ github.run_number }}"
           prerelease: true
-          body: "APK לניסוי על Meta Quest 1. הוראות התקנה: launcher/README.md"
+          body: "גרסה 1.${{ github.run_number }}. הוראות התקנה: launcher/README.md"
           files: launcher/RoboKeffLauncher.apk
