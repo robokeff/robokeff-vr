@@ -318,6 +318,29 @@
   .rm-item{padding:14px 12px;border-radius:12px;background:var(--card,#141a33);margin:6px 0;cursor:pointer;font-size:16px}
   .rm-dead{text-align:center;padding:80px 20px;font-size:48px} .rm-dead h2{font-size:24px}
   .rk-exit{position:fixed;top:12px;left:12px;z-index:9000;font-size:26px;font-weight:800;padding:14px 26px;border-radius:16px;border:0;background:#ef4444;color:#fff;box-shadow:0 6px 18px #0008;cursor:pointer}
+  /* מסך הבית במשקפת */
+  .hhero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:26px 30px 6px;flex-wrap:wrap}
+  .hhero h1{margin:0;font-size:38px;background:linear-gradient(90deg,#ffc53d,#ff7a1a,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
+  .hhero p{margin:4px 0 0;font-size:19px;opacity:.8}
+  .hsearch{font-size:22px;padding:14px 20px;border-radius:99px;min-width:280px;background:#0f1730;border:2px solid #34467c;color:var(--text)}
+  .hchips{display:flex;gap:10px;overflow-x:auto;padding:16px 30px 4px;scrollbar-width:none}
+  .hchip{flex:none;display:flex;align-items:center;gap:8px;font-size:20px;padding:12px 22px;border-radius:99px;border:2px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 14%,#121a33);color:var(--text);cursor:pointer;font-weight:600}
+  .hchip span{font-size:24px} .hchip.on{background:var(--c);border-color:var(--c);color:#0b1020;box-shadow:0 0 18px color-mix(in srgb,var(--c) 60%,transparent)}
+  .hchips.small .hchip{font-size:17px;padding:9px 18px}
+  .hsec{padding:6px 0} .hsec h2{display:flex;align-items:center;gap:10px;margin:22px 30px 0;font-size:26px;color:var(--c)} .hsec h2 small{font-size:16px;opacity:.7;color:var(--text);background:#ffffff14;padding:2px 10px;border-radius:99px}
+  .hgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:22px;padding:18px 30px 30px}
+  .tile.hcard{padding:0;min-height:0;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;gap:0;text-align:right;overflow:hidden;border:2px solid color-mix(in srgb,var(--c) 40%,#34467c);background:#141d38;border-radius:24px}
+  .tile.hcard:hover,.tile.hcard:focus-visible{border-color:var(--c);transform:translateY(-4px) scale(1.02);box-shadow:0 14px 34px color-mix(in srgb,var(--c) 40%,transparent)}
+  .hc-img{position:relative;aspect-ratio:16/9;overflow:hidden;display:flex;align-items:center;justify-content:center}
+  .hc-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .hc-img::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 45%,#0008)}
+  .hc-ic{position:relative;z-index:1;font-size:76px;filter:drop-shadow(0 6px 12px #0007)} .hc-img img ~ .hc-ic{position:absolute;bottom:8px;right:12px;font-size:44px;z-index:2}
+  .hc-mini i{position:absolute;font-style:normal;font-size:30px;opacity:.85;animation:hcf 4s ease-in-out infinite;animation-delay:calc(var(--n) * -.8s);top:calc(12% + var(--n) * 14%);left:calc(6% + var(--n) * 19%)}
+  @keyframes hcf{50%{transform:translateY(-8px) rotate(8deg)}}
+  .hc-kind{position:absolute;top:10px;left:10px;z-index:2;background:#0b1020cc;padding:5px 12px;border-radius:99px;font-size:15px;font-weight:700}
+  .hc-body{padding:14px 16px 16px;display:flex;flex-direction:column;gap:6px} .hc-body b{font-size:22px;line-height:1.25}
+  .hc-sub{font-size:16px;opacity:.75;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.4em}
+  .hc-meta{font-size:15px;color:var(--c);font-weight:700}
   #lockov{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(30,20,70,.96),rgba(5,8,20,.98));opacity:0;transition:opacity .35s}
   #lockov.on,#lockov.free{opacity:1}
   #lockov .lk-card{text-align:center;padding:48px 64px;border-radius:32px;background:rgba(255,255,255,.06);border:2px solid rgba(255,197,61,.55);box-shadow:0 0 80px rgba(255,197,61,.18);max-width:80vw}
@@ -374,7 +397,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210182453'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210190149'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -5201,19 +5224,46 @@ async function startDevice(){
       setTimeout(() => ov.remove(), 1600);
     }
   }
+  // ---- מסך הבית במשקפת: כרטיסים גדולים עם תמונה, מקצועות עם סמלים, סינון לפי כיתה וחיפוש ----
+  const SUBJ = {'מתמטיקה': ['🔢', '#f97316'], 'מדע': ['🔬', '#22c55e'], 'מדע וטכנולוגיה': ['🔬', '#22c55e'], 'גאוגרפיה ומולדת': ['🌍', '#0ea5e9'],
+    'היסטוריה': ['🏛️', '#a16207'], 'תנ"ך ומורשת': ['📜', '#d97706'], 'אמנות': ['🎨', '#ec4899'], 'מוזיקה': ['🎵', '#8b5cf6'], 'אנגלית': ['🔤', '#3b82f6'],
+    'עברית ולשון': ['✍️', '#14b8a6'], 'ספרות': ['📚', '#6366f1'], 'רובוטיקה': ['🤖', '#ff7a1a'], 'רובוטיקה ותכנות': ['🤖', '#ff7a1a'], 'סיורים': ['🧭', '#10b981'], 'סרטונים': ['🎬', '#ef4444'], 'וידאו': ['🎬', '#ef4444'], 'כללי': ['✨', '#64748b']};
+  const subjOf = c => c.category || c.world?.subjects?.[0] || 'כללי', sIc = k => (SUBJ[k] || ['✨'])[0], sCol = k => (SUBJ[k] || [, '#64748b'])[1];
+  const imgOf = c => c.thumbnail || (c.world?.items || []).map(x => x.img).find(Boolean) || '';
+  const KIND = {world: '🥽 עולם VR', webxr: '🥽 עולם VR', image360: '🌄 תמונת 360', video360: '🎥 סרטון 360', video: '🎬 סרטון', web: '🌐 אתר', app: '📱 אפליקציה', lesson: '📖 שיעור'};
+  function card(c){ const k = subjOf(c), col = sCol(k), img = imgOf(c), w = c.world || {}, ics = (w.items || []).map(x => x.icon).filter(Boolean).slice(0, 5);
+    const g = (w.grades || []).length ? `כיתות ${w.grades.join(', ')}` : '';
+    return `<button class="tile hcard" data-id="${c.id}" ${isLocked() ? 'disabled' : ''} style="--c:${col}">
+      <div class="hc-img" style="background:linear-gradient(135deg,${col},${shade(col, 0.45)})">
+        ${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+        <span class="hc-ic">${w.icon || (typeof WORLD_EXP !== 'undefined' && WORLD_EXP[c.url]?.icon) || (IMMERSIVE(c) ? sIc(k) : TYPES[c.type]?.ic) || sIc(k)}</span>
+        ${!img && ics.length ? `<span class="hc-mini">${ics.map((x, n) => `<i style="--n:${n}">${x}</i>`).join('')}</span>` : ''}
+        <span class="hc-kind">${KIND[c.type] || TYPES[c.type]?.he || ''}</span></div>
+      <div class="hc-body"><b>${esc(c.title)}</b>
+        <span class="hc-sub">${esc(w.subtitle || c.description || '')}</span>
+        <span class="hc-meta">${sIc(k)} ${esc(k)}${g ? ' · ' + esc(g) : ''}${(w.items || []).length ? ` · ${w.items.length} תחנות ⭐` : ''}</span></div></button>`; }
   function goHome(){
     closeWin(); P.current = null; const el = $('#stage'); exitVR(el);
-    const cats = [...new Set(P.content.map(c => c.category || 'כללי'))];
+    const cats = [...new Set(P.content.map(subjOf))];
     if (P.cat && !cats.includes(P.cat)) P.cat = null;
-    const shown = P.content.filter(c => !P.cat || (c.category || 'כללי') === P.cat);
-    const tile = c => `<button class="tile" data-id="${c.id}" ${isLocked() ? 'disabled' : ''}><span class="ic">${TYPES[c.type]?.ic || '📦'}</span>${esc(c.title)}</button>`;
-    const groups = P.cat || cats.length < 2 ? `<div class="tiles">${shown.map(tile).join('')}</div>`
-      : cats.map(k => `<h2 style="margin:22px 30px 0;font-size:22px;color:var(--brand2)">${esc(k)}</h2><div class="tiles" style="padding-top:14px">${P.content.filter(c => (c.category || 'כללי') === k).map(tile).join('')}</div>`).join('');
+    const ORD = 'אבגדהוזחטיכיאיב', grades = [...new Set(P.content.flatMap(c => c.world?.grades || []))].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
+    if (P.grade && !grades.includes(P.grade)) P.grade = null;
+    const q = (P.q || '').trim().toLowerCase();
+    const shown = P.content.filter(c => (!P.cat || subjOf(c) === P.cat) && (!P.grade || (c.world?.grades || []).includes(P.grade))
+      && (!q || (c.title + ' ' + (c.description || '') + ' ' + (c.world?.subtitle || '')).toLowerCase().includes(q)));
+    const filtered = P.cat || P.grade || q || cats.length < 2;
+    const body = !shown.length ? '<div class="empty" style="margin:40px;font-size:22px">לא נמצאו תכנים. נסו מקצוע או כיתה אחרים 🙂</div>'
+      : filtered ? `<div class="hgrid">${shown.map(card).join('')}</div>`
+      : cats.map(k => { const list = shown.filter(c => subjOf(c) === k); return list.length ? `<section class="hsec"><h2 style="--c:${sCol(k)}"><span>${sIc(k)}</span>${esc(k)} <small>${list.length}</small></h2><div class="hgrid">${list.map(card).join('')}</div></section>` : ''; }).join('');
     el.innerHTML = `${isLocked() ? '<div class="lockban">🔒 המורה נעל את המסך. המתן להוראות.</div>' : ''}
-      ${cats.length > 1 ? `<div style="display:flex;gap:10px;flex-wrap:wrap;padding:22px 30px 0">${[null, ...cats].map(k =>
-        `<button class="btn" data-cat="${esc(k || '')}" style="font-size:19px;padding:12px 22px;border-radius:99px;${(P.cat || null) === k ? 'background:var(--brand);color:#1a0d00;border-color:var(--brand);font-weight:700' : ''}">${k ? esc(k) : 'הכל'}</button>`).join('')}</div>` : ''}
-      ${P.content.length ? groups : '<div class="empty" style="margin:40px">עדיין לא אושרו תכנים למשקפת הזאת.</div>'}`;
+      <div class="hhero"><div><h1>מה לומדים היום? 🚀</h1><p>בחרו עולם, היכנסו ל-VR, ואספו כוכבים</p></div>
+        <input class="hsearch" type="search" placeholder="🔎 חיפוש" value="${esc(P.q || '')}"></div>
+      ${cats.length > 1 ? `<div class="hchips">${[null, ...cats].map(k => `<button class="hchip ${(P.cat || null) === k ? 'on' : ''}" data-cat="${esc(k || '')}" style="--c:${k ? sCol(k) : '#ff7a1a'}"><span>${k ? sIc(k) : '🌈'}</span>${k ? esc(k) : 'הכל'}</button>`).join('')}</div>` : ''}
+      ${grades.length > 1 ? `<div class="hchips small">${[null, ...grades].map(g => `<button class="hchip ${(P.grade || null) === g ? 'on' : ''}" data-grade="${g || ''}" style="--c:#a78bfa">${g ? 'כיתה ' + g : 'כל הכיתות'}</button>`).join('')}</div>` : ''}
+      ${P.content.length ? body : '<div class="empty" style="margin:40px">עדיין לא אושרו תכנים למשקפת הזאת.</div>'}`;
     el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { P.cat = b.dataset.cat || null; goHome(); });
+    el.querySelectorAll('[data-grade]').forEach(b => b.onclick = () => { P.grade = b.dataset.grade || null; goHome(); });
+    const sr = el.querySelector('.hsearch'); if (sr) { sr.oninput = () => { clearTimeout(P.qT); P.qT = setTimeout(() => { P.q = sr.value; goHome(); const s2 = $('#stage .hsearch'); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }, 350); }; }
     el.querySelectorAll('.tile').forEach(t => t.onclick = () => { if (!isLocked()) open(P.content.find(c => c.id === t.dataset.id), true); });
     header();
   }
