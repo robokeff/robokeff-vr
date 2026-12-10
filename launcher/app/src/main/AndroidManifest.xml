@@ -4,6 +4,9 @@
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- "תצוגה מעל אפליקציות אחרות": מאפשר לפתוח את המסך כשהמשקפת נדלקת גם בלי Device Owner
+         (מאשרים פעם אחת: adb shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow) -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
@@ -15,6 +18,9 @@
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
 
+        <!-- משקפות Meta Quest נתמכות -->
+        <meta-data android:name="com.oculus.supportedDevices" android:value="quest|quest2|questpro|quest3|quest3s" />
+
         <!-- המסך הראשי: גם אפליקציה רגילה וגם מסך הבית (HOME) -->
         <activity
             android:name=".MainActivity"
@@ -23,6 +29,12 @@
             android:lockTaskMode="if_whitelisted"
             android:screenOrientation="landscape"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|navigation|density|uiMode">
+            <!-- במשקפת: החלון נפתח בגודל המקסימלי ש-Quest מאפשר (1600x960) -->
+            <layout
+                android:defaultWidth="1600dp"
+                android:defaultHeight="960dp"
+                android:minWidth="1024dp"
+                android:minHeight="640dp" />
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -53,6 +65,8 @@
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
