@@ -355,7 +355,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210101938'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210102013'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -3843,16 +3843,38 @@ function lessonForm(l){
   mm.el.querySelector('[data-add]').onclick = () => { steps.push(mm.el.querySelector('[data-addsel]').value); draw(); };
   draw();
 }
+// סינון בחלונות הבחירה: חיפוש, כיתה ומקצוע (לפי נתוני העולם או הקטגוריה)
+const pickMeta = c => ({g: (c?.world?.grades || []).join(','), s: [...new Set([...(c?.world?.subjects || []), c?.category].filter(Boolean))].join(',')});
+function pickFilterBar(items){
+  const gs = [...new Set(items.flatMap(x => (x.g || '').split(',').filter(Boolean)))], ORD = 'אבגדהוזחטיכיאיב';
+  gs.sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
+  const ss = [...new Set(items.flatMap(x => (x.s || '').split(',').filter(Boolean)))].sort((a, b) => a.localeCompare(b, 'he'));
+  return `<div class="pickf" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+    <input data-pf="q" placeholder="🔎 חיפוש..." style="flex:1;min-width:160px">
+    <select data-pf="g" style="width:auto"><option value="">כל הכיתות</option>${gs.map(g => `<option value="${esc(g)}">כיתה ${esc(g)}</option>`).join('')}</select>
+    <select data-pf="s" style="width:auto"><option value="">כל המקצועות</option>${ss.map(x => `<option>${esc(x)}</option>`).join('')}</select>
+    <span class="muted" data-pf="n" style="align-self:center;font-size:13px"></span></div>`;
+}
+function wirePickFilter(root){
+  const q = root.querySelector('[data-pf=q]'), g = root.querySelector('[data-pf=g]'), sj = root.querySelector('[data-pf=s]'), n = root.querySelector('[data-pf=n]');
+  if (!q) return;
+  const run = () => { let k = 0; root.querySelectorAll('.pick button').forEach(b => {
+      const ok = (!q.value || b.textContent.includes(q.value.trim())) && (!g.value || (b.dataset.g || '').split(',').includes(g.value)) && (!sj.value || (b.dataset.s || '').split(',').includes(sj.value));
+      b.style.display = ok ? '' : 'none'; k += ok; }); n.textContent = k + ' מוצגים'; };
+  [q, g, sj].forEach(x => x.addEventListener('input', run)); run();
+}
 function pickLesson(ids){
   const schools = [...new Set(ids.map(id => st.data.devices.find(d => d.id === id)?.school_id))];
   // שיעורים + כל עולם שאושר לבתי הספר של המשקפות (עולם = שיעור של שלב אחד)
   const ls = [...(st.data.lessons || []).filter(l => !l.school_id || schools.every(s => s === l.school_id)),
     ...st.data.content.filter(c => c.type === 'world' && schools.every(s => allowedSet(s).has(c.id)))
-      .map(c => ({id: 'w:' + c.id, name: (c.world?.icon || '✨') + ' ' + c.title, steps: [c.id], world: true}))];
-  const mm = modal({title: `התחלת שיעור ב-${ids.length} משקפות`, body: ls.length ? `<div class="pick">${ls.map(l => {
+      .map(c => ({id: 'w:' + c.id, name: (c.world?.icon || '✨') + ' ' + c.title, steps: [c.id], world: true}))]
+    .map(l => { const m = l.steps.map(id => pickMeta(contentById(id))); return {...l, g: [...new Set(m.flatMap(x => x.g.split(',')).filter(Boolean))].join(','), s: [...new Set(m.flatMap(x => x.s.split(',')).filter(Boolean))].join(',')}; });
+  const mm = modal({title: `התחלת שיעור ב-${ids.length} משקפות`, wide: true, body: ls.length ? `${pickFilterBar(ls)}<div class="pick">${ls.map(l => {
       const blocked = l.steps.filter(id => !schools.every(s => allowedSet(s).has(id))).length;
-      return `<button type="button" data-lid="${l.id}"><div style="font-size:24px">${l.world ? '🌍' : '🧑‍🏫'}</div><b>${esc(l.name)}</b><div class="muted" style="font-size:12px">${l.world ? 'עולם' : l.steps.length + ' שלבים'}${blocked ? ` · ${blocked} לא מאושרים ידלגו` : ''}</div></button>`;
+      return `<button type="button" data-lid="${l.id}" data-g="${esc(l.g)}" data-s="${esc(l.s)}"><div style="font-size:24px">${l.world ? '🌍' : '🧑‍🏫'}</div><b>${esc(l.name)}</b><div class="muted" style="font-size:12px">${l.world ? 'עולם' : l.steps.length + ' שלבים'}${blocked ? ` · ${blocked} לא מאושרים ידלגו` : ''}</div></button>`;
     }).join('')}</div>` : '<div class="empty">אין שיעורים זמינים. אפשר ליצור בלשונית "שיעורים".</div>'});
+  wirePickFilter(mm.el);
   mm.el.querySelectorAll('[data-lid]').forEach(b => b.onclick = async () => {
     const l = ls.find(x => x.id === b.dataset.lid);
     const steps = l.steps.filter(id => schools.every(s => allowedSet(s).has(id)) && contentById(id));
@@ -4207,10 +4229,11 @@ async function doAction(act){
     // רק תכנים שמאושרים לכל בתי הספר של המשקפות שנבחרו
     const schools = [...new Set(ids.map(id => st.data.devices.find(d => d.id === id)?.school_id))];
     const ok = st.data.content.filter(c => schools.every(s => allowedSet(s).has(c.id)));
-    const mm = modal({title: `שליחת תוכן ל-${ids.length} משקפות`, noFoot: false,
-      body: ok.length ? `<p class="muted">רק תכנים שאושרו לבית הספר מוצגים כאן.</p><div class="pick">${ok.map(c =>
-        `<button type="button" data-cid="${c.id}"><div style="font-size:26px">${TYPES[c.type]?.ic || '📦'}</div><b>${esc(c.title)}</b><div class="muted" style="font-size:12px">${TYPES[c.type]?.he || c.type}</div></button>`).join('')}</div>`
+    const mm = modal({title: `שליחת תוכן ל-${ids.length} משקפות`, noFoot: false, wide: true,
+      body: ok.length ? `<p class="muted">רק תכנים שאושרו לבית הספר מוצגים כאן.</p>${pickFilterBar(ok.map(pickMeta))}<div class="pick">${ok.map(c =>
+        `<button type="button" data-cid="${c.id}" data-g="${esc(pickMeta(c).g)}" data-s="${esc(pickMeta(c).s)}"><div style="font-size:26px">${TYPES[c.type]?.ic || '📦'}</div><b>${esc(c.title)}</b><div class="muted" style="font-size:12px">${TYPES[c.type]?.he || c.type}</div></button>`).join('')}</div>`
         : `<div class="empty">אין תכנים מאושרים משותפים למשקפות שנבחרו. אפשר לאשר בלשונית "תכנים מאושרים".</div>`});
+    wirePickFilter(mm.el);
     mm.el.querySelectorAll('[data-cid]').forEach(b => b.onclick = async () => {
       await api.send(ids, 'open', {content_id: b.dataset.cid}); mm.close();
       toast(`נשלח: ${st.data.content.find(c => c.id === b.dataset.cid)?.title}`);
