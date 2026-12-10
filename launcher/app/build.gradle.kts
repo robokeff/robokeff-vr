@@ -21,8 +21,20 @@ android {
     }
 
     buildFeatures { buildConfig = true }
+
+    // מפתח חתימה קבוע (מסודות GitHub), כדי שכל גרסה תתעדכן מעל הקודמת.
+    // בלי הסודות (בנייה מקומית) נשארת חתימת ה-debug הרגילה.
+    val ksFile = System.getenv("LAUNCHER_KEYSTORE_FILE")
+    val ksPass = System.getenv("LAUNCHER_KEYSTORE_PASS")
+    signingConfigs {
+        if (!ksFile.isNullOrBlank() && !ksPass.isNullOrBlank()) create("robokeff") {
+            storeFile = file(ksFile); storePassword = ksPass
+            keyAlias = "robokeff"; keyPassword = ksPass
+        }
+    }
     buildTypes {
         release { isMinifyEnabled = false }
+        getByName("debug") { signingConfigs.findByName("robokeff")?.let { signingConfig = it } }
     }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17

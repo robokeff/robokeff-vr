@@ -28,7 +28,15 @@ jobs:
         with:
           gradle-version: '8.9'
 
+      - name: Signing key (from secrets)
+        env:
+          KS_B64: ${{ secrets.LAUNCHER_KEYSTORE_B64 }}
+        run: |
+          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/rk.jks"; echo "LAUNCHER_KEYSTORE_FILE=$RUNNER_TEMP/rk.jks" >> "$GITHUB_ENV"; echo "fixed key"; else echo "::warning::no LAUNCHER_KEYSTORE_B64 secret - debug key"; fi
+
       - name: Build debug APK
+        env:
+          LAUNCHER_KEYSTORE_PASS: ${{ secrets.LAUNCHER_KEYSTORE_PASS }}
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Rename APK
