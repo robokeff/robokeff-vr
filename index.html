@@ -397,7 +397,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210190149'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210190603'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -687,6 +687,7 @@ function makeDemoApi(){
     async wa(b){ if (b.action === 'invite') return {ok: true, sent: false, link: SITE_URL + '?remote=demo', remote: {id: 'demo', name: b.name}, error: 'במצב הדגמה לא שולחים וואטסאפ'};
       if (b.action === 'status') return {configured: false}; throw new Error('במצב הדגמה אין חיבור לוואטסאפ'); },
     async remotes(){ return []; }, async revokeRemote(){},
+    async saveCover(id, image){ db.load(); const c = S().content.find(x => x.id === id); if (c) c.thumbnail = image; db.save(); return {url: image}; },
     async remoteState(){ db.load(); const sc = S().schools[0]; const ids = effAllowed(sc.id);
       return {teacher: 'מורה לדוגמה', school: sc.name, now: nowISO(), devices: S().devices.filter(d => d.school_id === sc.id && d.device_token),
         content: S().content.filter(c => c.school_id === sc.id || ids.has(c.id)).map(c => ({id: c.id, title: c.title, type: c.type, category: c.category, icon: c.world?.icon, grades: c.world?.grades, subjects: c.world?.subjects})),
@@ -836,6 +837,8 @@ async function makeSupabaseApi(){
       };
     })(),
     async wa(body){ const {data, error} = await sb.functions.invoke('vr-whatsapp', {body});
+      if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
+    async saveCover(id, image){ const {data, error} = await sb.functions.invoke('vr-cover', {body: {content_id: id, image}});
       if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
     remotes: () => q(sb.from('vr_remotes').select('*').eq('revoked', false).order('created_at')),
     revokeRemote: id => q(sb.from('vr_remotes').update({revoked: true}).eq('id', id)),
@@ -4883,10 +4886,55 @@ function showHowTo(){
 }
 
 /* ---------- ספריית תכנים ---------- */
+/* ---------- תמונות שער: מצלמים את העולם התלת-ממדי עצמו מזווית יפה, ושומרים כתמונה לכרטיס במשקפת ---------- */
+async function captureCover(c){
+  const box = document.createElement('div');
+  box.style.cssText = 'position:fixed;left:0;top:0;width:960px;height:540px;z-index:-1;opacity:0.01;pointer-events:none';
+  document.body.append(box);
+  try {
+    await renderContent(c, box, {gesture: false, cover: true});
+    const sc = await new Promise((ok, no) => { let n = 0; const t = setInterval(() => { const x = box.querySelector('a-scene'); if (x?.hasLoaded) { clearInterval(t); ok(x); } else if (++n > 150) { clearInterval(t); no(new Error('הסצנה לא נטענה')); } }, 100); });
+    box.querySelector('.rkx-skip')?.click(); try { RKX.shutUp(); RKX.stop?.(); } catch {}
+    await new Promise(r => setTimeout(r, 3500));          // דגמים, טקסטורות ותאורה
+    // נקי: בלי שלטים, בלי הדמות ובלי כפתורים
+    sc.querySelectorAll('[he-text], #rkBuddy, .rk-opt, [data-btn]').forEach(e => { if (!e.closest('.item')) e.setAttribute('visible', false); });
+    box.querySelectorAll('.rkx-intro, .rkx-hud').forEach(e => e.remove());
+    const cam = sc.camera, rig = sc.querySelector('#rkRig') || cam.el.parentNode, lc = cam.el.components['look-controls'];
+    const map = !!sc.querySelector('[rk-relief]');
+    rig.object3D.position.set(map ? 1.9 : 0, map ? 0.9 : 0.6, map ? -2.6 : 1.6);
+    if (lc) { lc.pitchObject.rotation.x = map ? -0.5 : -0.2; lc.yawObject.rotation.y = map ? 0.75 : 0; } else cam.el.object3D.rotation.set(-0.2, 0, 0);
+    await new Promise(r => setTimeout(r, 900));
+    sc.renderer.render(sc.object3D, cam);
+    const src = sc.canvas, W = 800, H = 450, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+    const k = Math.max(W / src.width, H / src.height), dw = src.width * k, dh = src.height * k;
+    g.drawImage(src, (W - dw) / 2, (H - dh) / 2, dw, dh);
+    const vg = g.createRadialGradient(W / 2, H / 2, H * 0.35, W / 2, H / 2, W * 0.75); vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(0,0,0,0.45)');
+    g.fillStyle = vg; g.fillRect(0, 0, W, H);
+    const data = cv.toDataURL('image/jpeg', 0.84);
+    if (data.length < 9000) throw new Error('התמונה יצאה ריקה');
+    return data;
+  } finally { try { exitVR(box); } catch {} try { RKX.stop?.(); } catch {} box.remove(); }
+}
+async function makeCovers(list){
+  const worlds = list.filter(c => c.type === 'world' || (c.type === 'webxr' && /^builtin:/.test(c.url || '')));
+  const missing = worlds.filter(c => !c.thumbnail);
+  const all = missing.length ? await confirmBox(`ל-${missing.length} עולמות אין תמונת שער. ליצור רק להם? (ביטול = ליצור מחדש לכל ${worlds.length} העולמות)`) : false;
+  const todo = missing.length && all ? missing : worlds;
+  const mm = modal({title: '🖼️ יוצר תמונות שער', noFoot: true, body: `<p>מצלם כל עולם מבפנים. זה לוקח כ-6 שניות לעולם, ${todo.length} עולמות. אפשר להמשיך לעבוד, רק לא לסגור את הדף.</p><div id="cvp" style="font-size:18px"></div><div id="cvimg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"></div>`});
+  let ok = 0, bad = [];
+  for (const [n, c] of todo.entries()) {
+    if (!document.body.contains(mm.el)) break;
+    $('#cvp', mm.el).textContent = `${n + 1} / ${todo.length}: ${c.title}`;
+    try { const img = await captureCover(c); const r = await api.saveCover(c.id, img); c.thumbnail = r.url; ok++;
+      $('#cvimg', mm.el).insertAdjacentHTML('beforeend', `<figure style="margin:0"><img src="${img}" style="width:100%;border-radius:8px"><figcaption style="font-size:12px">${esc(c.title)}</figcaption></figure>`); }
+    catch (e) { bad.push(`${c.title}: ${e.message || e}`); }
+  }
+  $('#cvp', mm.el).innerHTML = `✅ נשמרו ${ok} תמונות${bad.length ? `<div style="color:#f87171;font-size:14px">${bad.map(esc).join('<br>')}</div>` : ''}<div class="muted">במשקפת: לוחצים "בית" כדי לראות.</div>`;
+}
 function renderContentTab(m){
   const list = st.data.content;
   m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
-    <div style="flex:1"></div><button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
+    <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="covers" title="מצלם כל עולם מבפנים ושומר כתמונת שער לכרטיס במשקפת">🖼️ תמונות שער לעולמות</button>' : ''}<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
     ${list.length ? `<div class="cgrid">${list.map(c => {
       const canEdit = isSuper() || c.school_id === st.me.school_id;
       return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:28px">${TYPES[c.type]?.ic || '📦'}</span>
@@ -4901,6 +4949,7 @@ function renderContentTab(m){
   $('#addw', m).onclick = () => worldEditor();
   m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const c = list.find(c => c.id === b.dataset.edit); c.type === 'world' ? worldEditor(c) : contentForm(c); });
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את התוכן? הוא יוסר מכל המשקפות.')) { try { await api.deleteContent(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
+  const cv = $('#covers', m); if (cv) cv.onclick = () => makeCovers(list);
   m.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => {
     const c = list.find(x => x.id === b.dataset.prev);
     const site = ['link', 'robokeff', 'pdf'].includes(c.type);
