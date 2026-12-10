@@ -301,6 +301,17 @@
   .tile:hover{border-color:var(--brand);transform:translateY(-3px)}
   .tile .ic{font-size:46px}
   .tile:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  #lockov{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(30,20,70,.96),rgba(5,8,20,.98));opacity:0;transition:opacity .35s}
+  #lockov.on,#lockov.free{opacity:1}
+  #lockov .lk-card{text-align:center;padding:48px 64px;border-radius:32px;background:rgba(255,255,255,.06);border:2px solid rgba(255,197,61,.55);box-shadow:0 0 80px rgba(255,197,61,.18);max-width:80vw}
+  #lockov .lk-ic{font-size:110px;line-height:1;animation:lkpulse 1.8s ease-in-out infinite;cursor:default;user-select:none}
+  #lockov .lk-t{font-size:56px;font-weight:800;color:#ffc53d;margin:18px 0 10px}
+  #lockov .lk-s{font-size:26px;color:#e2e8f0;line-height:1.5}
+  #lockov .lk-dots{margin-top:26px;display:flex;gap:10px;justify-content:center}
+  #lockov .lk-dots i{width:12px;height:12px;border-radius:50%;background:#ffc53d;animation:lkdot 1.2s infinite}
+  #lockov .lk-dots i:nth-child(2){animation-delay:.2s} #lockov .lk-dots i:nth-child(3){animation-delay:.4s}
+  #lockov.free .lk-card{border-color:#2fd27a;box-shadow:0 0 80px rgba(47,210,122,.25)} #lockov.free .lk-t{color:#2fd27a} #lockov.free .lk-dots{display:none}
+  @keyframes lkpulse{50%{transform:scale(1.08)}} @keyframes lkdot{50%{opacity:.25;transform:translateY(-4px)}}
   .lockban{margin:20px 30px 0;padding:14px 18px;border-radius:14px;background:rgba(255,197,61,.12);border:1px solid var(--warn);color:var(--warn);font-size:18px}
   .pnote{position:absolute;bottom:0;left:0;right:0;background:rgba(10,15,30,.85);padding:8px 16px;font-size:14px;color:var(--muted);text-align:center;pointer-events:none}
   .ptoast{position:fixed;top:90px;left:50%;transform:translateX(-50%);z-index:70;background:var(--warn);color:#1a0d00;font-size:24px;font-weight:700;padding:16px 28px;border-radius:16px;box-shadow:0 10px 30px rgba(0,0,0,.4)}
@@ -344,7 +355,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210101203'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210101642'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -4646,6 +4657,25 @@ async function startDevice(){
     $('#pinfo').innerHTML = `${esc(P.device?.name || '')}${P.device?.classroom ? ' · ' + esc(P.device.classroom) : ''}
       <span class="dot ${P.online ? 'on' : ''}" style="margin-right:8px"></span>${isLocked() ? ' 🔒' : ''}${limitMs() && P.current ? ` · ⏱ ${Math.max(0, Math.ceil((limitMs() - T.used) / 60e3))} ד'` : ''}`;
     $('#home').style.display = P.current && !isLocked() ? '' : 'none';
+    lockOverlay();
+  }
+  // מסך נעילה מלא ומעוצב (כשהמורה נועל), והודעת "שוחרר" כשמשחררים
+  function lockOverlay(){
+    let ov = document.getElementById('lockov');
+    if (isLocked()) {
+      if (ov) return;
+      try { exitVR($('#stage')); } catch {}
+      ov = document.createElement('div'); ov.id = 'lockov'; ov.setAttribute('role', 'alertdialog');
+      ov.innerHTML = `<div class="lk-card"><div class="lk-ic">🔒</div><div class="lk-t">המסך נעול</div>
+        <div class="lk-s">המורה נעל את המשקפות.<br>הניחו את השלטים והקשיבו להוראות.</div><div class="lk-dots"><i></i><i></i><i></i></div></div>`;
+      // 5 הקשות על המנעול = שחרור מקומי בקוד (כמו בפס העליון)
+      ov.querySelector('.lk-ic').onclick = () => { const t = Date.now(); P.taps = t - P.tapT < 1500 ? P.taps + 1 : 1; P.tapT = t; if (P.taps >= 5) { P.taps = 0; askPin(); } };
+      document.body.append(ov); requestAnimationFrame(() => ov.classList.add('on'));
+    } else if (ov) {
+      ov.classList.remove('on'); ov.querySelector('.lk-ic').textContent = '🔓'; ov.querySelector('.lk-t').textContent = 'המסך שוחרר';
+      ov.querySelector('.lk-s').textContent = 'אפשר להמשיך'; ov.classList.add('free');
+      setTimeout(() => ov.remove(), 1600);
+    }
   }
   function goHome(){
     closeWin(); P.current = null; const el = $('#stage'); exitVR(el);
