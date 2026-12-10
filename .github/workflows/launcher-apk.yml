@@ -32,7 +32,7 @@ jobs:
         env:
           KS_B64: ${{ secrets.LAUNCHER_KEYSTORE_B64 }}
         run: |
-          if [ -n "$KS_B64" ]; then echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/rk.jks"; echo "LAUNCHER_KEYSTORE_FILE=$RUNNER_TEMP/rk.jks" >> "$GITHUB_ENV"; echo "fixed key"; else echo "::warning::no LAUNCHER_KEYSTORE_B64 secret - debug key"; fi
+          if [ -n "$KS_B64" ]; then printf '%s' "$KS_B64" | tr -d ' \r\n\t' | base64 -d -i > "$RUNNER_TEMP/rk.jks"; echo "key bytes: $(wc -c < "$RUNNER_TEMP/rk.jks") (secret chars: ${#KS_B64})"; echo "LAUNCHER_KEYSTORE_FILE=$RUNNER_TEMP/rk.jks" >> "$GITHUB_ENV"; echo "fixed key"; else echo "::warning::no LAUNCHER_KEYSTORE_B64 secret - debug key"; fi
 
       - name: Build debug APK
         env:
