@@ -45,7 +45,11 @@ class NativeBridge(private val act: Activity) {
         val i = Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         if (act.packageManager.getLaunchIntentForPackage(browser) != null) i.setPackage(browser)
         act.runOnUiThread {
-            try { Kiosk.allowPackage(act, browser); act.startActivity(i) } catch (e: Exception) { Log.e(TAG, "openBrowser failed", e) }
+            try {
+                Kiosk.allowPackage(act, browser); act.startActivity(i)
+                // חלון אחד בלבד: התוכנה שלנו יורדת לרקע בזמן שהעולם פתוח בדפדפן
+                act.moveTaskToBack(true)
+            } catch (e: Exception) { Log.e(TAG, "openBrowser failed", e) }
         }
         return true
     }

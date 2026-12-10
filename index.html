@@ -355,7 +355,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210101642'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210101848'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -4825,8 +4825,9 @@ async function startDevice(){
   if (P.token && URL_OPEN) {
     const c = P.content.find(x => x.id === URL_OPEN);
     if (c) { open(c, true);
-      const b = document.createElement('button'); b.className = 'btn primary bigbtn'; b.id = 'rkEnterVR'; b.textContent = '🥽 כניסה ל-VR';
-      b.style.cssText = 'position:fixed;bottom:28px;left:50%;transform:translateX(-50%);z-index:9999;font-size:26px;padding:18px 40px;border-radius:99px;box-shadow:0 8px 30px #0008';
+      // כל המסך הוא כפתור: לחיצה בכל מקום = כניסה ל-VR (הדפדפן מחייב לחיצה אחת)
+      const b = document.createElement('button'); b.id = 'rkEnterVR'; b.innerHTML = `<span style="font-size:90px">🥽</span><b style="font-size:44px">${esc(c.title)}</b><span style="font-size:28px;background:#ffc53d;color:#1a0d00;padding:14px 38px;border-radius:99px;font-weight:800">לחצו בכל מקום כדי להיכנס ל-VR</span>`;
+      b.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;border:0;color:#fff;cursor:pointer;background:radial-gradient(circle at 50% 45%,rgba(40,30,90,.82),rgba(5,8,20,.95))';
       b.onclick = async () => { const sc = document.querySelector('#stage a-scene');
         try { RKX.init(); } catch {}
         try { if (sc) { if (!sc.hasLoaded) await new Promise(r => sc.addEventListener('loaded', r, {once: true})); await sc.enterVR(); b.remove(); } } catch (e) { toast('לא הצלחתי להיכנס ל-VR: ' + (e.message || e), true); } };
