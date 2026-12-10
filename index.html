@@ -355,7 +355,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210111148'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210111340'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -4232,6 +4232,9 @@ function renderMain(){
 function filteredDevices(){
   return st.data.devices.filter(d => (st.school === 'all' || d.school_id === st.school) && (st.klass === 'all' || (d.classroom || '') === st.klass));
 }
+// המשקפת דיווחה (מהתוכנה במשקפת) שהיא באפליקציה אחרת, לא ב-VRKeff ולא בעולם שנפתח בדפדפן
+const OUR_PKGS = ['com.robokeff.launcher', 'com.oculus.browser'];
+const outApp = d => !!(d.fg_pkg && d.fg_at && Date.now() - new Date(d.fg_at) < 90000 && !OUR_PKGS.includes(d.fg_pkg));
 function renderLive(m){
   const devs = filteredDevices();
   const classes = [...new Set(st.data.devices.filter(d => st.school === 'all' || d.school_id === st.school).map(d => d.classroom || ''))].filter(Boolean).sort();
@@ -4278,6 +4281,7 @@ function devCard(d){
     <div class="dn">${esc(d.name)}</div>
     <div class="muted" style="font-size:13px">${esc(d.classroom || '')}${isSuper() ? ' · ' + esc(schoolName(d.school_id)) : ''}${d.serial ? ' · ' + esc(d.serial) : ''}</div>
     <div class="now">${unpaired ? `ממתינה לצימוד. קוד: <b style="color:var(--brand2);letter-spacing:2px">${esc(d.pairing_code || '')}</b>`
+      : on && outApp(d) ? `<span style="color:var(--warn,#ffb020)" title="התלמיד יצא מ-VRKeff">📱 באפליקציה: <b>${esc(d.fg_label || d.fg_pkg)}</b></span>`
       : on ? (d.current_title ? '▶ ' + esc(d.current_title) : '<span class="muted">מסך הבית</span>') : '<span class="muted">לא מחוברת</span>'}</div>
     <div class="st"><span><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : (d.last_seen ? 'נראתה ' + ago(d.last_seen) : 'מעולם לא התחברה')}</span>
       ${d.battery != null ? `<span>🔋 ${d.battery}%</span>` : ''}${d.locked ? '<span>🔒 נעולה</span>' : ''}${d.session_minutes ? `<span title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.last_quiz ? `<span title="תוצאת החידון האחרון">🏆 ${esc(d.last_quiz)}</span>` : ''}</div></label>`;
@@ -4404,8 +4408,8 @@ function showCode(codes){
 }
 function showHowTo(){
   const APK = 'https://github.com/robokeff/robokeff-vr/releases/download/launcher-latest/RoboKeffLauncher.apk';
-  const MAC = `cd ~/Downloads && curl -fL -o RoboKeffLauncher.apk "${APK}" && A=~/Library/Android/sdk/platform-tools/adb && $A -d install -r -t RoboKeffLauncher.apk && $A -d shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow && $A -d shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow && $A -d shell monkey -p com.robokeff.launcher 1 && $A -d shell dumpsys package com.robokeff.launcher | grep versionName`;
-  const WIN = `adb -d install -r -t RoboKeffLauncher.apk && adb -d shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow && adb -d shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow && adb -d shell monkey -p com.robokeff.launcher 1`;
+  const X = '$A -d '; const MAC = `cd ~/Downloads && curl -fL -o RoboKeffLauncher.apk "${APK}" && A=~/Library/Android/sdk/platform-tools/adb && $A -d install -r -t RoboKeffLauncher.apk && $A -d shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow && $A -d shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow && ${X}shell appops set com.robokeff.launcher GET_USAGE_STATS allow && $A -d shell monkey -p com.robokeff.launcher 1 && $A -d shell dumpsys package com.robokeff.launcher | grep versionName`;
+  const WIN = `adb -d install -r -t RoboKeffLauncher.apk && adb -d shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow && adb -d shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow && adb -d shell appops set com.robokeff.launcher GET_USAGE_STATS allow && adb -d shell monkey -p com.robokeff.launcher 1`;
   const cmd = (id, t) => `<div style="position:relative;margin:6px 0"><pre id="${id}" dir="ltr" style="white-space:pre-wrap;word-break:break-all;text-align:left;background:var(--card2,#0002);padding:10px 12px;border-radius:10px;font-size:12px;margin:0">${esc(t)}</pre>
     <button class="btn sm" data-copy="${id}" style="margin-top:6px">📋 העתקה</button></div>`;
   const h = (n, t) => `<h4 style="margin:18px 0 6px">${n}. ${t}</h4>`;
@@ -4921,6 +4925,8 @@ async function startDevice(){
       const wasLocked = isLocked();
       P.device = r.device; P.school = r.school; P.locked = !!r.device.locked; P.online = true;
       // תוכנת RoboKeff במשקפת מדווחת אילו אפליקציות מותקנות (פעם בטעינה), כדי שאפשר יהיה לבחור אותן בלוח
+      if (!P.fgStarted && window.RoboKeffNative?.startReport && !DEMO) { P.fgStarted = true;
+        try { window.RoboKeffNative.startReport(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, P.token); } catch {} }
       if (!P.appsSent && window.RoboKeffNative?.listApps) { P.appsSent = true;
         try { const apps = JSON.parse(window.RoboKeffNative.listApps() || '[]'); api.deviceApps(P.token, apps).catch(() => {}); } catch {} }
       const key = JSON.stringify(r.content.map(c => [c.id, c.title, c.url, c.type]));

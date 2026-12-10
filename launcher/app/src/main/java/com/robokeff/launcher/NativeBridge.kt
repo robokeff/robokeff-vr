@@ -54,6 +54,13 @@ class NativeBridge(private val act: Activity) {
         return true
     }
 
+    /** מתחיל דיווח ברקע: באיזו אפליקציה המשקפת נמצאת (גם מחוץ ל-VRKeff) */
+    @JavascriptInterface
+    fun startReport(url: String, key: String, token: String): Boolean {
+        FgReporter.start(act, url, key, token)
+        return try { FgReporter.foreground(act) != null } catch (e: Exception) { false }
+    }
+
     @JavascriptInterface
     fun isInstalled(pkg: String): Boolean =
         act.packageManager.getLaunchIntentForPackage(pkg) != null

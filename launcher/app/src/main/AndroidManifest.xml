@@ -9,6 +9,9 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- עדכון עצמי מ-GitHub (פעם אחת: adb shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- דיווח איזו אפליקציה פתוחה (פעם אחת: adb shell appops set com.robokeff.launcher GET_USAGE_STATS allow) -->
+    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
+        tools:ignore="ProtectedPermissions" />
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
 
