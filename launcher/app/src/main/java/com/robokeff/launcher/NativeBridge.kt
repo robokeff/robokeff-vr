@@ -36,6 +36,20 @@ class NativeBridge(private val act: Activity) {
         return arr.toString()
     }
 
+    /** פותח כתובת של VRKeff בדפדפן של Meta Quest (שתומך ב-WebXR, כניסה ל-VR מלא) */
+    @JavascriptInterface
+    fun openBrowser(url: String): Boolean {
+        val u = android.net.Uri.parse(url)
+        if (Config.ALLOWED_HOSTS.none { u.host == it || u.host?.endsWith(".$it") == true }) return false
+        val browser = "com.oculus.browser"
+        val i = Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (act.packageManager.getLaunchIntentForPackage(browser) != null) i.setPackage(browser)
+        act.runOnUiThread {
+            try { Kiosk.allowPackage(act, browser); act.startActivity(i) } catch (e: Exception) { Log.e(TAG, "openBrowser failed", e) }
+        }
+        return true
+    }
+
     @JavascriptInterface
     fun isInstalled(pkg: String): Boolean =
         act.packageManager.getLaunchIntentForPackage(pkg) != null
