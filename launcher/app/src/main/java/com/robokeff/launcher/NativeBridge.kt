@@ -43,12 +43,15 @@ class NativeBridge(private val act: Activity) {
         if (Config.ALLOWED_HOSTS.none { u.host == it || u.host?.endsWith(".$it") == true }) return false
         val browser = "com.oculus.browser"
         val i = Intent(Intent.ACTION_VIEW, u).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            // אותה לשונית בכל פעם (לא נפתחות לשוניות וחלונות חדשים)
+            .putExtra("com.android.browser.application_id", act.packageName)
         if (act.packageManager.getLaunchIntentForPackage(browser) != null) i.setPackage(browser)
         act.runOnUiThread {
             try {
                 Kiosk.allowPackage(act, browser); act.startActivity(i)
-                // חלון אחד בלבד: התוכנה שלנו יורדת לרקע בזמן שהעולם פתוח בדפדפן
-                act.moveTaskToBack(true)
+                // חלון אחד בלבד: החלון של התוכנה נסגר, והדפדפן ממשיך משם (גם רשימת התכנים וגם הפקודות מהמורה).
+                // התוכנה עצמה ממשיכה לרוץ ברקע (דיווח אפליקציה ועדכונים), ונפתחת שוב בהדלקה הבאה.
+                act.finishAndRemoveTask()
             } catch (e: Exception) { Log.e(TAG, "openBrowser failed", e) }
         }
         return true
