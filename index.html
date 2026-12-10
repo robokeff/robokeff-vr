@@ -344,7 +344,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261208152757'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210005532'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -369,6 +369,7 @@ const TYPES = {
   image360: {ic:'🌄', he:'תמונת 360°'},
   video360: {ic:'🎥', he:'סרטון 360°'},
   video:    {ic:'🎬', he:'סרטון'},
+  app:      {ic:'📱', he:'אפליקציה במשקפת'},
   pdf:      {ic:'📄', he:'קובץ PDF'}
 };
 // כשהעמוד רץ בתוך Claude, הכתובת של המסגרת ארוכה ומשתנה בכל גרסה — משתמשים בכתובת הקבועה של העמוד
@@ -777,6 +778,7 @@ async function makeSupabaseApi(){
     subscribe(fn){ const t = setInterval(fn, 4000); return () => clearInterval(t); },
     pair: code => q(sb.rpc('vr_device_pair', {p_code: code, p_user_agent: navigator.userAgent})),
     sync: (token, s) => q(sb.rpc('vr_device_sync', {p_token: token, p_battery: s.battery ?? null, p_content_id: s.content_id || null, p_title: s.title || null})),
+    deviceApps: (token, apps) => q(sb.rpc('vr_device_apps', {p_token: token, p_apps: apps})),
     ack: (token, ids) => q(sb.rpc('vr_device_ack', {p_token: token, p_ids: ids})),
     reportQuiz: (token, r) => q(sb.rpc('vr_device_report', {p_token: token, p_content_id: r.content_id || null, p_title: r.title || null, p_correct: r.correct, p_total: r.total})),
     lessons: () => q(sb.from('vr_lessons').select('*').order('name')),
@@ -3266,6 +3268,18 @@ async function renderContent(c, el, opts = {}){
       await loadAframe(); el.innerHTML = ROBOT_LAB;
       el.querySelectorAll('.clickable').forEach(b => b.addEventListener('click', () =>
         el.querySelectorAll('.rb').forEach(p => p.setAttribute('color', b.dataset.c))));
+    } else if (c.type === 'app') {
+      // אפליקציה שמותקנת במשקפת: נפתחת דרך תוכנת RoboKeff (RoboKeffNative)
+      const pkg = (c.url || '').replace(/^app:/, '').trim(), N = window.RoboKeffNative;
+      const has = !!(N && N.isInstalled && N.isInstalled(pkg));
+      el.innerHTML = `<div class="pair" style="margin-top:6vh"><div style="font-size:54px">📱</div>
+        <p style="font-size:22px">${esc(c.title)}</p>
+        <p class="muted">${!N ? 'האפליקציה נפתחת רק במשקפת שבה מותקנת תוכנת RoboKeff.' : has ? 'האפליקציה נפתחת בחלון משלה. כדי לחזור לכאן לוחצים על כפתור הבית.' : 'האפליקציה הזו לא מותקנת במשקפת הזו.'}</p>
+        <p class="muted" dir="ltr" style="font-size:12px">${esc(pkg)}</p>
+        ${has ? '<button class="btn primary bigbtn" data-app>▶ פתח את האפליקציה</button>' : ''}</div>`;
+      const go = () => { try { N.openApp(pkg); } catch (e) { toast('לא הצלחתי לפתוח: ' + (e.message || e), true); } };
+      el.querySelector('[data-app]')?.addEventListener('click', go);
+      if (has && opts.gesture) go();
     } else if (c.type === 'image360') {
       await loadAframe();
       el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false">
@@ -4341,11 +4355,16 @@ function renderContentTab(m){
 function contentForm(c){
   const scopeSel = isSuper()
     ? `<label class="f">שייך ל</label><select name="school_id"><option value="">כללי (ספריית רובוכיף)</option>${schoolOpts(c?.school_id)}</select>` : '';
-  modal({title: c ? 'עריכת תוכן' : 'תוכן חדש', body: `
+  const fm = modal({title: c ? 'עריכת תוכן' : 'תוכן חדש', body: `
     <label class="f">כותרת</label><input name="title" required value="${esc(c?.title || '')}">
     <label class="f">סוג</label><select name="type">${Object.entries(TYPES).filter(([k]) => k !== 'world').map(([k, v]) => `<option value="${k}" ${c?.type === k ? 'selected' : ''}>${v.ic} ${v.he}</option>`).join('')}</select>
     <label class="f">כתובת (URL) או קוד הטמעה</label><textarea name="url" required dir="ltr" rows="2" placeholder="https://...  או  <iframe src=...>">${esc(c?.url || '')}</textarea>
     <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:heart</code> הלב ומחזור הדם · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
+    ${(() => { const seen = new Map(); (st.data.devices || []).forEach(d => (d.apps || []).forEach(a => a?.p && !seen.has(a.p) && seen.set(a.p, a.l || a.p)));
+      return `<div data-appbox style="display:none"><label class="f">📱 אפליקציה מהמשקפות</label>
+        <select data-apppick><option value="">${seen.size ? 'בחרו אפליקציה שמותקנת במשקפות...' : 'עדיין אין רשימה: פתחו את תוכנת RoboKeff במשקפת מחוברת'}</option>
+        ${[...seen].sort((a, b) => a[1].localeCompare(b[1])).map(([p, l]) => `<option value="${esc(p)}">${esc(l)} (${esc(p)})</option>`).join('')}</select>
+        <p class="muted" style="font-size:12px;margin:4px 0">הכתובת נשמרת כ-<code dir="ltr">app:שם.החבילה</code>. האפליקציה תיפתח רק במשקפות שהיא מותקנת בהן.</p></div>`; })()}
     <label class="f">אופן פתיחה (לאתרים)</label><select name="open_mode">
       <option value="embed" ${c?.open_mode !== 'window' ? 'selected' : ''}>בתוך המערכת (הטמעה)</option>
       <option value="window" ${c?.open_mode === 'window' ? 'selected' : ''}>חלון מלא (לאתרים שחוסמים הטמעה)</option></select>
@@ -4356,7 +4375,7 @@ function contentForm(c){
     <p class="muted" style="font-size:13px">טיפ: למשחקי Wordwall ודומיהם עדיף להדביק את קישור ההטמעה (embed). תמונות וסרטוני 360 צריכים להיות מאתר שמאפשר CORS.</p>`,
     onOk: async f => {
       const school_id = isSuper() ? (f.school_id || null) : st.me.school_id;
-      f.url = toEmbedUrl(f.url);
+      if (f.type === 'app') f.url = 'app:' + f.url.replace(/^app:/, '').trim(); else f.url = toEmbedUrl(f.url);
       if (['link', 'robokeff', 'pdf'].includes(f.type) && f.open_mode !== 'window') {
         const chk = await api.checkEmbed(f.url).catch(() => null);
         if (chk && chk.embeddable === false) { f.open_mode = 'window'; toast('האתר חוסם הטמעה, ולכן הוגדר לפתיחה בחלון מלא'); }
@@ -4365,6 +4384,13 @@ function contentForm(c){
       if (!c && school_id && r?.id) await api.setAllowed(school_id, r.id, true); // תוכן של בית ספר מאושר לו אוטומטית
       await refresh(); toast('נשמר');
     }});
+  // אפליקציה במשקפת: מציגים בוחר אפליקציות ומעתיקים את שם החבילה לשדה הכתובת
+  try { const F = fm?.el || document; const sel = F.querySelector('select[name=type]'), box = F.querySelector('[data-appbox]'), pick = F.querySelector('[data-apppick]'), url = F.querySelector('[name=url]');
+    const sync = () => { box.style.display = sel.value === 'app' ? '' : 'none'; if (sel.value === 'app') url.placeholder = 'app:com.example.app'; };
+    sel.addEventListener('change', sync); sync();
+    pick.addEventListener('change', () => { if (!pick.value) return; url.value = 'app:' + pick.value;
+      const t = F.querySelector('[name=title]'); if (!t.value) t.value = pick.options[pick.selectedIndex].text.replace(/ \(.*\)$/, ''); });
+  } catch {}
 }
 
 /* ---------- פרופילים (חבילות תוכן) ---------- */
@@ -4695,6 +4721,9 @@ async function startDevice(){
       const r = await api.sync(P.token, {battery, content_id: P.current?.id, title: P.current?.title});
       const wasLocked = isLocked();
       P.device = r.device; P.school = r.school; P.locked = !!r.device.locked; P.online = true;
+      // תוכנת RoboKeff במשקפת מדווחת אילו אפליקציות מותקנות (פעם בטעינה), כדי שאפשר יהיה לבחור אותן בלוח
+      if (!P.appsSent && window.RoboKeffNative?.listApps) { P.appsSent = true;
+        try { const apps = JSON.parse(window.RoboKeffNative.listApps() || '[]'); api.deviceApps(P.token, apps).catch(() => {}); } catch {} }
       const key = JSON.stringify(r.content.map(c => [c.id, c.title, c.url, c.type]));
       const contentChanged = key !== P.contentKey; P.content = r.content; P.contentKey = key;
       // תוכן שהוסר מהאישור נסגר מיד

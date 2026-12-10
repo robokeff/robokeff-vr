@@ -1,0 +1,58 @@
+package com.robokeff.launcher
+
+import android.app.Activity
+import android.content.Intent
+import android.util.Log
+import android.webkit.JavascriptInterface
+import org.json.JSONArray
+import org.json.JSONObject
+
+/**
+ * גשר בין אתר VRKeff (בתוך ה-WebView) לבין המשקפת: window.RoboKeffNative
+ * - listApps(): האפליקציות שאפשר לפתוח (JSON: [{p: package, l: label}])
+ * - isInstalled(pkg) / openApp(pkg): פתיחת אפליקציה שהמנהל אישר כתוכן לבית הספר
+ * הגשר זמין רק לאתרים שב-Config.ALLOWED_HOSTS, כי ה-WebView לא מנווט לאתרים אחרים.
+ */
+class NativeBridge(private val act: Activity) {
+
+    @JavascriptInterface
+    fun version(): String = try {
+        act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: ""
+    } catch (e: Exception) { "" }
+
+    /** אפליקציות שיש להן מסך פתיחה (בלי שירותי מערכת וכו') */
+    @JavascriptInterface
+    fun listApps(): String {
+        val pm = act.packageManager
+        val main = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+        val arr = JSONArray()
+        pm.queryIntentActivities(main, 0)
+            .map { it.activityInfo.packageName to it.loadLabel(pm).toString() }
+            .filter { it.first != act.packageName }
+            .distinctBy { it.first }
+            .sortedBy { it.second.lowercase() }
+            .take(400)
+            .forEach { (p, l) -> arr.put(JSONObject().put("p", p).put("l", l)) }
+        return arr.toString()
+    }
+
+    @JavascriptInterface
+    fun isInstalled(pkg: String): Boolean =
+        act.packageManager.getLaunchIntentForPackage(pkg) != null
+
+    @JavascriptInterface
+    fun openApp(pkg: String): Boolean {
+        val launch = act.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        act.runOnUiThread {
+            try {
+                // במצב נעילה: האפליקציה צריכה להיות ברשימת המורשות כדי לרוץ
+                Kiosk.allowPackage(act, pkg)
+                act.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                Log.i(TAG, "Opened app $pkg")
+            } catch (e: Exception) {
+                Log.e(TAG, "openApp failed: $pkg", e)
+            }
+        }
+        return true
+    }
+}

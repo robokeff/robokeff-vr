@@ -61,6 +61,18 @@ object Kiosk {
         }
     }
 
+    /** מוסיף אפליקציה לרשימת המורשות בזמן הנעילה (אפליקציה שאושרה כתוכן בלוח הניהול) */
+    fun allowPackage(ctx: Context, pkg: String) {
+        if (!isDeviceOwner(ctx)) return
+        try {
+            val d = dpm(ctx); val a = admin(ctx)
+            val cur = d.getLockTaskPackages(a).toMutableSet()
+            if (cur.add(pkg)) d.setLockTaskPackages(a, cur.toTypedArray())
+        } catch (e: Exception) {
+            Log.e(TAG, "allowPackage failed", e)
+        }
+    }
+
     /** מבטל את המדיניות (בלי להסיר את ה-Device Owner) */
     fun clearPolicies(ctx: Context) {
         if (!isDeviceOwner(ctx)) return

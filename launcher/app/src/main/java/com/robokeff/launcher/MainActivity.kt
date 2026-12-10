@@ -188,6 +188,7 @@ class MainActivity : Activity() {
         // WebView
         web = WebView(this).apply {
             settings.javaScriptEnabled = true
+            addJavascriptInterface(NativeBridge(this@MainActivity), "RoboKeffNative")
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.textZoom = 125 // טקסט גדול יותר לקריאה במשקפת
