@@ -355,7 +355,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210101848'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210101938'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -3845,10 +3845,13 @@ function lessonForm(l){
 }
 function pickLesson(ids){
   const schools = [...new Set(ids.map(id => st.data.devices.find(d => d.id === id)?.school_id))];
-  const ls = (st.data.lessons || []).filter(l => !l.school_id || schools.every(s => s === l.school_id));
+  // שיעורים + כל עולם שאושר לבתי הספר של המשקפות (עולם = שיעור של שלב אחד)
+  const ls = [...(st.data.lessons || []).filter(l => !l.school_id || schools.every(s => s === l.school_id)),
+    ...st.data.content.filter(c => c.type === 'world' && schools.every(s => allowedSet(s).has(c.id)))
+      .map(c => ({id: 'w:' + c.id, name: (c.world?.icon || '✨') + ' ' + c.title, steps: [c.id], world: true}))];
   const mm = modal({title: `התחלת שיעור ב-${ids.length} משקפות`, body: ls.length ? `<div class="pick">${ls.map(l => {
       const blocked = l.steps.filter(id => !schools.every(s => allowedSet(s).has(id))).length;
-      return `<button type="button" data-lid="${l.id}"><div style="font-size:24px">🧑‍🏫</div><b>${esc(l.name)}</b><div class="muted" style="font-size:12px">${l.steps.length} שלבים${blocked ? ` · ${blocked} לא מאושרים ידלגו` : ''}</div></button>`;
+      return `<button type="button" data-lid="${l.id}"><div style="font-size:24px">${l.world ? '🌍' : '🧑‍🏫'}</div><b>${esc(l.name)}</b><div class="muted" style="font-size:12px">${l.world ? 'עולם' : l.steps.length + ' שלבים'}${blocked ? ` · ${blocked} לא מאושרים ידלגו` : ''}</div></button>`;
     }).join('')}</div>` : '<div class="empty">אין שיעורים זמינים. אפשר ליצור בלשונית "שיעורים".</div>'});
   mm.el.querySelectorAll('[data-lid]').forEach(b => b.onclick = async () => {
     const l = ls.find(x => x.id === b.dataset.lid);
