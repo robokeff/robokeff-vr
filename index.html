@@ -52,7 +52,7 @@
     --r:14px;
   }
   *{box-sizing:border-box}
-  html,body{margin:0;height:100%;background:var(--bg);color:var(--text);font-family:Rubik,system-ui,Arial,sans-serif}
+  html,body{margin:0;height:100%;overscroll-behavior-y:none;background:var(--bg);color:var(--text);font-family:Rubik,system-ui,Arial,sans-serif}
   button,input,select,textarea{font:inherit;color:inherit}
   .btn{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:9px 14px;cursor:pointer;white-space:nowrap}
   .btn:hover{border-color:var(--muted)}
@@ -373,7 +373,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210140308'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210140407'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
