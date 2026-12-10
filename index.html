@@ -301,6 +301,22 @@
   .tile:hover{border-color:var(--brand);transform:translateY(-3px)}
   .tile .ic{font-size:46px}
   .tile:disabled{opacity:.35;cursor:not-allowed;transform:none}
+  /* שלט למורה בטלפון */
+  body.rmt{padding:0} body.rmt #app{max-width:640px;margin:0 auto;padding:12px 12px 230px}
+  .rm-top{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:10px}
+  .rm-lesson{display:flex;gap:8px;align-items:center;background:linear-gradient(90deg,#4c1d95cc,#1e3a8acc);padding:10px;border-radius:14px;margin-bottom:10px} .rm-lesson>div{flex:1}
+  .rm-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .rm-dev{background:var(--card,#141a33);border:2px solid #ffffff14;border-radius:14px;padding:10px;opacity:.6;cursor:pointer;user-select:none}
+  .rm-dev.on{opacity:1} .rm-dev.sel{border-color:var(--brand,#ff7a1a);box-shadow:0 0 0 2px #ff7a1a55}
+  .rm-n{font-weight:700} .rm-s{font-size:13px;margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .rm-b{font-size:12px;opacity:.7}
+  .rm-bar{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(10,14,30,.97);padding:10px 10px calc(10px + env(safe-area-inset-bottom));display:grid;grid-template-columns:repeat(3,1fr);gap:8px;border-top:1px solid #334;box-shadow:0 -6px 20px #0008}
+  .rm-bar .btn{font-size:16px;padding:14px 6px;min-height:52px} .rm-bar .rm-wide{grid-column:span 3;font-size:18px}
+  .rm-sheet{position:fixed;inset:0;z-index:80;background:var(--bg,#0a0e1e);overflow:auto;padding:12px 12px 40px}
+  .rm-sh-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;position:sticky;top:-12px;background:inherit;padding:8px 0}
+  .rm-sheet input[type=search]{width:100%;font-size:17px;padding:12px;margin-bottom:8px}
+  .rm-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px} .rm-chips .chip{white-space:nowrap;cursor:pointer} .rm-chips .chip.on{background:var(--brand,#ff7a1a);color:#fff}
+  .rm-item{padding:14px 12px;border-radius:12px;background:var(--card,#141a33);margin:6px 0;cursor:pointer;font-size:16px}
+  .rm-dead{text-align:center;padding:80px 20px;font-size:48px} .rm-dead h2{font-size:24px}
   #lockov{position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 40%,rgba(30,20,70,.96),rgba(5,8,20,.98));opacity:0;transition:opacity .35s}
   #lockov.on,#lockov.free{opacity:1}
   #lockov .lk-card{text-align:center;padding:48px 64px;border-radius:32px;background:rgba(255,255,255,.06);border:2px solid rgba(255,197,61,.55);box-shadow:0 0 80px rgba(255,197,61,.18);max-width:80vw}
@@ -337,7 +353,9 @@
 const CFG = window.RK_CONFIG || {};
 const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
-const MODE = (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
+// שלט למורה: קישור אישי (מוואטסאפ או מברקוד) ?remote=<token>, בלי כניסה למערכת
+const REMOTE_TOKEN = /^[0-9a-f-]{36}$/i.test(PARAMS.get('remote') || '') ? PARAMS.get('remote') : (DEMO && PARAMS.get('remote') === 'demo' ? 'demo' : null);
+const MODE = REMOTE_TOKEN ? 'remote' : (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
 /* יומן שגיאות: כל נפילה, תקיעה או כשל נשלחים לטבלה vr_error_log, ומוצגים למנהל-העל בלשונית "יומן שגיאות" */
 const ERRS = {n: 0, seen: new Set()};
@@ -355,7 +373,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210112417'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210140308'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -642,6 +660,14 @@ function makeDemoApi(){
       ids.filter(id => vis.has(id)).forEach(id => S().commands.push({id: ++S().seq, device_id: id, type, payload, created_at: nowISO(), acked_at: null}));
       db.save();
     },
+    async wa(b){ if (b.action === 'invite') return {ok: true, sent: false, link: SITE_URL + '?remote=demo', remote: {id: 'demo', name: b.name}, error: 'במצב הדגמה לא שולחים וואטסאפ'};
+      if (b.action === 'status') return {configured: false}; throw new Error('במצב הדגמה אין חיבור לוואטסאפ'); },
+    async remotes(){ return []; }, async revokeRemote(){},
+    async remoteState(){ db.load(); const sc = S().schools[0]; const ids = effAllowed(sc.id);
+      return {teacher: 'מורה לדוגמה', school: sc.name, now: nowISO(), devices: S().devices.filter(d => d.school_id === sc.id && d.device_token),
+        content: S().content.filter(c => c.school_id === sc.id || ids.has(c.id)).map(c => ({id: c.id, title: c.title, type: c.type, category: c.category, icon: c.world?.icon, grades: c.world?.grades, subjects: c.world?.subjects})),
+        lessons: S().lessons.filter(l => !l.school_id || l.school_id === sc.id)}; },
+    async remoteSend(t, ids, type, payload = {}){ db.load(); ids.forEach(id => S().commands.push({id: ++S().seq, device_id: id, type, payload, created_at: nowISO(), acked_at: null})); db.save(); return ids.length; },
     async checkEmbed(url){ return isKnownBlocker(url) ? {embeddable: false, reason: 'ידוע שהאתר חוסם הטמעה'} : null; },
     subscribe(fn){ db.listeners.add(fn); const t = setInterval(fn, 4000); return () => { db.listeners.delete(fn); clearInterval(t); }; },
 
@@ -785,6 +811,12 @@ async function makeSupabaseApi(){
         remove: id => call({action: 'delete', user_id: id})
       };
     })(),
+    async wa(body){ const {data, error} = await sb.functions.invoke('vr-whatsapp', {body});
+      if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
+    remotes: () => q(sb.from('vr_remotes').select('*').eq('revoked', false).order('created_at')),
+    revokeRemote: id => q(sb.from('vr_remotes').update({revoked: true}).eq('id', id)),
+    remoteState: t => q(sb.rpc('vr_remote_state', {p_token: t})),
+    remoteSend: (t, ids, type, payload = {}) => q(sb.rpc('vr_remote_send', {p_token: t, p_ids: ids, p_type: type, p_payload: payload})),
     async checkEmbed(url){ const {data, error} = await sb.functions.invoke('vr-check-embed', {body: {url}}); return error ? null : data; },
     subscribe(fn){ const t = setInterval(fn, 4000); return () => clearInterval(t); },
     pair: code => q(sb.rpc('vr_device_pair', {p_code: code, p_user_agent: navigator.userAgent})),
@@ -4311,6 +4343,7 @@ function renderLive(m){
       <button class="btn" data-act="message" ${n ? '' : 'disabled'}>💬 הודעה</button>
       <button class="btn" data-act="reload" ${n ? '' : 'disabled'}>↻ רענון</button>
       <button class="btn" data-act="identify" ${n ? '' : 'disabled'} title="מציג את שם המשקפת בגדול על המסך שלה">🔔 זהה</button>
+      <button class="btn" id="teacherRemote" title="המורה מקבל קישור בוואטסאפ ושולט במשקפות מהטלפון, בלי כניסה למערכת">📱 שלט למורה</button>
     </div>
     ${lessonBar()}
     ${devs.length ? `<div class="grid">${devs.map(devCard).join('')}</div>` :
@@ -4321,6 +4354,157 @@ function renderLive(m){
   $('#selall', m).onclick = () => { const ids = devs.filter(isOnline).map(d => d.id); if (n && n === ids.length) st.sel.clear(); else st.sel = new Set(ids); renderMain(); };
   m.querySelectorAll('.dev input').forEach(cb => cb.onchange = () => { cb.checked ? st.sel.add(cb.value) : st.sel.delete(cb.value); renderMain(); });
   m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
+  const tr = $('#teacherRemote', m); if (tr) tr.onclick = teacherRemotes;
+}
+/* ---------- שלט למורה: קישור בוואטסאפ, בלי כניסה למערכת ---------- */
+async function loadQR(){ if (!window.qrcode) await new Promise((ok, err) => { const sc = document.createElement('script');
+  sc.src = 'https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js'; sc.onload = ok; sc.onerror = err; document.head.append(sc); }); }
+async function qrInto(el, url){ try { await loadQR(); const q = window.qrcode(0, 'M'); q.addData(url); q.make(); el.innerHTML = q.createSvgTag({cellSize: 6, margin: 2, scalable: false}); }
+  catch { el.innerHTML = '<div style="color:#333;padding:8px">לא הצלחתי לטעון ברקוד</div>'; } }
+const remoteLink = r => SITE_URL + '?remote=' + r.token;
+const agoHe = t => { if (!t) return 'עוד לא נכנס'; const m = Math.round((Date.now() - new Date(t)) / 60000);
+  return m < 2 ? 'עכשיו' : m < 60 ? `לפני ${m} דק׳` : m < 1440 ? `לפני ${Math.round(m / 60)} שע׳` : `לפני ${Math.round(m / 1440)} ימים`; };
+async function teacherRemotes(){
+  const mm = modal({title: '📱 שלט למורה', wide: true, noFoot: true, body: `
+    <p class="muted" style="margin-top:0">המורה מקבל בוואטסאפ קישור אישי, לוחץ עליו, והשלט נפתח בטלפון. בלי סיסמה ובלי הרשמה. השלט רואה ושולט רק במשקפות של בית הספר, ואפשר לבטל כל קישור.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr${isSuper() ? ' 1fr' : ''} auto;gap:8px;align-items:end">
+      <label>שם המורה<input name="rname" placeholder="למשל: רחל לוי" maxlength="60"></label>
+      <label>טלפון (וואטסאפ)<input name="rphone" placeholder="050-0000000" dir="ltr" inputmode="tel"></label>
+      ${isSuper() ? `<label>בית ספר<select name="rschool">${st.data.schools.map(x => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>` : ''}
+      <button class="btn primary" id="rAdd" type="button">📤 שליחה בוואטסאפ</button></div>
+    <div id="rResult"></div>
+    <h4 style="margin:18px 0 6px">מורים עם שלט</h4><div id="rList" class="muted">טוען…</div>
+    ${isSuper() ? '<p style="margin-top:16px"><button class="btn" id="waSet" type="button">⚙️ חיבור וואטסאפ ובדיקת התחברות</button></p>' : ''}`});
+  const E = mm.el, schoolOf = () => isSuper() ? E.querySelector('[name=rschool]').value : st.me.school_id;
+  const showResult = (res, name) => { const box = $('#rResult', E);
+    box.innerHTML = `<div style="margin-top:12px;padding:12px;border-radius:12px;background:var(--card2,#0002);display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+      <div class="qr" style="background:#fff;padding:8px;border-radius:10px"></div>
+      <div style="flex:1;min-width:220px">${res.sent ? `<b style="color:#4ade80">✅ הקישור נשלח בוואטסאפ ל${esc(name)}</b>` : `<b style="color:var(--warn,#ffb020)">⚠️ הקישור נוצר, אבל לא נשלח בוואטסאפ</b><div class="muted">${esc(res.error || 'לא הוזן מספר טלפון')}</div>`}
+        <p class="muted" style="margin:6px 0">אפשר גם לסרוק את הברקוד בטלפון של המורה, או להעתיק את הקישור:</p>
+        <div dir="ltr" style="font-size:12px;word-break:break-all">${esc(res.link)}</div>
+        <button class="btn sm" type="button" data-cp>📋 העתקת קישור</button></div></div>`;
+    qrInto(box.querySelector('.qr'), res.link);
+    box.querySelector('[data-cp]').onclick = () => navigator.clipboard?.writeText(res.link).then(() => toast('הקישור הועתק')); };
+  const list = async () => { let rs = []; try { rs = await api.remotes(); } catch (e) { $('#rList', E).textContent = e.message; return; }
+    if (!isSuper()) rs = rs.filter(r => r.school_id === st.me.school_id);
+    $('#rList', E).innerHTML = rs.length ? rs.map(r => `<div style="display:flex;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid #ffffff14;flex-wrap:wrap">
+      <b style="min-width:120px">${esc(r.name)}</b><span class="muted" dir="ltr">${esc(r.phone || '')}</span>
+      ${isSuper() ? `<span class="chip">${esc(schoolName(r.school_id))}</span>` : ''}
+      <span class="muted" style="flex:1">שימוש אחרון: ${agoHe(r.last_used)}</span>
+      <button class="btn sm" type="button" data-resend="${r.id}">📤 שלח שוב</button>
+      <button class="btn sm" type="button" data-qr="${r.id}">🔗 ברקוד</button>
+      <button class="btn sm danger" type="button" data-revoke="${r.id}">🗑 ביטול</button></div>`).join('') : 'עוד אין. מוסיפים מורה למעלה.';
+    E.querySelectorAll('[data-qr]').forEach(b => b.onclick = () => { const r = rs.find(x => x.id === b.dataset.qr); showResult({sent: false, link: remoteLink(r), error: 'מציג ברקוד בלבד'}, r.name); });
+    E.querySelectorAll('[data-resend]').forEach(b => b.onclick = async () => { const r = rs.find(x => x.id === b.dataset.resend); b.disabled = true;
+      try { showResult(await api.wa({action: 'invite', remote_id: r.id, school_id: r.school_id, origin: SITE_URL}), r.name); } catch (e) { toast(e.message, true); } b.disabled = false; });
+    E.querySelectorAll('[data-revoke]').forEach(b => b.onclick = async () => { const r = rs.find(x => x.id === b.dataset.revoke);
+      if (!await confirmBox(`לבטל את השלט של ${r.name}? הקישור יפסיק לעבוד מיד.`)) return; await api.revokeRemote(r.id); toast('השלט בוטל'); list(); }); };
+  $('#rAdd', E).onclick = async () => { const name = E.querySelector('[name=rname]').value.trim(), phone = E.querySelector('[name=rphone]').value.trim();
+    if (!name) return toast('כתבו את שם המורה', true); const b = $('#rAdd', E); b.disabled = true; b.textContent = 'שולח…';
+    try { const res = await api.wa({action: 'invite', name, phone, school_id: schoolOf(), origin: SITE_URL}); showResult(res, name);
+      E.querySelector('[name=rname]').value = ''; E.querySelector('[name=rphone]').value = ''; list(); } catch (e) { toast(e.message, true); }
+    b.disabled = false; b.textContent = '📤 שליחה בוואטסאפ'; };
+  const ws = $('#waSet', E); if (ws) ws.onclick = waSettings;
+  list();
+}
+async function waSettings(){
+  const mm = modal({title: '⚙️ חיבור וואטסאפ (Green API)', wide: true, noFoot: true, body: `
+    <p class="muted" style="margin-top:0">מעתיקים מהקונסולה של Green API (console.green-api.com) את שני הערכים של ה-Instance. אפשר להשתמש באותו Instance של החדרים האימרסיביים. המפתח נשמר בשרת בלבד ולא מוצג שוב.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <label>idInstance<input name="gid" dir="ltr" inputmode="numeric" placeholder="1101000000"></label>
+      <label>apiTokenInstance<input name="gtok" dir="ltr" type="password" autocomplete="off" placeholder="נשאר ריק = בלי שינוי"></label>
+      <label style="grid-column:span 2">apiUrl (לא חובה)<input name="gurl" dir="ltr" placeholder="https://1101.api.greenapi.com"></label></div>
+    <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" type="button" id="gSave">💾 שמירה</button>
+      <button class="btn" type="button" id="gCheck">🔌 בדיקת התחברות</button>
+      <button class="btn danger" type="button" id="gDel">ניתוק</button></p>
+    <div id="gState" class="muted">בודק…</div>
+    <h4 style="margin:16px 0 6px">הודעת בדיקה</h4>
+    <div style="display:flex;gap:8px"><input name="gtest" dir="ltr" inputmode="tel" placeholder="050-0000000" style="flex:1"><button class="btn" type="button" id="gTest">📨 שליחת הודעת בדיקה</button></div>`});
+  const E = mm.el, v = n => E.querySelector(`[name=${n}]`).value.trim();
+  const check = async () => { const box = $('#gState', E); box.innerHTML = '🔌 בודק התחברות…';
+    try { const r = await api.wa({action: 'status'});
+      if (!r.configured) { box.innerHTML = '⚪ וואטסאפ עוד לא מחובר. מדביקים idInstance ו-apiTokenInstance ולוחצים "שמירה".'; return; }
+      E.querySelector('[name=gid]').value = r.instance || '';
+      box.innerHTML = r.connected ? `<b style="color:#4ade80">✅ מחובר ועובד</b> <span class="muted">(Instance ${esc(r.instance)})</span>`
+        : `<b style="color:var(--warn,#ffb020)">⚠️ ${esc(r.error || r.stateText || 'לא מחובר')}</b>${r.qr ? `<div style="margin-top:8px">סורקים בוואטסאפ בטלפון (מכשירים מקושרים ← קישור מכשיר):<br><img src="${r.qr}" style="width:220px;background:#fff;padding:8px;border-radius:10px;margin-top:6px"></div>` : ''}`;
+    } catch (e) { box.innerHTML = `<b style="color:#f87171">❌ ${esc(e.message)}</b>`; } };
+  $('#gSave', E).onclick = async () => { try { await api.wa({action: 'save', id: v('gid'), token: v('gtok'), url: v('gurl')}); E.querySelector('[name=gtok]').value = ''; toast('נשמר'); check(); } catch (e) { toast(e.message, true); } };
+  $('#gCheck', E).onclick = check;
+  $('#gDel', E).onclick = async () => { if (!await confirmBox('לנתק את הוואטסאפ מ-VRKeff? קישורי שלט שכבר נשלחו ימשיכו לעבוד.')) return; try { await api.wa({action: 'remove'}); check(); } catch (e) { toast(e.message, true); } };
+  $('#gTest', E).onclick = async () => { const b = $('#gTest', E); b.disabled = true;
+    try { await api.wa({action: 'test', phone: v('gtest')}); toast('הודעת הבדיקה נשלחה ✅'); } catch (e) { toast(e.message, true); } b.disabled = false; };
+  check();
+}
+
+/* ---------- עמוד השלט בטלפון ---------- */
+async function startRemote(){
+  api = DEMO ? makeDemoApi() : await makeSupabaseApi();
+  document.body.classList.add('rmt'); document.title = 'שלט VRKeff';
+  const R = {sel: new Set(), st: null, skew: 0, lesson: null, f: {q: '', g: '', s: ''}};
+  try { R.lesson = JSON.parse(localStorage.getItem('rk_rmt_lesson') || 'null'); } catch {}
+  const app = $('#app') || document.body;
+  const on = d => d.last_seen && (Date.now() + R.skew - new Date(d.last_seen)) < ONLINE_MS;
+  const out = d => d.fg_pkg && d.fg_at && (Date.now() + R.skew - new Date(d.fg_at)) < 90000 && !['com.robokeff.launcher', 'com.oculus.browser'].includes(d.fg_pkg);
+  const targets = () => { const ds = R.st?.devices || []; const s = ds.filter(d => R.sel.has(d.id)); return (s.length ? s : ds.filter(on)).map(d => d.id); };
+  const send = async (type, payload = {}, label = '') => { const ids = targets(); if (!ids.length) return toast('אין משקפות מחוברות', true);
+    try { const n = await api.remoteSend(REMOTE_TOKEN, ids, type, payload); toast(`${label || 'נשלח'} · ${n} משקפות`); if (navigator.vibrate) navigator.vibrate(30); setTimeout(load, 1200); }
+    catch (e) { toast(e.message, true); } };
+  const saveLesson = () => { try { localStorage.setItem('rk_rmt_lesson', JSON.stringify(R.lesson)); } catch {} };
+  const render = () => { const S2 = R.st; if (!S2) return; const ds = S2.devices, nOn = ds.filter(on).length, nSel = R.sel.size;
+    const L = R.lesson, cur = L && (S2.content.find(c => c.id === L.steps[L.i]));
+    app.innerHTML = `<div class="rm-top"><div><b>📱 השלט של ${esc(S2.teacher)}</b><div class="muted">${esc(S2.school || '')} · ${nOn} מתוך ${ds.length} משקפות מחוברות</div></div>
+        <button class="btn sm" id="rmAll">${nSel ? 'ניקוי בחירה' : 'בחירת הכל'}</button></div>
+      ${L ? `<div class="rm-lesson"><div><b>📖 ${esc(L.name)}</b><div class="muted">שלב ${L.i + 1} מתוך ${L.steps.length}${cur ? ': ' + esc(cur.title) : ''}</div></div>
+        <button class="btn" id="lPrev" ${L.i ? '' : 'disabled'}>◀</button><button class="btn primary" id="lNext">${L.i + 1 < L.steps.length ? 'הבא ▶' : 'סיום ✓'}</button></div>` : ''}
+      <div class="rm-grid">${ds.map(d => `<div class="rm-dev ${on(d) ? 'on' : ''} ${R.sel.has(d.id) ? 'sel' : ''}" data-d="${d.id}">
+        <div class="rm-n">${on(d) ? '🟢' : '⚪'} ${esc(d.name || 'משקפת')}${d.locked ? ' 🔒' : ''}</div>
+        <div class="rm-s">${!on(d) ? 'לא מחוברת' : out(d) ? `<span style="color:var(--warn,#ffb020)">📱 ${esc(d.fg_label || d.fg_pkg)}</span>` : d.current_title ? '▶ ' + esc(d.current_title) : 'מסך הבית'}</div>
+        ${d.battery != null && on(d) ? `<div class="rm-b">🔋 ${d.battery}%</div>` : ''}</div>`).join('') || '<p class="muted">אין עדיין משקפות מחוברות בבית הספר</p>'}</div>
+      <div class="muted" style="text-align:center;margin:8px 0 0">${nSel ? `נבחרו ${nSel} משקפות` : 'הפעולות נשלחות לכל המשקפות המחוברות. נגיעה במשקפת בוחרת אותה'}</div>
+      <div class="rm-bar">
+        <button class="btn primary rm-wide" data-a="pick">▶ שליחת עולם או שיעור</button>
+        <button class="btn" data-a="lock">🔒 נעילה</button><button class="btn" data-a="unlock">🔓 שחרור</button><button class="btn" data-a="home">🏠 בית</button>
+        <button class="btn" data-a="identify">🔔 זהה</button><button class="btn" data-a="message">💬 הודעה</button><button class="btn" data-a="reload">↻ רענון</button></div>`;
+    $('#rmAll').onclick = () => { if (R.sel.size) R.sel.clear(); else ds.filter(on).forEach(d => R.sel.add(d.id)); render(); };
+    app.querySelectorAll('[data-d]').forEach(el => el.onclick = () => { const id = el.dataset.d; R.sel.has(id) ? R.sel.delete(id) : R.sel.add(id); render(); });
+    app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a;
+      if (a === 'pick') return pick();
+      if (a === 'message') { const t = prompt('מה לכתוב על המסך במשקפות?'); if (t && t.trim()) send('message', {text: t.trim()}, 'ההודעה נשלחה'); return; }
+      if (a === 'home') { R.lesson = null; saveLesson(); }
+      send(a, {}, {lock: 'נעילה', unlock: 'שחרור', home: 'חזרה למסך הבית', identify: 'זיהוי', reload: 'רענון'}[a]); });
+    if (L) { $('#lPrev').onclick = () => { L.i--; saveLesson(); send('open', {content_id: L.steps[L.i]}, 'שלב קודם'); render(); };
+      $('#lNext').onclick = () => { if (L.i + 1 >= L.steps.length) { R.lesson = null; saveLesson(); send('home', {}, 'השיעור הסתיים'); return render(); }
+        L.i++; saveLesson(); send('open', {content_id: L.steps[L.i]}, 'השלב הבא'); render(); }; } };
+  const pick = () => { const S2 = R.st, f = R.f;
+    const items = S2.content.map(c => ({c, g: (c.grades || []).join(','), s: [...new Set([...(c.subjects || []), c.category].filter(Boolean))].join(',')}));
+    const gs = [...new Set(items.flatMap(x => x.g.split(',').filter(Boolean)))], ORD = 'אבגדהוזחטיכיאיב'; gs.sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
+    const ss = [...new Set(items.flatMap(x => x.s.split(',').filter(Boolean)))].sort();
+    const lessons = (S2.lessons || []).filter(l => (l.steps || []).some(id => S2.content.some(c => c.id === id)));
+    const sh = document.createElement('div'); sh.className = 'rm-sheet';
+    const draw = () => { const qq = f.q.trim().toLowerCase();
+      const vis = items.filter(x => (!qq || x.c.title.toLowerCase().includes(qq)) && (!f.g || x.g.split(',').includes(f.g)) && (!f.s || x.s.split(',').includes(f.s)));
+      sh.innerHTML = `<div class="rm-sh-top"><b>מה לשלוח?</b><button class="btn sm" data-x>✕</button></div>
+        <input type="search" placeholder="🔎 חיפוש" value="${esc(f.q)}" id="rmQ">
+        <div class="rm-chips">${['', ...gs].map(g => `<span class="chip ${f.g === g ? 'on' : ''}" data-g="${g}">${g ? 'כיתה ' + g : 'כל הכיתות'}</span>`).join('')}</div>
+        <div class="rm-chips">${['', ...ss].map(x => `<span class="chip ${f.s === x ? 'on' : ''}" data-s="${esc(x)}">${x ? esc(x) : 'כל המקצועות'}</span>`).join('')}</div>
+        ${lessons.length && !qq && !f.g && !f.s ? `<h4>📖 שיעורים מוכנים</h4>${lessons.map(l => `<div class="rm-item" data-l="${l.id}">📖 <b>${esc(l.name)}</b> <span class="muted">${l.steps.length} שלבים</span></div>`).join('')}<h4>🌍 עולמות ותכנים</h4>` : ''}
+        ${vis.map(x => `<div class="rm-item" data-c="${x.c.id}">${x.c.icon || TYPES[x.c.type]?.ic || '▶'} <b>${esc(x.c.title)}</b>${x.g ? ` <span class="muted">${esc(x.g.replace(/,/g, ', '))}</span>` : ''}</div>`).join('') || '<p class="muted">לא נמצא</p>'}`;
+      sh.querySelector('[data-x]').onclick = () => sh.remove();
+      const q = sh.querySelector('#rmQ'); q.oninput = () => { f.q = q.value; const pos = q.selectionStart; draw(); const q2 = sh.querySelector('#rmQ'); q2.focus(); q2.setSelectionRange(pos, pos); };
+      sh.querySelectorAll('[data-g]').forEach(c => c.onclick = () => { f.g = c.dataset.g; draw(); });
+      sh.querySelectorAll('[data-s]').forEach(c => c.onclick = () => { f.s = c.dataset.s; draw(); });
+      sh.querySelectorAll('[data-c]').forEach(c => c.onclick = () => { sh.remove(); R.lesson = null; saveLesson(); const t = S2.content.find(x => x.id === c.dataset.c);
+        send('open', {content_id: c.dataset.c}, '▶ ' + (t?.title || 'נשלח')); });
+      sh.querySelectorAll('[data-l]').forEach(c => c.onclick = () => { const l = lessons.find(x => x.id === c.dataset.l); sh.remove();
+        R.lesson = {id: l.id, name: l.name, steps: l.steps.filter(id => S2.content.some(x => x.id === id)), i: 0}; saveLesson();
+        send('open', {content_id: R.lesson.steps[0]}, '📖 השיעור התחיל'); render(); }); };
+    draw(); document.body.append(sh); };
+  const load = async () => { try { const r = await api.remoteState(REMOTE_TOKEN);
+      if (r?.error === 'revoked') { app.innerHTML = '<div class="rm-dead">🔒<h2>הקישור הזה בוטל</h2><p class="muted">בקשו ממנהל המערכת קישור חדש לשלט.</p></div>'; clearInterval(R.t); return; }
+      if (r.now) R.skew = new Date(r.now) - Date.now(); R.st = r;
+      if (!document.querySelector('.rm-sheet')) render();
+    } catch (e) { if (!R.st) app.innerHTML = `<div class="rm-dead">📶<h2>אין חיבור</h2><p class="muted">${esc(e.message)}</p></div>`; } };
+  await load(); R.t = setInterval(() => { if (!document.hidden) load(); }, 4000);
 }
 function devCard(d){
   const on = isOnline(d), sel = st.sel.has(d.id);
@@ -5073,9 +5257,9 @@ async function checkVersion(){
 setInterval(checkVersion, 60e3); setTimeout(checkVersion, 8000);
 
 /* ---------- הפעלה ---------- */
-if (MODE !== 'device') { a11yWidget(); cookieBanner(); waFloat(); }
+if (MODE === 'admin') { a11yWidget(); cookieBanner(); waFloat(); }
 window.__rkBooted = true;
-(MODE === 'device' ? startDevice() : startAdmin()).catch(e => {
+(MODE === 'device' ? startDevice() : MODE === 'remote' ? startRemote() : startAdmin()).catch(e => {
   errLog('boot', 'האפליקציה לא עלתה: ' + (e.message || e), {stack: String(e.stack || '').slice(0, 1500)});
   $('#app').innerHTML = `<div class="login"><h3>שגיאה</h3><p>${esc(e.message)}</p><button class="btn primary" onclick="location.reload()">נסו שוב</button></div>`;
 });
