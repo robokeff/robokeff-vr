@@ -355,7 +355,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210111340'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210112417'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1027,11 +1027,11 @@ function registerFace(){
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
 async function buildShowcase(el, cfg, key){
-  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky(); registerXR(); registerGfx(); registerCv(); registerBuddy();
+  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky(); registerXR(); registerGfx(); registerCv(); registerBuddy(); registerPolish();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
   // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
-  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: hand-tracking, local-floor" rk-xr ${cfg.envmap ? `rk-env="src: ${cfg.envmap}; intensity: ${cfg.envInt || 0.9}"` : ''} cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows
+  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: hand-tracking, local-floor" rk-xr ${cfg.envmap ? `rk-env="src: ${cfg.envmap}; intensity: ${cfg.envInt || 0.9}"` : ''} cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows rk-polish
       renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" ${cfg.fog ? `fog="type: exponential; color: ${cfg.fog}; density: 0.028"` : ''}>
     ${cfg.env}
     <a-plane class="clickable rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
@@ -2290,6 +2290,7 @@ Object.assign(WMODELS, {
   solid: (t = 'cube', S) => { const c = S?.accent || '#4da3ff', y = 0.5;
     return ({cube: M('a-box', `0 ${y} 0`, 'width="0.55" height="0.55" depth="0.55"', c), sphere: M('a-sphere', `0 ${y} 0`, 'radius="0.35"', c), cone: M('a-cone', `0 ${y} 0`, 'radius-bottom="0.35" height="0.7"', c),
       cylinder: M('a-cylinder', `0 ${y} 0`, 'radius="0.3" height="0.65"', c), pyramid: M('a-cone', `0 ${y} 0`, 'radius-bottom="0.42" height="0.65" segments-radial="4" rotation="0 45 0"', c),
+      box: M('a-box', `0 ${y - 0.05} 0`, 'width="0.75" height="0.45" depth="0.42"', c),
       prism: M('a-cylinder', `0 ${y} 0`, 'radius="0.35" height="0.6" segments-radial="3"', c)}[t] || M('a-box', `0 ${y} 0`, 'width="0.55" height="0.55" depth="0.55"', c)); },
   ruler: () => at(0, 0.5, 0, M('a-box', '0 0 0', 'width="0.9" height="0.14" depth="0.02"', '#facc15') + ring(10, (i) => M('a-box', `${(-0.4 + i * 0.089).toFixed(3)} 0.04 0.011`, `width="0.006" height="${i % 5 ? 0.04 : 0.07}" depth="0.002"`, '#111827')), '0 0 10'),
   scale: () => M('a-cylinder', '0 0.04 0', 'radius="0.2" height="0.06"', '#78350f') + M('a-cylinder', '0 0.45 0', 'radius="0.025" height="0.8"', '#b45309') + M('a-box', '0 0.82 0', 'width="0.8" height="0.03" depth="0.03"', '#b45309')
@@ -2563,6 +2564,53 @@ function wRoom(style, S){
   return out.join('');
 }
 // ---------- יתרונות המשקפת: תפיסה ביד, ידיים בלי בקרים, רטט, מציאות מעורבת וקול מרחבי ----------
+// ----- גרפיקה משופרת (rk-polish): פינות מעוגלות, חומרים מבריקים, צל רך מתחת לכל תחנה, וחדות גבוהה במשקפת -----
+function roundedBox(w, h, d, r, seg = 3){
+  seg = seg * 2 + 1; r = Math.min(w / 2, h / 2, d / 2, r);
+  const g = new THREE.BoxGeometry(1, 1, 1, seg, seg, seg).toNonIndexed(), p = g.attributes.position.array, n = g.attributes.normal.array;
+  const half = 0.5 / seg, bx = w / 2 - r, by = h / 2 - r, bz = d / 2 - r, v = new THREE.Vector3(), nv = new THREE.Vector3();
+  for (let i = 0; i < p.length; i += 3) { v.fromArray(p, i); nv.copy(v);
+    nv.x -= Math.sign(nv.x) * half; nv.y -= Math.sign(nv.y) * half; nv.z -= Math.sign(nv.z) * half; nv.normalize();
+    p[i] = bx * Math.sign(v.x) + nv.x * r; p[i + 1] = by * Math.sign(v.y) + nv.y * r; p[i + 2] = bz * Math.sign(v.z) + nv.z * r;
+    n[i] = nv.x; n[i + 1] = nv.y; n[i + 2] = nv.z; }
+  g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true; g.computeBoundingSphere(); return g;
+}
+let RK_BLOB = null;
+const rkBlobTex = () => RK_BLOB || (RK_BLOB = (() => { const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
+  const gr = g.createRadialGradient(64, 64, 4, 64, 64, 62); gr.addColorStop(0, 'rgba(0,0,0,0.75)'); gr.addColorStop(0.45, 'rgba(0,0,0,0.38)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); return t; })());
+function registerPolish(){
+  if (AFRAME.components['rk-polish']) return;
+  AFRAME.registerComponent('rk-polish', {
+    init(){
+      const sc = this.el; let n = 0;
+      // חדות: במשקפת מציירים ברזולוציה גבוהה יותר (Quest 3/3S), ורינדור ממוקד באמצע (foveation) כדי שיישאר חלק
+      const xrSharp = () => { const r = sc.renderer; if (!r?.xr || r.xr.isPresenting) return; const ua = navigator.userAgent;
+        const k = /Quest 3/i.test(ua) ? 1.4 : /Quest 2|Quest Pro/i.test(ua) ? 1.15 : 1; try { r.xr.setFramebufferScaleFactor(k); r.xr.setFoveation?.(k > 1 ? 1 : 0.5); } catch {} };
+      const run = () => { xrSharp();
+        sc.querySelectorAll('.item').forEach(it => { const o = it.object3D; if (!o || it.dataset.rkPolished === '2') return;
+          o.traverse(m => { if (!m.isMesh || m.userData.rkP || !m.material || Array.isArray(m.material)) return; m.userData.rkP = 1;
+            const mt = m.material;
+            if (m.geometry?.type === 'BoxGeometry' && !mt.map) { const q = m.geometry.parameters; const mn = Math.min(q.width, q.height, q.depth);
+              if (mn > 0.06 && Math.max(q.width, q.height, q.depth) / mn < 12) { m.geometry.dispose(); m.geometry = roundedBox(q.width, q.height, q.depth, mn * 0.14); } }
+            if (mt.isMeshStandardMaterial && !mt.isMeshPhysicalMaterial && !mt.map && !mt.transparent && !mt.emissiveMap) {
+              const ph = new THREE.MeshPhysicalMaterial({color: mt.color, roughness: Math.min(mt.roughness, 0.42), metalness: mt.metalness, clearcoat: 0.55, clearcoatRoughness: 0.28,
+                emissive: mt.emissive, emissiveIntensity: mt.emissiveIntensity, side: mt.side, flatShading: mt.flatShading});
+              mt.dispose(); m.material = ph; } });
+          // צל רך מתחת לדגם (תחושת "עומד על הרצפה")
+          o.children.filter(c => c.userData.rkBlob).forEach(c => { o.remove(c); c.geometry.dispose(); c.material.dispose(); });
+          const b = new THREE.Box3().setFromObject(o); if (b.isEmpty() || !isFinite(b.min.y)) return;
+          const sz = b.getSize(new THREE.Vector3()), w = Math.max(sz.x, sz.z) * 1.45; if (w < 0.05 || w > 6) return;
+          const disc = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({map: rkBlobTex(), transparent: true, depthWrite: false, opacity: 0.55}));
+          disc.userData.rkBlob = 1; disc.rotation.x = -Math.PI / 2; disc.renderOrder = 2; disc.raycast = () => {};
+          const c = new THREE.Vector3((b.min.x + b.max.x) / 2, b.min.y + 0.006, (b.min.z + b.max.z) / 2); o.worldToLocal(c); disc.position.copy(c);
+          const ws = o.getWorldScale(new THREE.Vector3()); disc.scale.set(1 / (ws.x || 1), 1 / (ws.z || 1), 1); o.add(disc);
+          it.dataset.rkPolished = String(+(it.dataset.rkPolished || 0) + 1); });
+        if (++n < 5) setTimeout(run, 1600); };
+      if (sc.hasLoaded) setTimeout(run, 300); else sc.addEventListener('loaded', () => setTimeout(run, 300));
+    }
+  });
+}
 function registerXR(){
   if (AFRAME.components['rk-xr']) return;
   const V = () => new THREE.Vector3(), tmpBox = new THREE.Box3(), tmpSph = new THREE.Sphere();
@@ -2705,7 +2753,7 @@ function registerWorldMove(){
         let sun = null; sc.object3D.traverse(o => { if (!sun && o.isDirectionalLight) sun = o; });
         if (sun && !sun.castShadow) { sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const c = sun.shadow.camera; c.left = c.bottom = -9; c.right = c.top = 9; c.near = 0.5; c.far = 40; sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.02; c.updateProjectionMatrix(); }
         sc.object3D.traverse(o => { if (!o.isMesh || !o.material) return; const m = o.material, big = o.geometry?.boundingSphere?.radius > 30;
-          const see = !(m.transparent && m.opacity < 0.5) && m.visible !== false; o.receiveShadow = !big; o.castShadow = see && !big && !o.el?.classList?.contains('rk-floor') && !o.el?.closest?.('.rk-noshadow'); });
+          const see = !(m.transparent && m.opacity < 0.5) && m.visible !== false; o.receiveShadow = !big; o.castShadow = see && !big && !o.userData.rkBlob && !o.el?.classList?.contains('rk-floor') && !o.el?.closest?.('.rk-noshadow'); });
         if (++n < 6) setTimeout(run, 1500); };
       if (sc.hasLoaded) run(); else sc.addEventListener('loaded', run); }
   });
@@ -2998,6 +3046,7 @@ function wModelHtml(it, S){
   const [name, ...rest] = String(it.model || '').split(':'), arg = rest.join(':'), f = WMODELS[name];
   if (WGLB[name] && (!f || WGLB_OVERRIDE.has(name))) return `<a-entity rk-glb="src: assets/models/${name}.glb; fit: ${WGLB[name][1]}; fb: ${f ? name : 'mini'}"></a-entity>`;
   const raw = ['fraction', 'letter', 'number', 'solid'].includes(name);
+  if (name === 'solid' && /^#[0-9a-f]{6}$/i.test(it.color || '')) S = {...S, accent: it.color};
   if (f && name !== 'mini') return f(raw ? (arg.replace(/[;"'<>|*:]/g, '').slice(0, name === 'fraction' || name === 'solid' ? 10 : 3) || undefined) : (/^#[0-9a-f]{6}$/i.test(arg) ? arg : undefined), S);
   return WMODELS.mini(it.icon || '⭐', 0, 0.55, 0, 0.95);
 }
