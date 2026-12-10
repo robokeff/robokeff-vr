@@ -355,7 +355,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210105815'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210111148'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -963,6 +963,63 @@ async function buildGeometryLab(el){
 /* =====================================================================
    סצנות "תצוגה": פריטים שלוחצים עליהם + חידון (מערכת השמש, חלקי הרובוט)
    ===================================================================== */
+// ----- כיפי: דמות מדריך מונפשת שמלווה את השחקן בכל עולם -----
+// עומדת משמאל לשחקן, מסתכלת עליו, הפה זז כשהקריין מדבר, היד מצביעה לתחנה הבאה (או לתחנה שמדברים עליה), וקופצת משמחה על כל כוכב.
+const BUDDY_HTML = `<a-entity id="rkBuddy" rk-buddy position="-0.95 1.05 -1.35">
+  <a-entity class="bb" animation="property: position; from: 0 0 0; to: 0 0.06 0; dir: alternate; loop: true; dur: 1400; easing: easeInOutSine">
+    <a-entity class="bf">
+      <a-cylinder radius="0.09" height="0.16" position="0 0 0" material="color:#f4f6fb; roughness:0.4"></a-cylinder>
+      <a-sphere radius="0.09" position="0 -0.08 0" material="color:#f4f6fb; roughness:0.4"></a-sphere>
+      <a-circle radius="0.035" position="0 0.01 0.091" material="color:#ff7a1a; shader:flat"></a-circle>
+      <a-sphere class="clickable rk-buddy-hit" radius="0.13" position="0 0.2 0" material="color:#ff7a1a; roughness:0.35; metalness:0.1"></a-sphere>
+      <a-sphere radius="0.105" position="0 0.2 0.075" scale="1 0.72 0.6" material="color:#0b1224; roughness:0.15; metalness:0.3"></a-sphere>
+      <a-sphere class="be" radius="0.022" position="-0.042 0.215 0.135" material="color:#7dd3fc; shader:flat"></a-sphere>
+      <a-sphere class="be" radius="0.022" position="0.042 0.215 0.135" material="color:#7dd3fc; shader:flat"></a-sphere>
+      <a-box class="bm" width="0.05" height="0.008" depth="0.004" position="0 0.17 0.137" material="color:#7dd3fc; shader:flat"></a-box>
+      <a-cylinder radius="0.006" height="0.09" position="0 0.37 0" material="color:#c9ced8"></a-cylinder>
+      <a-sphere class="ba" radius="0.022" position="0 0.42 0" material="color:#ffc53d; emissive:#ffc53d; emissiveIntensity:0.8"></a-sphere>
+      <a-entity position="-0.1 0.05 0" rotation="0 0 -20"><a-cylinder radius="0.018" height="0.13" position="0 -0.065 0" material="color:#ff7a1a"></a-cylinder></a-entity>
+    </a-entity>
+    <a-entity class="bp" position="0.1 0.06 0"><a-cylinder radius="0.018" height="0.15" rotation="90 0 0" position="0 0 0.075" material="color:#ff7a1a"></a-cylinder>
+      <a-sphere radius="0.026" position="0 0 0.16" material="color:#f4f6fb"></a-sphere></a-entity>
+  </a-entity>
+</a-entity>`;
+function registerBuddy(){
+  if (AFRAME.components['rk-buddy']) return;
+  AFRAME.registerComponent('rk-buddy', {
+    init(){
+      const q = s => this.el.querySelector(s);
+      this.bf = q('.bf'); this.bp = q('.bp'); this.bm = q('.bm'); this.bb = q('.bb'); this.eyes = [...this.el.querySelectorAll('.be')];
+      this.v = new THREE.Vector3(); this.t = new THREE.Vector3(); this.blink = 2500; this.hop = 0;
+      this.onStar = () => { this.hop = 700; };
+      document.addEventListener('rk-progress', this.onStar);
+      this.el.querySelector('.rk-buddy-hit')?.addEventListener('click', () => { this.hop = 500; this.root()?._rkWhere?.(); });
+    },
+    remove(){ document.removeEventListener('rk-progress', this.onStar); },
+    root(){ return this._root || (this._root = this.el.sceneEl?.parentElement); },
+    tick(time, dt){
+      if (!this.bf?.object3D) return; dt = Math.min(dt || 16, 60);
+      const cam = this.el.sceneEl.camera; if (!cam) return;
+      // מסתכל על השחקן (רק סביב הציר האנכי)
+      cam.getWorldPosition(this.v); const bo = this.bf.object3D; bo.getWorldPosition(this.t);
+      this.v.y = this.t.y; bo.lookAt(this.v);
+      // פה מדבר כשהקריין מדבר
+      let talk = false; try { talk = !!RKX.vo || !!window.speechSynthesis?.speaking; } catch {}
+      this.bm.object3D.scale.y = talk ? 1 + 3.2 * Math.abs(Math.sin(time / 85)) * (0.6 + 0.4 * Math.sin(time / 230)) : 1;
+      // מצמוץ
+      this.blink -= dt; const closed = this.blink < 0 && this.blink > -120;
+      this.eyes.forEach(e => e.object3D.scale.y = closed ? 0.15 : 1); if (this.blink <= -120) this.blink = 2200 + Math.random() * 2600;
+      // קפיצה משמחה
+      if (this.hop > 0) { this.hop -= dt; const k = Math.max(0, this.hop) / 700; this.el.object3D.position.y = 1.05 + Math.sin((1 - k) * Math.PI * 2) ** 2 * 0.16; }
+      else this.el.object3D.position.y = 1.05;
+      // היד מצביעה: לתחנה שמדברים עליה (בזמן דיבור), אחרת לתחנה הבאה; אין יעד - יד למטה
+      const r = this.root(), tg = (talk && r?._rkActive?.()) || r?._rkNext?.();
+      const po = this.bp.object3D;
+      if (tg?.object3D) { tg.object3D.getWorldPosition(this.t); po.lookAt(this.t); }
+      else po.rotation.set(1.25, 0, 0);
+    }
+  });
+}
 function registerFace(){
   if (!window.AFRAME || AFRAME.components['rk-face']) return;
   // שלט שתמיד פונה למצלמה
@@ -970,7 +1027,7 @@ function registerFace(){
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
 async function buildShowcase(el, cfg, key){
-  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky(); registerXR(); registerGfx(); registerCv();
+  registerHebrewText(); registerFace(); registerWorldFx(); registerWorldMove(); registerGlb(); registerSky(); registerXR(); registerGfx(); registerCv(); registerBuddy();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
   // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
@@ -997,6 +1054,7 @@ async function buildShowcase(el, cfg, key){
       <a-entity class="clickable" data-btn="quiz" position="${cfg.quizPos || '0 0.95 -1.35'}" rotation="${cfg.quizRot || '-30 0 0'}"
         he-text="value:${cfg.tasks ? '🔒 אתגר הסיום' : 'מצב חידון'}; width:0.6; height:0.18; size:80; bg:rgba(255,122,26,0.95); color:#1a0d00"
         animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
+      ${BUDDY_HTML}
       <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0">
         <a-sphere id="rkFade" radius="0.25" material="color:#000; side:back; opacity:0; transparent:true; depthTest:false; shader:flat" render-order="999"></a-sphere>
         <a-ring id="rkGaze" position="0 0 -1.4" radius-inner="0.012" radius-outer="0.022" visible="false" material="shader:flat; color:#ffffff; depthTest:false; transparent:true; opacity:0.9" render-order="998"></a-ring></a-entity>
@@ -1100,6 +1158,8 @@ function ctrlButtons(el, cfg, s){
     const p = s.wpos(it), d = Math.hypot(p.x, p.z) || 1, k = Math.max(0, d - 1.5) / d;
     rig.teleport({x: p.x * k, z: p.z * k}); RKX.buzz(0.4, 60);
     setTimeout(() => { s.say(`*➡️ ${name(it.dataset.id)}|כוונו ולחצו על התחנה כדי להתחיל`, '#4da3ff'); RKX.speak(name(it.dataset.id), p); }, 400); };
+  el._rkNext = () => { const n = nextIt(), left = s.T ? s.nItems - s.stars.size : s.nItems - seen.size; return left > 0 ? n : null; };
+  el._rkActive = () => s.active(); el._rkWhere = where;
   el.querySelectorAll('[laser-controls]').forEach(c => {
     ['abuttondown', 'xbuttondown'].forEach(ev => c.addEventListener(ev, again));
     ['bbuttondown', 'ybuttondown'].forEach(ev => c.addEventListener(ev, where));
