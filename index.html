@@ -373,7 +373,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210140407'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210140639'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -4344,6 +4344,7 @@ function renderLive(m){
       <button class="btn" data-act="reload" ${n ? '' : 'disabled'}>↻ רענון</button>
       <button class="btn" data-act="identify" ${n ? '' : 'disabled'} title="מציג את שם המשקפת בגדול על המסך שלה">🔔 זהה</button>
       <button class="btn" id="teacherRemote" title="המורה מקבל קישור בוואטסאפ ושולט במשקפות מהטלפון, בלי כניסה למערכת">📱 שלט למורה</button>
+      ${isSuper() ? '<button class="btn" id="waConnect" title="חיבור Green API ובדיקת התחברות">🟢 חיבור וואטסאפ</button>' : ''}
     </div>
     ${lessonBar()}
     ${devs.length ? `<div class="grid">${devs.map(devCard).join('')}</div>` :
@@ -4355,6 +4356,7 @@ function renderLive(m){
   m.querySelectorAll('.dev input').forEach(cb => cb.onchange = () => { cb.checked ? st.sel.add(cb.value) : st.sel.delete(cb.value); renderMain(); });
   m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
   const tr = $('#teacherRemote', m); if (tr) tr.onclick = teacherRemotes;
+  const wc = $('#waConnect', m); if (wc) wc.onclick = waSettings;
 }
 /* ---------- שלט למורה: קישור בוואטסאפ, בלי כניסה למערכת ---------- */
 async function loadQR(){ if (!window.qrcode) await new Promise((ok, err) => { const sc = document.createElement('script');
