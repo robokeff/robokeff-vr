@@ -397,7 +397,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210190603'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261210191513'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -2040,7 +2040,9 @@ function worldTexts(key){
   const x = WORLD_EXP[key]; if (!x) return [];
   const out = [x.lines.join('. ').replace(/…/g, ''), x.welcome];
   const cfg = WORLD_CFG[key] || {'builtin:solar': SOLAR, 'builtin:digestion': DIGEST, 'builtin:heart': HEART, 'builtin:robot-parts': PARTS}[key];
-  if (cfg) { cfg.items.forEach(d => out.push(`${d.he}. ${d.info.join('. ')}`)); cfg.quiz.forEach(q => out.push(q[0])); }
+  if (cfg) { cfg.items.forEach(d => { out.push(`${d.he}. ${d.info.join('. ')}`); const t = cfg.tasks?.[d.id]; if (t?.q) out.push(`${d.he}. ${d.info.join('. ')}. משימה: ${t.q}`); });
+    cfg.quiz.forEach(q => out.push(q[0])); if (cfg.tasks) out.push('נכון! קיבלתם כוכב', 'כל הכבוד! אספתם את כל הכוכבים. עכשיו לאתגר הסיום'); }
+  (x.w?.locate || []).forEach(l => { out.push(l.q); if (l.done) out.push('נכון! ' + l.done); });
   if (key === 'builtin:geometry') { SOLIDS.forEach(sd => out.push(solidSay(sd))); QUIZ.forEach(q => out.push(q[0])); }
   out.push(`כל הכבוד! סיימתם את החידון וזכיתם בתג: ${x.badge}`);
   return [...new Set(out)];
@@ -4886,6 +4888,20 @@ function showHowTo(){
 }
 
 /* ---------- ספריית תכנים ---------- */
+/* ---------- הקלטה מראש: כל משפטי הקריין בכל העולמות, פעם אחת (השמעה אחר כך לא עולה כלום) ---------- */
+async function prerecordAll(list){
+  await loadAframe();
+  const worlds = list.filter(c => c.type === 'world' && c.world?.items), voice = RKX.voice === 'off' || RKX.voice === 'browser' ? 'Kore' : RKX.voice;
+  const texts = [...new Set(worlds.flatMap(c => { const key = 'world:' + c.id; try { registerWorld(key, c.world); } catch {} return worldTexts(key); }).filter(Boolean))];
+  const mm = modal({title: '🔊 הקלטה מראש', noFoot: true, body: `<p>${texts.length} משפטים ב-${worlds.length} עולמות, בקול ${esc(voice)}. משפט שכבר הוקלט נטען מהמאגר ולא עולה כסף.</p><div id="prp" style="font-size:18px"></div>`});
+  RKX.init(); let ok = 0, bad = 0;
+  for (const [n, t] of texts.entries()) {
+    if (!document.body.contains(mm.el)) break;
+    $('#prp', mm.el).textContent = `${n + 1} / ${texts.length} · הוקלטו ${ok}${bad ? ' · נכשלו ' + bad : ''}`;
+    try { await RKX.ttsBuffer(t, voice); ok++; } catch (e) { bad++; if (/quota|429/.test(String(e?.message))) { $('#prp', mm.el).textContent = '⚠️ המכסה של Gemini נגמרה. נסו שוב מאוחר יותר'; return; } }
+  }
+  $('#prp', mm.el).innerHTML = `✅ מוכן: ${ok} משפטים${bad ? `, ${bad} נכשלו` : ''}. מעכשיו הקריינות בעולמות האלה מושמעת מיד.`;
+}
 /* ---------- תמונות שער: מצלמים את העולם התלת-ממדי עצמו מזווית יפה, ושומרים כתמונה לכרטיס במשקפת ---------- */
 async function captureCover(c){
   const box = document.createElement('div');
@@ -4934,7 +4950,7 @@ async function makeCovers(list){
 function renderContentTab(m){
   const list = st.data.content;
   m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
-    <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="covers" title="מצלם כל עולם מבפנים ושומר כתמונת שער לכרטיס במשקפת">🖼️ תמונות שער לעולמות</button>' : ''}<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
+    <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="prerec" title="מקליט פעם אחת את כל משפטי הקריין בכל העולמות, כדי שבכיתה הכול יישמע מיד (משפט שכבר הוקלט לא עולה שוב)">🔊 הקלטה מראש</button><button class="btn" id="covers" title="מצלם כל עולם מבפנים ושומר כתמונת שער לכרטיס במשקפת">🖼️ תמונות שער לעולמות</button>' : ''}<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
     ${list.length ? `<div class="cgrid">${list.map(c => {
       const canEdit = isSuper() || c.school_id === st.me.school_id;
       return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:28px">${TYPES[c.type]?.ic || '📦'}</span>
@@ -4950,6 +4966,7 @@ function renderContentTab(m){
   m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const c = list.find(c => c.id === b.dataset.edit); c.type === 'world' ? worldEditor(c) : contentForm(c); });
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את התוכן? הוא יוסר מכל המשקפות.')) { try { await api.deleteContent(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
   const cv = $('#covers', m); if (cv) cv.onclick = () => makeCovers(list);
+  const pr = $('#prerec', m); if (pr) pr.onclick = () => prerecordAll(list);
   m.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => {
     const c = list.find(x => x.id === b.dataset.prev);
     const site = ['link', 'robokeff', 'pdf'].includes(c.type);
