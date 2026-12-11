@@ -397,7 +397,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261211130856'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261211131446'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -4717,6 +4717,8 @@ function renderLive(m){
       <button class="btn" data-act="unlock" ${n ? '' : 'disabled'}>🔓 שחרר</button>
       <button class="btn" data-act="message" ${n ? '' : 'disabled'}>💬 הודעה</button>
       <button class="btn" data-act="reload" ${n ? '' : 'disabled'}>↻ רענון</button>
+      <button class="btn" data-act="apps_open" ${n ? '' : 'disabled'} title="פותח זמנית את כל האפליקציות במשקפות עם נעילת אפליקציות">📱 פתח אפליקציות</button>
+      <button class="btn" data-act="apps_lock" ${n ? '' : 'disabled'} title="מחזיר את נעילת האפליקציות">🛡️ נעל אפליקציות</button>
       <button class="btn" data-act="identify" ${n ? '' : 'disabled'} title="מציג את שם המשקפת בגדול על המסך שלה">🔔 זהה</button>
       <button class="btn" id="teacherRemote" title="המורה מקבל קישור בוואטסאפ ושולט במשקפות מהטלפון, בלי כניסה למערכת">📱 שלט למורה</button>
       ${isSuper() ? '<button class="btn" id="waConnect" title="חיבור Green API ובדיקת התחברות">🟢 חיבור וואטסאפ</button>' : ''}
@@ -4841,12 +4843,15 @@ async function startRemote(){
       <div class="rm-bar">
         <button class="btn primary rm-wide" data-a="pick">▶ שליחת עולם או שיעור</button>
         <button class="btn" data-a="lock">🔒 נעילה</button><button class="btn" data-a="unlock">🔓 שחרור</button><button class="btn" data-a="home">🏠 בית</button>
-        <button class="btn" data-a="identify">🔔 זהה</button><button class="btn" data-a="message">💬 הודעה</button><button class="btn" data-a="reload">↻ רענון</button></div>`;
+        <button class="btn" data-a="identify">🔔 זהה</button><button class="btn" data-a="message">💬 הודעה</button><button class="btn" data-a="reload">↻ רענון</button>
+        <button class="btn" data-a="apps_open">📱 פתח אפליקציות</button><button class="btn" data-a="apps_lock">🛡️ נעל אפליקציות</button></div>`;
     $('#rmAll').onclick = () => { if (R.sel.size) R.sel.clear(); else ds.filter(on).forEach(d => R.sel.add(d.id)); render(); };
     app.querySelectorAll('[data-d]').forEach(el => el.onclick = () => { const id = el.dataset.d; R.sel.has(id) ? R.sel.delete(id) : R.sel.add(id); render(); });
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a;
       if (a === 'pick') return pick();
       if (a === 'message') { const t = prompt('מה לכתוב על המסך במשקפות?'); if (t && t.trim()) send('message', {text: t.trim()}, 'ההודעה נשלחה'); return; }
+      if (a === 'apps_open') { const mm = +(prompt('לכמה דקות לפתוח את האפליקציות? (5-240)', '45') || 0); if (mm) send('apps_open', {minutes: mm}, `האפליקציות נפתחו ל-${mm} דקות`); return; }
+      if (a === 'apps_lock') return send('apps_lock', {}, 'נעילת האפליקציות חזרה');
       if (a === 'home') { R.lesson = null; saveLesson(); }
       send(a, {}, {lock: 'נעילה', unlock: 'שחרור', home: 'חזרה למסך הבית', identify: 'זיהוי', reload: 'רענון'}[a]); });
     if (L) { $('#lPrev').onclick = () => { L.i--; saveLesson(); send('open', {content_id: L.steps[L.i]}, 'שלב קודם'); render(); };
@@ -4904,6 +4909,10 @@ function ago(iso){
 async function doAction(act){
   const ids = [...st.sel]; if (!ids.length) return;
   if (act === 'lesson') return pickLesson(ids);
+  if (act === 'apps_open') return modal({title: `פתיחת אפליקציות ל-${ids.length} משקפות`, okText: 'פתח',
+    body: `<p class="muted">התלמידים יוכלו לפתוח כל אפליקציה. אחרי הזמן שבחרת, או כשתלחצו "🛡️ נעל אפליקציות", הנעילה חוזרת לבד.</p><select name="m">${[[15,'15 דקות'],[30,'30 דקות'],[45,'שיעור (45 דקות)'],[90,'שיעור כפול (90 דקות)']].map(([v,t]) => `<option value="${v}" ${v === 45 ? 'selected' : ''}>${t}</option>`).join('')}</select>`,
+    onOk: async f => { await api.send(ids, 'apps_open', {minutes: +f.m || 45}); toast(`האפליקציות נפתחו ב-${ids.length} משקפות`); }});
+  if (act === 'apps_lock') { await api.send(ids, 'apps_lock', {}); return toast(`נעילת האפליקציות חזרה ב-${ids.length} משקפות`); }
   const label = {home: 'חזרה למסך הבית', lock: 'נעילה', unlock: 'שחרור נעילה', reload: 'רענון', identify: 'בקשת זיהוי'}[act];
   if (act === 'open') {
     // רק תכנים שמאושרים לכל בתי הספר של המשקפות שנבחרו
@@ -5614,11 +5623,13 @@ async function startDevice(){
         <div style="display:flex;flex-direction:column;gap:12px">
         <button class="btn bigbtn" id="ul">${P.localUnlock ? 'החזר נעילה' : 'שחרר נעילה במשקפת הזאת'}</button>
         ${onBreak() || T.used ? `<button class="btn bigbtn" id="sk">⏱ ${onBreak() ? 'סיום ההפסקה' : 'איפוס מונה הזמן'}</button>` : ''}
+        ${P.device?.app_guard ? `<button class="btn bigbtn" id="ap">${P.appsOpenUntil > Date.now() ? '🛡️ החזר נעילת אפליקציות' : '📱 פתח אפליקציות ל-30 דקות'}</button>` : ''}
         <button class="btn bigbtn" id="rl">רענון</button>
         <button class="btn bigbtn danger" id="up">ניתוק צימוד</button>
         <button class="btn bigbtn" id="cl">סגור</button></div></div>`;
       $('#ul', o).onclick = () => { P.localUnlock = !P.localUnlock; o.remove(); P.current ? header() : goHome(); };
       $('#rl', o).onclick = () => location.reload();
+      const ap = $('#ap', o); if (ap) ap.onclick = () => { P.appsOpenUntil = P.appsOpenUntil > Date.now() ? 0 : Date.now() + 30 * 60e3; P.guardKey = null; o.remove(); toast(P.appsOpenUntil ? 'האפליקציות פתוחות ל-30 דקות' : 'נעילת האפליקציות חזרה'); };
       const sk = $('#sk', o); if (sk) sk.onclick = () => { T.breakUntil = 0; T.used = 0; T.warned = false; saveT(); document.querySelector('#brk')?.remove(); o.remove(); goHome(); };
       $('#up', o).onclick = () => { TS.del('rk_dev_token'); location.reload(); };
       $('#cl', o).onclick = () => o.remove();
@@ -5659,8 +5670,9 @@ async function startDevice(){
       // נעילת אפליקציות: רק האפליקציות שאושרו לבית הספר יכולות לרוץ במשקפת
       if (window.RoboKeffNative?.setGuard) {
         const pk = r.content.filter(c => c.type === 'app').map(c => String(c.url || '').replace(/^app:/, '').trim()).filter(Boolean);
-        const gk = JSON.stringify([!!r.device.app_guard, pk]);
-        if (gk !== P.guardKey) { P.guardKey = gk; try { window.RoboKeffNative.setGuard(!!r.device.app_guard, JSON.stringify(pk)); } catch {} }
+        const gOn = !!r.device.app_guard && !(P.appsOpenUntil > Date.now()); // המורה יכול לפתוח זמנית
+        const gk = JSON.stringify([gOn, pk]);
+        if (gk !== P.guardKey) { P.guardKey = gk; try { window.RoboKeffNative.setGuard(gOn, JSON.stringify(pk)); } catch {} }
       }
       const key = JSON.stringify(r.content.map(c => [c.id, c.title, c.url, c.type]));
       const contentChanged = key !== P.contentKey; P.content = r.content; P.contentKey = key;
@@ -5676,6 +5688,8 @@ async function startDevice(){
         else if (c.type === 'message') showMessage(c.payload?.text || '');
         else if (c.type === 'identify') identify();
         else if (c.type === 'reload') reload = true;
+        else if (c.type === 'apps_open') { P.appsOpenUntil = Date.now() + (+c.payload?.minutes || 45) * 60e3; P.guardKey = null; showMessage(`📱 המורה פתח/ה את האפליקציות ל-${+c.payload?.minutes || 45} דקות`); }
+        else if (c.type === 'apps_lock') { P.appsOpenUntil = 0; P.guardKey = null; }
       }
       if (ids.length) await api.ack(P.token, ids);
       if (reload) return location.reload();
