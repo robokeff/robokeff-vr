@@ -397,7 +397,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261210191513'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261211064337'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -459,6 +459,7 @@ function seed(){
     ],
     content: [
       {id: c.geo,   school_id: null, title: 'גופים הנדסיים: מעבדת VR', type: 'webxr', url: 'builtin:geometry', category: 'מתמטיקה', description: 'מכירים 10 גופים, סופרים פאות, מקצועות וקודקודים, ופותרים חידון'},
+      {id: 'c0000000-0000-4000-8000-0000000000aa', school_id: null, title: 'רוכבים בטוח: אופניים וקורקינט', type: 'webxr', url: 'builtin:ride-safe', category: 'זהירות בדרכים', description: 'רוכבים ברחוב עירוני ומחליטים מה בטוח: קסדה, מדרכה, דלת נפתחת, משאית שפונה, טלפון ולילה'},
       {id: c.solar, school_id: null, title: 'מערכת השמש', type: 'webxr', url: 'builtin:solar', category: 'מדע', description: 'השמש ו-8 כוכבי הלכת במסלול, עובדות וחידון'},
       {id: c.heart, school_id: null, title: 'מסע בזרם הדם: הלב ומחזור הדם', type: 'webxr', url: 'builtin:heart', category: 'מדע', description: 'לב פועם, ריאות, עורקים, ורידים ותאי דם בזכוכית מגדלת, וחידון (כיתות ה-ו)'},
       {id: c.dig, school_id: null, title: 'מסע במערכת העיכול', type: 'webxr', url: 'builtin:digestion', category: 'מדע', description: 'עוקבים אחרי ביס מהפה ועד המעי הגס, לומדים על 7 איברים ופותרים חידון (כיתה ה)'},
@@ -513,7 +514,7 @@ function seed(){
         const mins = 4 + Math.random() * 18;
         S0.activity.push({id: ++aid, device_id: d.id, school_id: d.school_id, content_id: ct.id, title: ct.title,
           started_at: new Date(t).toISOString(), ended_at: new Date(t + mins * 60e3).toISOString()});
-        if (['builtin:geometry', 'builtin:solar', 'builtin:robot-parts', 'builtin:digestion', 'builtin:heart'].includes(ct.url)) {
+        if (['builtin:geometry', 'builtin:solar', 'builtin:robot-parts', 'builtin:digestion', 'builtin:heart', 'builtin:ride-safe'].includes(ct.url)) {
           const total = 4 + Math.floor(Math.random() * 4);
           S0.quiz.push({id: aid, device_id: d.id, school_id: d.school_id, content_id: ct.id, title: ct.title,
             correct: Math.max(1, total - Math.floor(Math.random() * 3)), total, created_at: new Date(t + mins * 60e3).toISOString()});
@@ -955,6 +956,175 @@ const QUIZ = [
 ];
 
 const solidSay = sd => `${sd.he}. ${sd.curved || `יש לו ${sd.f} פאות, ${sd.e} מקצועות ו-${sd.v} קודקודים`}. ${sd.info}`;
+/* ---------- "רוכבים בטוח": רכיבה ברחוב עירוני על אופניים או קורקינט, עם 8 מצבים שבהם עוצרים ומחליטים ----------
+   לפי חוזר משרד החינוך (אגף הבטיחות): קסדה, לא על המדרכה, לא נוסע נוסף, מעבר חצייה ברגל, ובחשכה פנסים ואפוד זוהר.
+   ילדים מתחת לגיל 16 רוכבים על אופניים/קורקינט רגילים. החשמליים מותרים רק מגיל 16 (בסוף זה מוסבר). */
+const RIDE = [
+  {z: -2, id: 'gear', title: 'לפני שיוצאים לדרך', q: 'מה חייבים לעשות לפני שעולים על הכלי?',
+    opts: ['לחבוש קסדה ולסגור את הרצועה', 'לשים כובע מצחייה נגד השמש', 'כלום, הדרך קצרה'],
+    ok: 'נכון! קסדה סגורה מגינה על הראש בנפילה. ברכיבה על כלים חשמליים היא חובה בחוק, בכל גיל.', bad: 'בנפילה, הראש הוא הדבר הכי חשוב להגן עליו. בלי קסדה סגורה, גם נפילה קטנה יכולה להיגמר בפגיעה קשה.'},
+  {z: -16, id: 'walk', title: 'מדרכה או כביש?', q: 'על המדרכה הולכים אנשים ועגלת תינוק. איפה רוכבים?',
+    opts: ['בשביל האופניים, או בצד ימין של הכביש', 'על המדרכה, שם בטוח יותר', 'באמצע הכביש'],
+    ok: 'נכון! המדרכה שייכת להולכי הרגל. רוכבים בשביל האופניים, ואם אין, בצד ימין של הכביש, קרוב לשפה.', bad: 'על המדרכה הולכי רגל, ילדים ועגלות לא מצפים לרוכב, ויכולים להיפגע. לכן אסור לרכוב עליה.'},
+  {z: -30, id: 'door', title: 'דלת שנפתחת', q: 'יש נהג במכונית שחונה לפניכם. מה עושים?',
+    opts: ['מאטים ומתרחקים מרחק של דלת פתוחה', 'עוברים צמוד ומהר', 'צופרים וממשיכים באותה מהירות'],
+    ok: 'נכון! נהג יכול לפתוח דלת בלי להסתכל. מרחק של דלת פתוחה שומר עליכם.', bad: 'ראיתם? הדלת נפתחה בדיוק מולכם. כשעוברים ליד מכונית חונה, מאטים ושומרים מרחק של דלת פתוחה.'},
+  {z: -44, id: 'cross', title: 'מעבר חצייה', q: 'רוצים לחצות את הכביש במעבר החצייה. איך?',
+    opts: ['יורדים מהכלי ומובילים אותו ביד', 'רוכבים מהר כשאין מכוניות', 'רוכבים לאט על המעבר'],
+    ok: 'נכון! במעבר חצייה הולכים ברגל ומובילים את הכלי ביד. נהגים מצפים לראות שם הולכי רגל, לא רוכבים.', bad: 'נהג שמתקרב למעבר מצפה להולך רגל איטי. רוכב מופיע פתאום ומהר, והנהג לא מספיק לעצור.'},
+  {z: -58, id: 'truck', title: 'משאית שפונה ימינה', q: 'הרמזור ירוק, והמשאית שלידכם מאותתת ימינה. מה עושים?',
+    opts: ['עוצרים ונותנים לה לפנות קודם', 'ממשיכים ישר, יש לי ירוק', 'עוקפים אותה מימין'],
+    ok: 'נכון! לנהג משאית יש שטח מת גדול, והוא לא רואה רוכב שצמוד אליו. נותנים לו לפנות קודם.', bad: 'נהג המשאית לא ראה אתכם. ליד משאית יש שטח מת, אזור שהנהג לא רואה במראות. אף פעם לא נשארים צמודים אליה.'},
+  {z: -72, id: 'friend', title: 'חבר מבקש טרמפ', q: 'חבר מבקש לעלות איתכם על הכלי. מה עונים?',
+    opts: ['לא, על הכלי עולה רוכב אחד בלבד', 'בסדר, אבל נרכב לאט', 'רק עד הפינה'],
+    ok: 'נכון! רוכב אחד בלבד. עם נוסף קשה לבלום ולשמור על שיווי משקל. על קורקינט חשמלי זה גם אסור בחוק.', bad: 'עם שני רוכבים הכלי כבד ולא יציב, הבלימה ארוכה יותר, ושניכם יכולים ליפול.'},
+  {z: -86, id: 'phone', title: 'הטלפון מצפצף', q: 'הטלפון מצפצף בכיס באמצע הרכיבה. מה עושים?',
+    opts: ['עוצרים בצד במקום בטוח, ורק אז בודקים', 'מציצים מהר תוך כדי רכיבה', 'שמים אוזניות ועונים'],
+    ok: 'נכון! הודעה יכולה לחכות. מבט של שנייה אחת בטלפון הוא כמה מטרים שרוכבים בעיניים עצומות.', bad: 'ברגע שהסתכלתם בטלפון לא ראיתם את הבור שבדרך. בזמן רכיבה העיניים על הדרך והאוזניים פתוחות.'},
+  {z: -100, id: 'night', title: 'מתחיל להחשיך', q: 'השמש שוקעת ומתחיל להיות חשוך. מה עושים?',
+    opts: ['מדליקים פנס ולובשים אפוד זוהר', 'ממשיכים, אני רואה מספיק', 'עוברים לרכוב על המדרכה'],
+    ok: 'נכון! בחושך הכי חשוב שיראו אתכם. פנס לבן מקדימה, פנס אדום מאחור ואפוד זוהר.', bad: 'אתם אולי רואים את הדרך, אבל הנהגים לא רואים אתכם. בחושך חובה פנסים ואפוד זוהר.'}
+];
+window.RIDE = RIDE;
+async function buildRideSafe(el){
+  registerHebrewText(); registerFace(); registerWorldFx(); registerGlb(); registerPolish();
+  try { await document.fonts?.load('700 40px Rubik'); } catch {}
+  const LX = 2.25, END = -114, M = 'assets/models/city/';
+  const glb = (f, x, z, size, ry = 0, fit = 'm', y = 0) => `<a-entity position="${x} ${y} ${z}" rotation="0 ${ry} 0"><a-entity rk-glb="src: ${M}${f}.glb; fit: ${fit}; size: ${size}"></a-entity></a-entity>`;                          // נתיב הרכיבה (שביל אופניים בצד ימין)
+  const bld = (x, z, w, h, d, c) => `<a-box position="${x} ${h / 2} ${z}" width="${w}" height="${h}" depth="${d}" material="color:${c}; roughness:0.9"></a-box>
+    ${Array.from({length: Math.floor(h / 3)}, (_, k) => `<a-plane position="${x + (x < 0 ? w / 2 + 0.01 : -w / 2 - 0.01)} ${2 + k * 3} ${z}" rotation="0 ${x < 0 ? 90 : -90} 0" width="${d * 0.8}" height="1.2" material="color:#9fd3ff; emissive:#3a6a9a; emissiveIntensity:0.25; roughness:0.2"></a-plane>`).join('')}`;
+  const cols = ['#e8d5b7', '#c9b79c', '#f2e8cf', '#d8c3a5', '#bfa98a', '#e4d6c0'];
+  const BL = ['a', 'b', 'c', 'd', 'e', 'f', 'j', 'l', 'n', 'o', 't', 'u'], CARS = ['sedan', 'taxi', 'suv', 'van', 'delivery', 'police'];
+  let city = '';
+  for (let z = 2, i = 0; z > END - 20; z -= 13, i++) {
+    city += glb('building-type-' + BL[i % 12], -10, z, 9, 90) + glb('building-type-' + BL[(i + 5) % 12], 10.5, z - 6, 9, -90);
+    city += glb('tree-large', 5.4, z - 3, 3.4, i * 40, 'h') + glb('tree-large', -5.4, z - 9, 3.2, i * 70, 'h');
+    city += `<a-entity position="-5.4 0 ${z - 2}"><a-cylinder radius="0.06" height="4.2" position="0 2.1 0" color="#555"></a-cylinder><a-sphere class="rk-lamp" radius="0.2" position="0 4.2 0" material="color:#fff6cc; emissive:#ffe38a; emissiveIntensity:0.2"></a-sphere></a-entity>`; }
+  // מכוניות חונות בצד ימין (בין שביל האופניים למדרכה) ותנועה בנתיב הנגדי
+  [-8, -22, -40, -64, -80, -94].forEach((z, k) => { city += glb(CARS[k % 6], 3.75, z, 4.3, 180); });
+  [0, 1, 2].forEach(k => { city += `<a-entity position="-1.6 0 ${END - 10 - k * 30}" animation="property: position; from: -1.6 0 ${END - 10}; to: -1.6 0 25; dur: ${26000 + k * 5000}; loop: true; easing: linear; delay: ${k * 8000}">${glb(CARS[(k + 2) % 6], 0, 0, 4.3, 0)}</a-entity>`; });
+  const car = (x, z, c, rot = 0, cls = '') => `<a-entity class="${cls}" position="${x} 0 ${z}" rotation="0 ${rot} 0">
+      <a-box position="0 0.55 0" width="1.8" height="0.7" depth="4" material="color:${c}; metalness:0.3; roughness:0.4"></a-box>
+      <a-box position="0 1.1 -0.2" width="1.6" height="0.55" depth="2.2" material="color:#9fd3ff; opacity:0.85; transparent:true"></a-box>
+      ${[[-0.85, 1.3], [0.85, 1.3], [-0.85, -1.3], [0.85, -1.3]].map(([a, b]) => `<a-cylinder rotation="0 0 90" radius="0.35" height="0.25" position="${a} 0.35 ${b}" color="#1a1a1a"></a-cylinder>`).join('')}</a-entity>`;
+  const person = (x, z, c, cls = '') => `<a-entity class="${cls}" position="${x} 0 ${z}" rotation="0 ${x > 0 ? -90 : 90} 0">
+      ${[-0.1, 0.1].map(lx => `<a-cylinder radius="0.075" height="0.85" position="${lx} 0.43 0" color="#2f3b52"></a-cylinder>`).join('')}
+      <a-cylinder radius="0.22" height="0.66" position="0 1.17 0" material="color:${c}; roughness:0.7"></a-cylinder><a-sphere radius="0.22" position="0 1.5 0" scale="1 0.45 1" color="${c}"></a-sphere>
+      ${[-0.29, 0.29].map(ax => `<a-cylinder radius="0.06" height="0.62" position="${ax} 1.15 0" rotation="0 0 ${ax > 0 ? -8 : 8}" color="${c}"></a-cylinder>`).join('')}
+      <a-sphere radius="0.16" position="0 1.75 0" color="#f1c27d"></a-sphere><a-sphere radius="0.165" position="0 1.8 -0.02" scale="1 0.7 1" color="#3e2723"></a-sphere></a-entity>`;
+  // סצנות לכל תחנה
+  const props = `
+    ${person(4.6, -15, '#e91e63', 'rs-walk')}${person(5.1, -18, '#3f51b5')}<a-box position="4.6 0.45 -16.4" width="0.5" height="0.5" depth="0.8" color="#90caf9"></a-box>
+    ${glb('sedan', 3.75, -33, 4.3, 180)}<a-entity id="rsDoor" position="${3.7 - 0.9} 0.6 ${-33 + 0.6}"><a-box position="0 0 -0.55" width="0.06" height="0.62" depth="1.1" color="#cfd8dc"></a-box><a-box position="0 0.45 -0.55" width="0.05" height="0.32" depth="0.9" material="color:#9fd3ff; opacity:0.8; transparent:true"></a-box></a-entity>
+    ${person(3.65, -32.6, '#455a64')}
+    ${Array.from({length: 7}, (_, k) => `<a-plane rotation="-90 0 0" position="${-3 + k} 0.02 -46" width="0.5" height="2.4" color="#f5f5f5"></a-plane>`).join('')}
+    ${person(-1.5, -46, '#ff9800', 'rs-ped')}${glb('suv', -1.6, -52, 4.5, 0)}
+    <a-entity position="4 0 -56.5"><a-cylinder radius="0.07" height="3" position="0 1.5 0" color="#333"></a-cylinder>
+      <a-box position="0 3.2 0" width="0.35" height="0.95" depth="0.25" color="#222"></a-box>
+      <a-sphere id="rsRed" radius="0.1" position="0 3.5 0.13" material="color:#400; emissive:#400"></a-sphere><a-sphere id="rsGreen" radius="0.1" position="0 2.9 0.13" material="color:#ff0; emissive:#0f0; emissiveIntensity:1"></a-sphere></a-entity>
+    <a-entity id="rsTruck" position="0.4 0 -59">${glb('truck', 0, 0, 6.5, 180)}
+      <a-sphere class="rs-blink" radius="0.14" position="1.25 0.9 -3.1" material="color:#ff9800; emissive:#ff9800; emissiveIntensity:1" animation="property: material.emissiveIntensity; from: 0; to: 1.4; dir: alternate; loop: true; dur: 400"></a-sphere>
+      <a-sphere class="rs-blink" radius="0.14" position="1.25 0.9 3.1" material="color:#ff9800; emissive:#ff9800; emissiveIntensity:1" animation="property: material.emissiveIntensity; from: 0; to: 1.4; dir: alternate; loop: true; dur: 400"></a-sphere></a-entity>
+    ${person(4.4, -72, '#8bc34a', 'rs-friend')}
+    <a-entity position="0 0 -100"><a-box position="${LX} 0.05 -6" width="0.5" height="0.12" depth="0.5" color="#5d4037"></a-box></a-entity>`;
+  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true" fog="type: linear; color: #bfe3ff; near: 30; far: 90" rk-shadows rk-polish>
+    <a-sky id="rsSky" color="#9ed4ff"></a-sky>
+    <a-entity id="rsAmb" light="type:hemisphere; color:#ffffff; groundColor:#8a7a60; intensity:0.85"></a-entity>
+    <a-entity id="rsSun" light="type:directional; intensity:0.9; castShadow:true" position="3 8 2"></a-entity>
+    <a-plane rotation="-90 0 0" position="0 0 ${END / 2}" width="60" height="${-END + 60}" color="#7a8a6a"></a-plane>
+    <a-plane rotation="-90 0 0" position="0 0.01 ${END / 2}" width="6" height="${-END + 60}" color="#3b3f45"></a-plane>
+    <a-plane rotation="-90 0 0" position="${LX} 0.015 ${END / 2}" width="1.5" height="${-END + 60}" color="#a33b32"></a-plane>
+    ${Array.from({length: 26}, (_, k) => `<a-plane rotation="-90 0 0" position="0 0.016 ${4 - k * 5}" width="0.15" height="2" color="#f5f5f5"></a-plane>`).join('')}
+    ${Array.from({length: 10}, (_, k) => `<a-entity position="${LX} 0.02 ${-8 - k * 12}" rotation="-90 0 0" he-text="value:🚲; width:0.7; height:0.7; size:200; bg:rgba(0,0,0,0)"></a-entity>`).join('')}
+    <a-box position="4.5 0.08 ${END / 2}" width="3" height="0.16" depth="${-END + 60}" color="#c9c3b6"></a-box>
+    <a-box position="-4.5 0.08 ${END / 2}" width="3" height="0.16" depth="${-END + 60}" color="#c9c3b6"></a-box>
+    ${city}${props}
+    <a-entity position="${LX} 0 ${END}"><a-box position="-1 1.3 0" width="0.12" height="2.6" depth="0.12" color="#ffc53d"></a-box><a-box position="1 1.3 0" width="0.12" height="2.6" depth="0.12" color="#ffc53d"></a-box>
+      <a-entity position="0 2.6 0" he-text="value:*🏁 סיום; width:2.1; height:0.4; size:90; bg:#ff7a1a; color:#1a0d00"></a-entity></a-entity>
+    <a-entity id="rkRig" position="${LX} 0 4">
+      <a-entity id="rsBike" position="0 0 0"></a-entity>
+      <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.45 0"></a-entity>
+      <a-entity id="rsPanel" position="0 1.55 -1.7" visible="false">
+        <a-entity class="rs-q" he-text="value:; width:1.9; height:0.52; size:60; bg:rgba(15,23,50,0.94); border:#ffc53d"></a-entity>
+        ${[0, 1, 2].map(k => `<a-entity class="clickable rs-o" data-o="${k}" position="0 ${-0.42 - k * 0.2} 0.02" he-text="value:; width:1.7; height:0.17; size:58; bg:#1e40af; color:#fff"
+          animation__e="property: scale; to: 1.05 1.05 1; startEvents: mouseenter; dur: 110" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 110"></a-entity>`).join('')}
+      </a-entity>
+      <a-entity id="rsHud" position="0 2.15 -2" he-text="value:⭐ 0 מתוך ${RIDE.length}; width:0.9; height:0.16; size:70; bg:rgba(10,15,30,0.8); color:#ffc53d"></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 8"></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 8"></a-entity>
+      <a-entity class="clickable" data-btn="exit" position="-0.75 0.75 -1.1" rotation="-35 20 0" he-text="value:✖ סיום; width:0.36; height:0.14; size:80; bg:rgba(239,68,68,0.95); color:#ffffff"></a-entity>
+    </a-entity>
+  </a-scene>`;
+  const sc = el.querySelector('a-scene'); await new Promise(r => sc.hasLoaded ? r() : sc.addEventListener('loaded', r, {once: true}));
+  const $e = q => el.querySelector(q), rig = $e('#rkRig').object3D, pan = $e('#rsPanel');
+  el.querySelector('[data-btn=exit]').addEventListener('click', () => { try { if (sc.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
+  // הכלי: כידון מול הרוכב (אופניים או קורקינט)
+  const bikeHtml = kind => kind === 'bike'
+    ? `<a-cylinder rotation="0 0 90" radius="0.022" height="0.62" position="0 1.0 -0.55" color="#222"></a-cylinder>
+       ${[-0.31, 0.31].map(x => `<a-cylinder rotation="0 0 90" radius="0.032" height="0.12" position="${x} 1.0 -0.55" color="#ff7a1a"></a-cylinder>`).join('')}
+       <a-cylinder radius="0.025" height="0.5" position="0 0.75 -0.62" rotation="-15 0 0" color="#1e88e5"></a-cylinder>
+       <a-torus radius="0.33" radius-tubular="0.03" position="0 0.35 -0.85" rotation="0 90 0" color="#111"></a-torus>
+       <a-box class="rs-light" position="0 0.88 -0.66" width="0.08" height="0.06" depth="0.06" material="color:#eee; emissive:#fff; emissiveIntensity:0"></a-box>`
+    : `<a-cylinder rotation="0 0 90" radius="0.022" height="0.5" position="0 0.98 -0.5" color="#222"></a-cylinder>
+       ${[-0.25, 0.25].map(x => `<a-cylinder rotation="0 0 90" radius="0.032" height="0.1" position="${x} 0.98 -0.5" color="#ff7a1a"></a-cylinder>`).join('')}
+       <a-cylinder radius="0.03" height="0.95" position="0 0.5 -0.55" rotation="-8 0 0" color="#26a69a"></a-cylinder>
+       <a-box position="0 0.08 -0.1" width="0.18" height="0.05" depth="0.85" color="#37474f"></a-box>
+       <a-cylinder rotation="0 0 90" radius="0.08" height="0.05" position="0 0.08 -0.55" color="#111"></a-cylinder><a-cylinder rotation="0 0 90" radius="0.08" height="0.05" position="0 0.08 0.32" color="#111"></a-cylinder>
+       <a-box class="rs-light" position="0 0.86 -0.58" width="0.08" height="0.06" depth="0.06" material="color:#eee; emissive:#fff; emissiveIntensity:0"></a-box>`;
+  const say = (t, sp) => { pan.querySelector('.rs-q').setAttribute('he-text', 'value', t); if (sp) try { RKX.speak(sp); } catch {} };
+  const opts = (list, cb) => { pan.querySelectorAll('.rs-o').forEach((o, k) => { const has = k < list.length; o.setAttribute('visible', has);
+      o.classList.toggle('clickable', has); o.setAttribute('he-text', {value: has ? list[k] : '', bg: '#1e40af'}); o.onclick = has ? () => cb(k, o) : null; }); };
+  ['click'].forEach(ev => pan.querySelectorAll('.rs-o').forEach(o => o.addEventListener(ev, () => o.onclick && o.onclick())));
+  pan.setAttribute('visible', true);
+  // 1. בחירת כלי
+  const kind = await new Promise(res => { say('*על מה רוכבים היום?|בחרו כלי, ויוצאים לסיבוב בעיר', 'על מה רוכבים היום? בחרו אופניים או קורקינט, ויוצאים לסיבוב בעיר.');
+    opts(['🚲 אופניים', '🛴 קורקינט'], k => res(k ? 'scooter' : 'bike')); });
+  $e('#rsBike').innerHTML = bikeHtml(kind); try { RKX.fx('select'); } catch {}
+  let stars = 0, step = 0; const tries = {};
+  const ride = (toZ) => new Promise(res => { pan.setAttribute('visible', false); const from = rig.position.z, t0 = performance.now(), dist = from - toZ, dur = Math.max(1500, dist / 2.4 * 1000);
+    const f = now => { const k = Math.min(1, (now - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      rig.position.z = from - dist * e; rig.position.y = Math.sin(now / 160) * 0.006; if (k < 1) requestAnimationFrame(f); else { rig.position.y = 0; res(); } }; requestAnimationFrame(f); });
+  const consequence = id => { try { RKX.fx('wrong'); } catch {}
+    const door = $e('#rsDoor'); if (id === 'door' && door) door.setAttribute('animation', 'property: rotation; from: 0 0 0; to: 0 -75 0; dur: 350; easing: easeOutQuad');
+    if (id === 'truck') $e('#rsTruck')?.setAttribute('animation', 'property: position; to: 3.2 0 -61; dur: 1400; easing: easeInOutQuad');
+    if (id === 'walk') $e('.rs-walk')?.setAttribute('animation', 'property: position; to: 5.4 0 -15; dur: 300; easing: easeOutQuad');
+    const fl = document.createElement('a-plane'); fl.setAttribute('position', '0 0 -0.3'); fl.setAttribute('width', 2); fl.setAttribute('height', 2);
+    fl.setAttribute('material', 'color:#ff1e1e; opacity:0.45; transparent:true; shader:flat; depthTest:false');
+    fl.setAttribute('animation', 'property: material.opacity; to: 0; dur: 700'); sc.camera.el.appendChild(fl); setTimeout(() => fl.remove(), 800); };
+  const reset = id => { if (id === 'door') $e('#rsDoor')?.setAttribute('animation', 'property: rotation; to: 0 0 0; dur: 300');
+    if (id === 'truck') $e('#rsTruck')?.setAttribute('animation', 'property: position; to: 0.6 0 -59; dur: 10');
+    if (id === 'walk') $e('.rs-walk')?.setAttribute('animation', 'property: position; to: 4.6 0 -15; dur: 300'); };
+  const ask = st => new Promise(res => { pan.setAttribute('visible', true);
+    const order = [0, 1, 2].sort(() => Math.random() - 0.5), list = order.map(i => st.opts[i]);
+    say(`*${st.title}|${st.q}`, `${st.title}. ${st.q}`);
+    opts(list, (k, o) => { const right = order[k] === 0;
+      if (right) { o.setAttribute('he-text', 'bg', '#16a34a'); if (!tries[st.id]) { stars++; try { RKX.fx('correct'); } catch {} } else try { RKX.fx('select'); } catch {}
+        $e('#rsHud').setAttribute('he-text', 'value', `⭐ ${stars} מתוך ${RIDE.length}`);
+        say(`*✅ ${st.title}|${st.ok}`, st.ok); opts(['ממשיכים לרכוב ▶'], () => { reset(st.id); res(); }); }
+      else { tries[st.id] = (tries[st.id] || 0) + 1; o.setAttribute('he-text', 'bg', '#dc2626'); consequence(st.id);
+        say(`*⚠️ אוי!|${st.bad}`, st.bad); opts(['נסו שוב ↺'], () => { reset(st.id); ask(st).then(res); }); } }); });
+  for (const st of RIDE) {
+    await ride(st.z + 1.2);
+    if (st.id === 'night') { const sky = $e('#rsSky'); sky.setAttribute('animation', 'property: color; to: #1b2140; dur: 2500');
+      $e('#rsSun').setAttribute('light', 'intensity', 0.15); $e('#rsAmb').setAttribute('light', 'intensity', 0.35); sc.setAttribute('fog', 'color', '#1b2140');
+      el.querySelectorAll('.rk-lamp').forEach(l => l.setAttribute('material', 'emissiveIntensity', 1.2)); }
+    if (st.id === 'phone') try { RKX.fx('select'); setTimeout(() => RKX.fx('select'), 250); } catch {}
+    if (st.id === 'cross') $e('.rs-ped')?.setAttribute('animation', 'property: position; to: 1.5 0 -46; dur: 4000; easing: linear');
+    await ask(st);
+    if (st.id === 'night') { el.querySelectorAll('.rs-light').forEach(l => l.setAttribute('material', 'emissiveIntensity', 1.5));
+      const v = document.createElement('a-entity'); v.setAttribute('position', '0 1.75 -0.9'); v.setAttribute('he-text', 'value:🦺 אפוד זוהר + 🔦 פנס; width:0.9; height:0.14; size:60; bg:rgba(255,197,61,0.95); color:#1a0d00');
+      $e('#rkRig').appendChild(v); }
+    step++;
+  }
+  await ride(END + 1);
+  const total = RIDE.length;
+  say(`*🏁 הגעתם בשלום!|ענית נכון בפעם הראשונה על ${stars} מתוך ${total}|💡 אופניים וקורקינט חשמליים: רק מגיל 16, עם קסדה`,
+      `הגעתם בשלום! עניתם נכון בפעם הראשונה על ${stars} מתוך ${total}. וזכרו: על אופניים וקורקינט חשמליים מותר לרכוב רק מגיל 16, ותמיד עם קסדה.`);
+  opts(['🔁 רוכבים שוב'], () => { document.dispatchEvent(new CustomEvent('rk-ride-again')); });
+  pan.setAttribute('visible', true);
+  document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: stars, total}}));
+  try { worldCelebrate(el, WORLD_EXP['builtin:ride-safe'], stars, total); } catch {}
+}
 async function buildGeometryLab(el){
   registerHebrewText();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
@@ -1574,6 +1744,9 @@ const isKnownBlocker = u => { try { const h = new URL(u).hostname.replace(/^www\
    שכבת חוויה משותפת לכל העולמות: פתיח, פסקול, צלילים, קריינות, חלקיקים, סיום
    ===================================================================== */
 const WORLD_EXP = {
+  'builtin:ride-safe': {theme: 'city', icon: '🛴', color: '#22c55e', title: 'רוכבים בטוח',
+    lines: ['קסדה על הראש…', 'ידיים על הכידון…', 'העיר מחכה לנו', 'יוצאים לרכוב!'],
+    welcome: 'ברוכים הבאים לעיר! רוכבים לאט, ובכל פעם שמשהו קורה בדרך, עוצרים ומחליטים מה הכי בטוח לעשות.', badge: 'רוכבים בטוחים', particles: 'dust'},
   'builtin:geometry': {theme: 'lab', icon: '🔷', color: '#ff7a1a', title: 'מעבדת הגופים',
     lines: ['ברוכים הבאים למעבדה הסודית', 'כאן הגופים ההנדסיים מרחפים באוויר', 'נספור יחד פאות, מקצועות וקודקודים', 'מוכנים? נכנסים!'],
     welcome: 'ברוכים הבאים למעבדת הגופים! כוונו אל אחד הגופים ולחצו עליו, כדי לגלות כמה פאות, מקצועות וקודקודים יש לו.', badge: 'אלופי הגופים', particles: 'shapes'},
@@ -2044,6 +2217,7 @@ function worldTexts(key){
     cfg.quiz.forEach(q => out.push(q[0])); if (cfg.tasks) out.push('נכון! קיבלתם כוכב', 'כל הכבוד! אספתם את כל הכוכבים. עכשיו לאתגר הסיום'); }
   (x.w?.locate || []).forEach(l => { out.push(l.q); if (l.done) out.push('נכון! ' + l.done); });
   if (key === 'builtin:geometry') { SOLIDS.forEach(sd => out.push(solidSay(sd))); QUIZ.forEach(q => out.push(q[0])); }
+  if (key === 'builtin:ride-safe') { out.push('על מה רוכבים היום? בחרו אופניים או קורקינט, ויוצאים לסיבוב בעיר.'); RIDE.forEach(st => out.push(`${st.title}. ${st.q}`, st.ok, st.bad)); }
   out.push(`כל הכבוד! סיימתם את החידון וזכיתם בתג: ${x.badge}`);
   return [...new Set(out)];
 }
@@ -3609,6 +3783,9 @@ async function renderContent(c, el, opts = {}){
     if (c.type === 'world' && c.world?.items?.length) {
       await loadAframe(); const key = 'world:' + (c.id || 'preview'); registerWorld(key, c.world);
       await playWorld(el, key, h => buildShowcase(h, WORLD_CFG[key], key));
+    } else if (c.type === 'webxr' && u === 'builtin:ride-safe') {
+      await loadAframe(); const go = () => playWorld(el, u, h => buildRideSafe(h));
+      document.addEventListener('rk-ride-again', go); await go();
     } else if (c.type === 'webxr' && u === 'builtin:geometry') {
       await loadAframe(); await playWorld(el, u, h => buildGeometryLab(h));
     } else if (c.type === 'webxr' && u === 'builtin:solar') {
@@ -5293,7 +5470,7 @@ async function startDevice(){
   // ---- מסך הבית במשקפת: כרטיסים גדולים עם תמונה, מקצועות עם סמלים, סינון לפי כיתה וחיפוש ----
   const SUBJ = {'מתמטיקה': ['🔢', '#f97316'], 'מדע': ['🔬', '#22c55e'], 'מדע וטכנולוגיה': ['🔬', '#22c55e'], 'גאוגרפיה ומולדת': ['🌍', '#0ea5e9'],
     'היסטוריה': ['🏛️', '#a16207'], 'תנ"ך ומורשת': ['📜', '#d97706'], 'אמנות': ['🎨', '#ec4899'], 'מוזיקה': ['🎵', '#8b5cf6'], 'אנגלית': ['🔤', '#3b82f6'],
-    'עברית ולשון': ['✍️', '#14b8a6'], 'ספרות': ['📚', '#6366f1'], 'רובוטיקה': ['🤖', '#ff7a1a'], 'רובוטיקה ותכנות': ['🤖', '#ff7a1a'], 'סיורים': ['🧭', '#10b981'], 'סרטונים': ['🎬', '#ef4444'], 'וידאו': ['🎬', '#ef4444'], 'כללי': ['✨', '#64748b']};
+    'עברית ולשון': ['✍️', '#14b8a6'], 'ספרות': ['📚', '#6366f1'], 'רובוטיקה': ['🤖', '#ff7a1a'], 'רובוטיקה ותכנות': ['🤖', '#ff7a1a'], 'סיורים': ['🧭', '#10b981'], 'זהירות בדרכים': ['🚦', '#22c55e'], 'סרטונים': ['🎬', '#ef4444'], 'וידאו': ['🎬', '#ef4444'], 'כללי': ['✨', '#64748b']};
   const subjOf = c => c.category || c.world?.subjects?.[0] || 'כללי', sIc = k => (SUBJ[k] || ['✨'])[0], sCol = k => (SUBJ[k] || [, '#64748b'])[1];
   const imgOf = c => c.thumbnail || (c.world?.items || []).map(x => x.img).find(Boolean) || '';
   const KIND = {world: '🥽 עולם VR', webxr: '🥽 עולם VR', image360: '🌄 תמונת 360', video360: '🎥 סרטון 360', video: '🎬 סרטון', web: '🌐 אתר', app: '📱 אפליקציה', lesson: '📖 שיעור'};
