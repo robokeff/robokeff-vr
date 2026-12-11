@@ -397,7 +397,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261211131446'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261211151646'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -4190,6 +4190,23 @@ function renderLanding(){
           ['⭐', 'נקודות על כל הצלחה', 'כל תשובה נכונה מקפיצה "+10 נקודות" עם זיקוקים מול העיניים, וסיום המשימות שווה בונוס. הילדים רוצים להמשיך.'],
           ['⏱', 'מותאם לגיל', 'שיעורי VR קצרים עם מגבלת זמן לכיתות הצעירות, והפסקות מובנות בין התחנות.']
         ].map(([ic, h, p]) => `<div><span class="ic">${ic}</span><h3>${h}</h3><p>${p}</p></div>`).join('')}</div>
+      </section>
+
+      <section class="sec" id="hardware">
+        <h2>משקפת שבנויה לתנועה, לא רק לצפייה</h2><p class="sub">VRKeff עובדת על משקפות Meta Quest. כך הן שונות ממשקפות VR חינוכיות בסיסיות.</p>
+        <div class="cmp-wrap"><table class="cmp"><thead><tr><th></th><th class="us">Meta Quest 3 / 3S עם VRKeff</th><th>משקפות VR חינוכיות בסיסיות (3DoF)</th></tr></thead><tbody>
+        ${[
+          ['מעקב תנועה', '6DoF: גם סיבוב ראש וגם תזוזה בחדר. הולכים, מתכופפים ומתקרבים לדגם', '3DoF: סיבוב ראש בלבד. מסתכלים סביב מנקודה קבועה'],
+          ['איך המשקפת יודעת איפה הילד', 'מצלמות מעקב מובנות במשקפת, בלי חיישנים חיצוניים', 'אין מעקב מיקום'],
+          ['בקרים', 'שני בקרים שהמשקפת עוקבת אחרי המיקום שלהם במרחב, עם רטט', 'בקר פשוט או שליטה במבט ובכפתור, בלי מעקב מיקום של היד'],
+          ['מעקב ידיים, בלי בקרים', '✓ צביטה לבחירה ולתפיסה', 'לרוב לא קיים'],
+          ['מציאות מעורבת', '✓ תמונת הכיתה האמיתית בצבע, והעולם מופיע בתוכה', 'לכל היותר מצלמה קדמית למציאות רבודה בסיסית'],
+          ['מעבד', 'Snapdragon XR2 Gen 2 ו-8GB זיכרון', 'לרוב מעבד מדור קודם'],
+          ['תצוגה', 'מסך נפרד לכל עין (ב-Quest 3: 2064×2208 פיקסלים לכל עין)', 'לרוב מסך אחד שמתחלק בין שתי העיניים'],
+          ['רכישה והחלפה', 'משקפת צרכנית שנמכרת בחנויות רבות', 'לרוב נקנית רק מהספק']
+        ].map(([f, us, them]) => `<tr><td>${f}</td><td class="us">${us}</td><td>${them}</td></tr>`).join('')}
+        </tbody></table></div>
+        <p class="muted" style="font-size:13px;margin-top:10px">ההשוואה היא לקטגוריה של משקפות 3DoF, לפי מפרטים פומביים של יצרנים, נכון לדצמבר 2026. יש יצרנים שמציעים גם דגמים מתקדמים יותר עם 6DoF. המפרט המלא בעמודת VRKeff הוא של Quest 3 ו-3S. גם Quest 2 תומכת ב-6DoF ובמעקב ידיים, אבל בלי מציאות מעורבת בצבע. Meta Quest הוא סימן מסחרי של Meta Platforms, ו-VRKeff אינה קשורה ל-Meta.</p>
       </section>
 
       <section class="sec" id="compare">
