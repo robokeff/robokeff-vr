@@ -57,6 +57,7 @@ class MainActivity : Activity() {
         setContentView(buildUi())
         web.loadUrl(Config.START_URL)
         AppInventory.report(this)
+        Guard.start(this)
         // עדכון עצמי: בדיקה בהפעלה ואחר כך כל 3 שעות
         Updater.onStatus = { msg -> runOnUiThread { versionLabel.text = msg } }
         Updater.check(this)
@@ -354,6 +355,7 @@ class MainActivity : Activity() {
 
     private fun unlock() {
         unlockedForTesting = true
+        Guard.pause(30) // קוד המנהל משחרר גם את נעילת האפליקציות ל-30 דקות
         if (isInLockTask()) try { stopLockTask() } catch (e: Exception) { Log.e(TAG, "stopLockTask failed", e) }
         updateStatus()
         Toast.makeText(this, "הנעילה שוחררה עד שהאפליקציה תופעל מחדש", Toast.LENGTH_LONG).show()

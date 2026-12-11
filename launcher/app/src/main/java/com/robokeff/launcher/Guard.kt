@@ -1,0 +1,76 @@
+package com.robokeff.launcher
+
+import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.HandlerThread
+import android.os.Looper
+import android.util.Log
+import android.widget.Toast
+
+/**
+ * שומר האפליקציות: כשהמנהל מפעיל "נעילת אפליקציות" למשקפת, כל אפליקציה שלא אושרה
+ * נסגרת תוך 2-3 שניות והתלמיד חוזר למסך התכנים של VRKeff. עובד בלי מנוי של Meta.
+ * צריך פעם אחת (בנוסף ל-GET_USAGE_STATS): adb shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow
+ */
+object Guard {
+    private const val P = "rk_guard"
+    /** רכיבי מערכת שאסור לחסום (מסך הבית של Meta, גבולות, מקלדת, מסך נעילה) */
+    private val SYSTEM = setOf(
+        "com.oculus.vrshell", "com.oculus.systemux", "com.oculus.systemui", "com.android.systemui",
+        "com.oculus.guardian", "com.oculus.os.vrlockscreen", "com.oculus.vrguardianservice",
+        "com.oculus.os.voidactivity", "com.android.packageinstaller", "com.google.android.packageinstaller",
+        "com.oculus.browser" // התכנים של VRKeff נפתחים בדפדפן
+    )
+    private var th: HandlerThread? = null
+    private var h: Handler? = null
+    @Volatile var pausedUntil = 0L
+    private var lastKick = 0L
+
+    fun set(ctx: Context, on: Boolean, pkgs: Collection<String>) {
+        ctx.getSharedPreferences(P, 0).edit().putBoolean("on", on).putStringSet("pkgs", pkgs.toSet()).apply()
+        if (on) start(ctx)
+    }
+
+    fun isOn(ctx: Context) = ctx.getSharedPreferences(P, 0).getBoolean("on", false)
+
+    /** שחרור זמני עם קוד המנהל (למשל כדי להיכנס להגדרות) */
+    fun pause(minutes: Int) { pausedUntil = System.currentTimeMillis() + minutes * 60_000L }
+
+    fun start(ctx: Context) {
+        if (th != null || !isOn(ctx)) return
+        val app = ctx.applicationContext
+        th = HandlerThread("rk-guard").also { it.start() }
+        h = Handler(th!!.looper)
+        h!!.post(object : Runnable {
+            override fun run() {
+                try { tick(app) } catch (e: Exception) { Log.w(TAG, "guard", e) }
+                h?.postDelayed(this, 2_000L)
+            }
+        })
+    }
+
+    private fun tick(ctx: Context) {
+        val sp = ctx.getSharedPreferences(P, 0)
+        if (!sp.getBoolean("on", false) || System.currentTimeMillis() < pausedUntil) return
+        val pkg = FgReporter.foreground(ctx) ?: return
+        if (pkg == ctx.packageName || pkg in SYSTEM) return
+        if (pkg in (sp.getStringSet("pkgs", emptySet()) ?: emptySet())) return
+        // רק אפליקציות שמשתמש יכול לפתוח (שירותי מערכת בלי אייקון לא נחסמים)
+        if (ctx.packageManager.getLaunchIntentForPackage(pkg) == null) return
+        val now = System.currentTimeMillis()
+        if (now - lastKick < 1_500L) return
+        lastKick = now
+        Log.i(TAG, "Guard: blocked $pkg")
+        val i = Intent(ctx, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+            .putExtra("rk_blocked", pkg)
+        Handler(Looper.getMainLooper()).post {
+            try {
+                ctx.startActivity(i)
+                Toast.makeText(ctx, "🚫 האפליקציה הזו לא מאושרת בכיתה", Toast.LENGTH_LONG).show()
+            } catch (e: Exception) { Log.e(TAG, "guard kick failed", e) }
+        }
+        FgReporter.reportBlocked(ctx, pkg)
+    }
+}

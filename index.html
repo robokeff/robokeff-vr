@@ -397,7 +397,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261211130458'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261211130856'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -569,7 +569,7 @@ function makeDemoApi(){
   const deviceView = d => {
     const sc = S().schools.find(s => s.id === d.school_id);
     return {
-      device: {id: d.id, name: d.name, classroom: d.classroom, locked: d.locked, kiosk_pin: d.kiosk_pin, session_minutes: d.session_minutes || null},
+      device: {id: d.id, name: d.name, classroom: d.classroom, locked: d.locked, kiosk_pin: d.kiosk_pin, session_minutes: d.session_minutes || null, app_guard: !!d.app_guard},
       school: sc ? {id: sc.id, name: sc.name} : null,
       content: [...effAllowed(d.school_id)].map(id => S().content.find(c => c.id === id)).filter(Boolean)
         .sort((a, b) => (a.category || 'ת').localeCompare(b.category || 'ת', 'he') || a.title.localeCompare(b.title, 'he')),
@@ -4894,7 +4894,7 @@ function devCard(d){
       : on && outApp(d) ? `<span style="color:var(--warn,#ffb020)" title="התלמיד יצא מ-VRKeff">📱 באפליקציה: <b>${esc(d.fg_label || d.fg_pkg)}</b></span>`
       : on ? (d.current_title ? '▶ ' + esc(d.current_title) : '<span class="muted">מסך הבית</span>') : '<span class="muted">לא מחוברת</span>'}</div>
     <div class="st"><span><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : (d.last_seen ? 'נראתה ' + ago(d.last_seen) : 'מעולם לא התחברה')}</span>
-      ${d.battery != null ? `<span>🔋 ${d.battery}%</span>` : ''}${d.locked ? '<span>🔒 נעולה</span>' : ''}${d.session_minutes ? `<span title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.last_quiz ? `<span title="תוצאת החידון האחרון">🏆 ${esc(d.last_quiz)}</span>` : ''}</div></label>`;
+      ${d.battery != null ? `<span>🔋 ${d.battery}%</span>` : ''}${d.locked ? '<span>🔒 נעולה</span>' : ''}${d.app_guard ? '<span title="רק אפליקציות מאושרות">🛡️ אפליקציות נעולות</span>' : ''}${d.session_minutes ? `<span title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.last_quiz ? `<span title="תוצאת החידון האחרון">🏆 ${esc(d.last_quiz)}</span>` : ''}</div></label>`;
 }
 function ago(iso){
   const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
@@ -4936,12 +4936,13 @@ function renderDevices(m){
       <span class="muted" style="font-size:13px">כתובת הנגן:</span><code dir="ltr" style="background:#0c1220;padding:6px 10px;border-radius:8px;font-size:13px">${esc(playerURL())}</code>
       <button class="btn sm" id="cpurl">📋 העתקה</button>
       <button class="btn" id="bulktime" ${st.dsel.size ? '' : 'disabled'}>⏱ הגבלת זמן לנבחרות</button>
+      <button class="btn" id="bulkguard" ${st.dsel.size ? '' : 'disabled'}>🛡️ נעילת אפליקציות לנבחרות</button>
       <button class="btn danger" id="bulkdel" ${st.dsel.size ? '' : 'disabled'}>🗑 מחיקת נבחרות (${st.dsel.size})</button>
       <button class="btn" id="howto">📲 התקנה וחיבור משקפת</button>
       <button class="btn" id="dummy" ${st.data.schools.length ? '' : 'disabled'}>🧪 משקפת דמה לבדיקה</button>
       <button class="btn primary" id="add" ${st.data.schools.length ? '' : 'disabled'}>+ הוספת משקפות</button></div>
     ${devs.length ? `<table><thead><tr><th style="width:36px"><input type="checkbox" id="dall" style="width:18px;height:18px;accent-color:var(--brand)" ${devs.length && devs.every(d => st.dsel.has(d.id)) ? 'checked' : ''}></th><th>שם</th><th>מס׳ סידורי</th><th>כיתה</th>${isSuper() ? '<th>בית ספר</th>' : ''}<th>מצב</th><th>PIN מורה</th><th></th></tr></thead><tbody>
-    ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><b>${esc(d.name)}</b>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}${d.session_minutes ? ` <span class="chip" title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
+    ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><b>${esc(d.name)}</b>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}${d.session_minutes ? ` <span class="chip" title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.app_guard ? ' <span class="chip" title="נעילת אפליקציות פעילה">🛡️</span>' : ''}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
       <td>${!d.device_token ? `<span class="chip brand">קוד צימוד: ${esc(d.pairing_code)}</span>
         <a class="btn sm" href="${playerTestHref(esc(d.pairing_code))}" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px" title="פותח את נגן המשקפת בלשונית חדשה ומתחבר עם הקוד">▶ בדיקת קוד</a>` : `<span class="dot ${isOnline(d) ? 'on' : ''}"></span>${isOnline(d) ? 'מחוברת' : 'מצומדת, לא מחוברת'}`}</td>
       <td dir="ltr" style="text-align:right">${esc(d.kiosk_pin)}</td>
@@ -4953,6 +4954,11 @@ function renderDevices(m){
   st.dsel = new Set([...st.dsel].filter(id => devs.some(d => d.id === id)));
   const dall = $('#dall', m); if (dall) dall.onchange = () => { st.dsel = dall.checked ? new Set(devs.map(d => d.id)) : new Set(); renderMain(); };
   m.querySelectorAll('[data-ds]').forEach(cb => cb.onchange = () => { cb.checked ? st.dsel.add(cb.dataset.ds) : st.dsel.delete(cb.dataset.ds); renderMain(); });
+  $('#bulkguard', m).onclick = () => {
+    const ids = [...st.dsel]; if (!ids.length) return;
+    modal({title: `נעילת אפליקציות ל-${ids.length} משקפות`, okText: 'שמור', body: GUARD_HELP + `<select name="g"><option value="1">🛡️ להפעיל: רק תכנים ואפליקציות שאישרתי</option><option value="0">לכבות</option></select>`,
+      onOk: async f => { const v = f.g === '1'; for (const id of ids) await api.updateDevice(id, {app_guard: v}); await refresh(); toast(v ? `הנעילה הופעלה ב-${ids.length} משקפות` : 'הנעילה כובתה'); }});
+  };
   $('#bulktime', m).onclick = () => {
     const ids = [...st.dsel]; if (!ids.length) return;
     modal({title: `הגבלת זמן רצוף ל-${ids.length} משקפות`, okText: 'שמור',
@@ -4997,10 +5003,12 @@ function deviceForm(d){
       <p class="muted" style="font-size:12px;margin:4px 0">נמצא במשקפת: הגדרות ← מערכת ← מידע (About), או באפליקציית Meta Horizon בטלפון ← מכשירים.</p>` : ''}
       <label class="f">⏱ הגבלת זמן רצוף (דקות)</label><select name="session_minutes">${[[0,'ללא הגבלה'],[10,'10 דקות'],[15,'15 דקות (מומלץ לצעירים)'],[20,'20 דקות'],[30,'30 דקות'],[45,'45 דקות']].map(([v,t]) => `<option value="${v}" ${(+(d?.session_minutes || 0)) === v ? 'selected' : ''}>${t}</option>`).join('')}</select>
       <p class="muted" style="font-size:12px;margin:4px 0">כשהזמן נגמר התוכן נסגר והמשקפת עוברת להפסקה של 5 דקות. המורה יכול לדלג עם ה-PIN.</p>
-      <label class="f">PIN מורה (יציאה מנעילה במשקפת)</label><input name="kiosk_pin" inputmode="numeric" pattern="[0-9]{4,8}" value="${esc(d?.kiosk_pin || '')}" placeholder="ריק = קוד ברירת המחדל של המערכת">`,
+      <label class="f">PIN מורה (יציאה מנעילה במשקפת)</label><input name="kiosk_pin" inputmode="numeric" pattern="[0-9]{4,8}" value="${esc(d?.kiosk_pin || '')}" placeholder="ריק = קוד ברירת המחדל של המערכת">
+      <label class="f">🛡️ נעילת אפליקציות</label><select name="app_guard"><option value="0" ${d?.app_guard ? '' : 'selected'}>כבויה: התלמיד יכול לפתוח כל אפליקציה</option><option value="1" ${d?.app_guard ? 'selected' : ''}>פעילה: רק תכנים ואפליקציות שאישרתי</option></select>
+      <p class="muted" style="font-size:12px;margin:4px 0">כל אפליקציה אחרת (חנות, משחקים, הגדרות, יוטיוב) נסגרת תוך 2-3 שניות והתלמיד חוזר ל-VRKeff. ניסיון כזה מופיע בבקרה החיה.</p>`,
     onOk: async f => {
       const school_id = isSuper() ? f.school_id : st.me.school_id;
-      const pin = {...(f.kiosk_pin ? {kiosk_pin: f.kiosk_pin} : {}), session_minutes: +f.session_minutes || null};
+      const pin = {...(f.kiosk_pin ? {kiosk_pin: f.kiosk_pin} : {}), session_minutes: +f.session_minutes || null, app_guard: f.app_guard === '1'};
       if (d) { await api.updateDevice(d.id, {name: f.name, classroom: f.classroom, ...pin, school_id, serial: (f.serial || '').trim() || null}); await refresh(); return; }
       const n = Math.max(1, Math.min(60, +f.count || 1)); const codes = [];
       for (let i = 1; i <= n; i++) {
@@ -5398,6 +5406,7 @@ function userForm(u){
 /* =====================================================================
    נגן קיוסק למשקפת
    ===================================================================== */
+const GUARD_HELP = `<p class="muted" style="font-size:14px;line-height:1.6">במשקפות עם התוכנה של רובוכיף (גרסה 1.13 ומעלה): רק התכנים והאפליקציות שאישרת לבית הספר יכולים לרוץ. כל אפליקציה אחרת נסגרת תוך 2-3 שניות, התלמיד חוזר ל-VRKeff, והניסיון מופיע בבקרה החיה. קוד המנהל במשקפת משחרר את הנעילה ל-30 דקות.</p>`;
 async function startDevice(){
   api = DEMO ? makeDemoApi() : await makeSupabaseApi();
   // משקפת דמה (נפתחת עם קוד בכתובת) שומרת את החיבור רק בלשונית שלה, כדי שכמה דמה יעבדו במקביל
@@ -5647,6 +5656,12 @@ async function startDevice(){
         try { window.RoboKeffNative.startReport(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, P.token); } catch {} }
       if (!P.appsSent && window.RoboKeffNative?.listApps) { P.appsSent = true;
         try { const apps = JSON.parse(window.RoboKeffNative.listApps() || '[]'); api.deviceApps(P.token, apps).catch(() => {}); } catch {} }
+      // נעילת אפליקציות: רק האפליקציות שאושרו לבית הספר יכולות לרוץ במשקפת
+      if (window.RoboKeffNative?.setGuard) {
+        const pk = r.content.filter(c => c.type === 'app').map(c => String(c.url || '').replace(/^app:/, '').trim()).filter(Boolean);
+        const gk = JSON.stringify([!!r.device.app_guard, pk]);
+        if (gk !== P.guardKey) { P.guardKey = gk; try { window.RoboKeffNative.setGuard(!!r.device.app_guard, JSON.stringify(pk)); } catch {} }
+      }
       const key = JSON.stringify(r.content.map(c => [c.id, c.title, c.url, c.type]));
       const contentChanged = key !== P.contentKey; P.content = r.content; P.contentKey = key;
       // תוכן שהוסר מהאישור נסגר מיד

@@ -20,6 +20,7 @@ import android.util.Log
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        Guard.start(context)
         Log.i(TAG, "Boot event: ${intent.action}")
         val app = context.applicationContext
         try { Kiosk.applyPolicies(app) } catch (e: Exception) { Log.w(TAG, "applyPolicies failed", e) }

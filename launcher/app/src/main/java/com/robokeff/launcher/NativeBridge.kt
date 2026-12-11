@@ -64,6 +64,14 @@ class NativeBridge(private val act: Activity) {
         return try { FgReporter.foreground(act) != null } catch (e: Exception) { false }
     }
 
+    /** נעילת אפליקציות: on + רשימת החבילות המאושרות (JSON) */
+    @JavascriptInterface
+    fun setGuard(on: Boolean, pkgsJson: String): Boolean {
+        val arr = try { org.json.JSONArray(pkgsJson) } catch (e: Exception) { org.json.JSONArray() }
+        Guard.set(act, on, (0 until arr.length()).map { arr.optString(it) }.filter { it.isNotBlank() })
+        return true
+    }
+
     @JavascriptInterface
     fun isInstalled(pkg: String): Boolean =
         act.packageManager.getLaunchIntentForPackage(pkg) != null

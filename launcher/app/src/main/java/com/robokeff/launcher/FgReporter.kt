@@ -46,18 +46,31 @@ object FgReporter {
         return pkg
     }
 
+    /** דיווח ללוח הניהול שתלמיד ניסה לפתוח אפליקציה לא מאושרת */
+    fun reportBlocked(ctx: Context, pkg: String) {
+        if (url.isBlank()) return
+        h?.post { try { send(ctx, pkg, "🚫 ניסה לפתוח: " + label(ctx, pkg)) } catch (e: Exception) { Log.w(TAG, "blocked", e) } }
+    }
+
+    private fun label(ctx: Context, pkg: String) = try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+
     private fun tick(ctx: Context) {
         val pkg = foreground(ctx) ?: return
         val now = System.currentTimeMillis()
         if (pkg == lastPkg && now - lastSent < 60_000L) return
-        val label = try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+        if (send(ctx, pkg, label(ctx, pkg))) { lastPkg = pkg; lastSent = now }
+    }
+
+    private fun send(ctx: Context, pkg: String, label: String): Boolean {
         val body = JSONObject().put("p_token", token).put("p_pkg", pkg).put("p_label", label).toString()
         val c = URL("$url/rest/v1/rpc/vr_device_fg").openConnection() as HttpURLConnection
         try {
             c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 10_000; c.readTimeout = 10_000
             c.setRequestProperty("apikey", key); c.setRequestProperty("Authorization", "Bearer $key"); c.setRequestProperty("Content-Type", "application/json")
             c.outputStream.use { it.write(body.toByteArray()) }
-            if (c.responseCode in 200..299) { lastPkg = pkg; lastSent = now } else Log.w(TAG, "rpc ${c.responseCode}")
+            val ok = c.responseCode in 200..299
+            if (!ok) Log.w(TAG, "rpc ${c.responseCode}")
+            return ok
         } finally { c.disconnect() }
     }
 }
