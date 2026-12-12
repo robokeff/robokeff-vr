@@ -397,7 +397,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261211151646'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261212211238'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -990,6 +990,9 @@ async function buildRideSafe(el){
   registerHebrewText(); registerFace(); registerWorldFx(); registerGlb(); registerPolish(); registerGfx(); registerSky(); registerXR();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   const LX = 2.25, END = -114, M = 'assets/models/city/';
+  // פונקציות שרצות בכל פריים של הסצנה. requestAnimationFrame של החלון לא רץ בתוך VR, ולכן כל התנועה עוברת לכאן
+  if (!AFRAME.components['rk-fn']) AFRAME.registerComponent('rk-fn', {init(){ this.fns = new Set(); },
+    tick(t, dt){ const d = Math.min(dt || 16, 50); this.fns.forEach(f => { try { f(t, d); } catch (e) { console.warn(e); } }); }});
   const gq = (k, x, z, s, ry = 0) => `<a-entity position="${x} 0 ${z}" rotation="0 ${ry} 0"><a-entity rk-glb="src: assets/models/${k}.glb; fit: h; size: ${s}"></a-entity></a-entity>`;
   // סמל אופניים לבן על שביל האופניים (צבוע על הכביש)
   const bikeMark = z => `<a-entity position="${LX} 0.022 ${z}" rotation="-90 0 0">
@@ -1012,7 +1015,8 @@ async function buildRideSafe(el){
     city += gq('bush', 6.6, z - 7, 0.7, i * 50) + gq('bush', -6.6, z - 1, 0.6, i * 30) + (i % 2 ? gq('flower', 6.3, z - 11, 0.35) : ''); }
   // מכוניות חונות בצד ימין (בין שביל האופניים למדרכה) ותנועה בנתיב הנגדי
   [-8, -22, -40, -64, -80, -94].forEach((z, k) => { city += glb(CARS[k % 6], 3.75, z, 4.3, 180); });
-  [0, 1, 2].forEach(k => { city += `<a-entity position="-1.6 0 ${END - 10 - k * 30}" animation="property: position; from: -1.6 0 ${END - 10}; to: -1.6 0 25; dur: ${26000 + k * 5000}; loop: true; easing: linear; delay: ${k * 8000}">${glb(CARS[(k + 2) % 6], 0, 0, 4.3, 0)}</a-entity>`; });
+  // תנועה בנתיב הנגדי: המכוניות זזות בלולאה (בקוד, כדי שיעבדו גם בתוך VR) ועוצרות לפני מעבר החצייה כשהולך רגל חוצה
+  [0, 1, 2].forEach(k => { city += `<a-entity class="rs-car" data-speed="${5.2 - k * 0.6}" position="-1.6 0 ${-20 - k * 38}">${glb(CARS[(k + 2) % 6], 0, 0, 4.3, 0)}</a-entity>`; });
   const car = (x, z, c, rot = 0, cls = '') => `<a-entity class="${cls}" position="${x} 0 ${z}" rotation="0 ${rot} 0">
       <a-box position="0 0.55 0" width="1.8" height="0.7" depth="4" material="color:${c}; metalness:0.3; roughness:0.4"></a-box>
       <a-box position="0 1.1 -0.2" width="1.6" height="0.55" depth="2.2" material="color:#9fd3ff; opacity:0.85; transparent:true"></a-box>
@@ -1028,7 +1032,7 @@ async function buildRideSafe(el){
     ${glb('sedan', 3.75, -33, 4.3, 180)}<a-entity id="rsDoor" position="${3.7 - 0.9} 0.6 ${-33 + 0.6}"><a-box position="0 0 -0.55" width="0.06" height="0.62" depth="1.1" color="#cfd8dc"></a-box><a-box position="0 0.45 -0.55" width="0.05" height="0.32" depth="0.9" material="color:#9fd3ff; opacity:0.8; transparent:true"></a-box></a-entity>
     ${person(3.65, -32.6, '#455a64')}
     ${Array.from({length: 7}, (_, k) => `<a-plane rotation="-90 0 0" position="${-3 + k} 0.02 -46" width="0.5" height="2.4" color="#f5f5f5"></a-plane>`).join('')}
-    ${person(-1.5, -46, '#ff9800', 'rs-ped')}${glb('suv', -1.6, -52, 4.5, 0)}
+    ${person(-4.3, -46, '#ff9800', 'rs-ped')}
     <a-entity position="3.25 0 -56.5" rotation="0 180 0">${gq('trafficlight', 0, 0, 2.6)}</a-entity>
     <a-entity position="3.25 0 -56.5"><a-sphere id="rsRed" radius="0.07" position="0 2.95 -0.18" material="color:#400; emissive:#400"></a-sphere><a-sphere id="rsGreen" radius="0.07" position="0 2.55 -0.18" material="color:#3f3; emissive:#0f0; emissiveIntensity:1.4"></a-sphere></a-entity>
     <a-entity id="rsTruck" position="-0.15 0 -59.5">${glb('truck', 0, 0, 6.5, 180)}
@@ -1039,7 +1043,7 @@ async function buildRideSafe(el){
   const LEN = -END + 60;
   el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor" rk-xr
       rk-env="src: assets/env/park.png; intensity: 0.85" cursor="rayOrigin: mouse" raycaster="objects: .clickable"
-      renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.1" fog="type: linear; color: #cfe8ff; near: 35; far: 110" rk-shadows rk-polish>
+      renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.1" fog="type: linear; color: #cfe8ff; near: 35; far: 110" rk-shadows rk-polish rk-fn>
     <a-sky id="rsSky" color="#9ed4ff" material="fog:false" rk-sky="top: #3d8fe0; mid: #b9defc; bottom: #dfeefa"></a-sky>
     <a-sphere radius="6" position="60 70 -160" material="color:#fff7d6; shader:flat; fog:false"></a-sphere>
     <a-entity id="rsClouds">${cloud(-30, 34, -70, 3)}${cloud(25, 40, -110, 4)}${cloud(-10, 45, -160, 5)}${cloud(40, 30, -30, 2.5)}${cloud(-45, 38, 10, 3.5)}</a-entity>
@@ -1058,7 +1062,9 @@ async function buildRideSafe(el){
       <a-entity position="0 2.6 0" he-text="value:*🏁 סיום; width:2.1; height:0.4; size:90; bg:#ff7a1a; color:#1a0d00"></a-entity></a-entity>
     <a-entity id="rkRig" position="${LX} 0 4">
       <a-entity id="rsBike" position="0 0 0"></a-entity>
-      <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.45 0"></a-entity>
+      <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.45 0">
+        <a-ring id="rkGaze" position="0 0 -1.4" radius-inner="0.012" radius-outer="0.022" visible="false" material="shader:flat; color:#ffffff; depthTest:false; transparent:true; opacity:0.9" render-order="998"></a-ring></a-entity>
+      <a-entity hand-tracking-controls="hand: left; modelColor: #f2c9a0"></a-entity><a-entity hand-tracking-controls="hand: right; modelColor: #f2c9a0"></a-entity>
       <a-entity id="rsPanel" position="0 1.55 -1.7" visible="false">
         <a-entity class="rs-q" he-text="value:; width:1.9; height:0.62; size:60; bg:rgba(15,23,50,0.94); border:#ffc53d"></a-entity>
         ${[0, 1, 2].map(k => `<a-entity class="clickable rs-o" data-o="${k}" position="0 ${-0.47 - k * 0.2} 0.02" he-text="value:; width:1.7; height:0.17; size:58; bg:#1e40af; color:#fff"
@@ -1074,18 +1080,47 @@ async function buildRideSafe(el){
   const $e = q => el.querySelector(q), rig = $e('#rkRig').object3D, pan = $e('#rsPanel');
   el.querySelector('[data-btn=exit]').addEventListener('click', () => { try { if (sc.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
   // הכלי: כידון מול הרוכב (אופניים או קורקינט)
-  const bikeHtml = kind => kind === 'bike'
-    ? `<a-cylinder rotation="0 0 90" radius="0.022" height="0.62" position="0 1.0 -0.55" color="#222"></a-cylinder>
-       ${[-0.31, 0.31].map(x => `<a-cylinder rotation="0 0 90" radius="0.032" height="0.12" position="${x} 1.0 -0.55" color="#ff7a1a"></a-cylinder>`).join('')}
-       <a-cylinder radius="0.025" height="0.5" position="0 0.75 -0.62" rotation="-15 0 0" color="#1e88e5"></a-cylinder>
-       <a-torus radius="0.33" radius-tubular="0.03" position="0 0.35 -0.85" rotation="0 90 0" color="#111"></a-torus>
-       <a-box class="rs-light" position="0 0.88 -0.66" width="0.08" height="0.06" depth="0.06" material="color:#eee; emissive:#fff; emissiveIntensity:0"></a-box>`
-    : `<a-cylinder rotation="0 0 90" radius="0.022" height="0.5" position="0 0.98 -0.5" color="#222"></a-cylinder>
-       ${[-0.25, 0.25].map(x => `<a-cylinder rotation="0 0 90" radius="0.032" height="0.1" position="${x} 0.98 -0.5" color="#ff7a1a"></a-cylinder>`).join('')}
-       <a-cylinder radius="0.03" height="0.95" position="0 0.5 -0.55" rotation="-8 0 0" color="#26a69a"></a-cylinder>
-       <a-box position="0 0.08 -0.1" width="0.18" height="0.05" depth="0.85" color="#37474f"></a-box>
-       <a-cylinder rotation="0 0 90" radius="0.08" height="0.05" position="0 0.08 -0.55" color="#111"></a-cylinder><a-cylinder rotation="0 0 90" radius="0.08" height="0.05" position="0 0.08 0.32" color="#111"></a-cylinder>
-       <a-box class="rs-light" position="0 0.86 -0.58" width="0.08" height="0.06" depth="0.06" material="color:#eee; emissive:#fff; emissiveIntensity:0"></a-box>`;
+  // הכלי מנקודת המבט של הרוכב: כידון, מוט היגוי, גלגל קדמי עם חישורים, שלדה, דוושות ונעליים
+  const rod = (a, b, r, mat) => { const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length(), m = A.clone().add(B).multiplyScalar(0.5);
+    const e = new THREE.Euler().setFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), 'YXZ'), D = 180 / Math.PI;
+    return `<a-cylinder radius="${r}" height="${L.toFixed(3)}" segments-radial="10" position="${m.x.toFixed(3)} ${m.y.toFixed(3)} ${m.z.toFixed(3)}" rotation="${(e.x * D).toFixed(1)} ${(e.y * D).toFixed(1)} ${(e.z * D).toFixed(1)}" material="${mat}"></a-cylinder>`; };
+  const METAL = 'color:#c9ced6; metalness:0.85; roughness:0.25', BLACK = 'color:#151515; roughness:0.6', RUB = 'color:#1b1b1b; roughness:0.95';
+  const wheel = (R, tube, spokes, id = '') => `<a-entity ${id ? `id="${id}"` : ''}>
+      <a-torus radius="${R}" radius-tubular="${tube}" segments-tubular="40" rotation="0 90 0" material="${RUB}"></a-torus>
+      <a-torus radius="${(R - tube * 1.1).toFixed(3)}" radius-tubular="${(tube * 0.45).toFixed(3)}" segments-tubular="40" rotation="0 90 0" material="${METAL}"></a-torus>
+      <a-cylinder radius="${(R * 0.09).toFixed(3)}" height="0.09" rotation="0 0 90" material="${METAL}"></a-cylinder>
+      ${Array.from({length: spokes}, (_, k) => `<a-cylinder radius="0.0035" height="${(2 * R - tube * 2.2).toFixed(3)}" rotation="${(k * 180 / spokes).toFixed(1)} 0 0" material="${METAL}"></a-cylinder>`).join('')}</a-entity>`;
+  const shoe = (x, y, z, rx = 0) => `<a-entity position="${x} ${y} ${z}" rotation="${rx} 0 0"><a-box width="0.11" height="0.07" depth="0.27" material="color:#f4f4f4; roughness:0.7"></a-box>
+      <a-box position="0 -0.035 0" width="0.115" height="0.025" depth="0.28" material="color:#e53935"></a-box><a-box position="0 0.05 0.07" width="0.1" height="0.05" depth="0.12" material="color:#1e3a8a"></a-box></a-entity>`;
+  const grips = (w, y, z) => [-1, 1].map(sx => `${rod([sx * (w / 2 - 0.1), y, z], [sx * (w / 2 + 0.02), y, z + 0.02], 0.019, RUB)}
+      ${rod([sx * (w / 2 - 0.12), y + 0.01, z - 0.03], [sx * (w / 2 - 0.04), y - 0.01, z - 0.09], 0.007, METAL)}`).join('');
+  const bikeHtml = kind => kind === 'bike' ? `
+      <a-entity position="0 0.34 -0.86">${wheel(0.34, 0.028, 16, 'rsWheel')}</a-entity>
+      <a-torus radius="0.38" radius-tubular="0.012" arc="110" rotation="0 90 35" position="0 0.34 -0.86" material="color:#ff7a1a; metalness:0.4; roughness:0.4"></a-torus>
+      ${rod([-0.045, 0.34, -0.86], [-0.04, 0.72, -0.73], 0.014, 'color:#ff7a1a; metalness:0.4; roughness:0.35')}${rod([0.045, 0.34, -0.86], [0.04, 0.72, -0.73], 0.014, 'color:#ff7a1a; metalness:0.4; roughness:0.35')}
+      ${rod([0, 0.7, -0.74], [0, 0.93, -0.66], 0.028, 'color:#ff7a1a; metalness:0.4; roughness:0.35')}
+      ${rod([0, 0.88, -0.67], [0, 0.82, 0.05], 0.022, 'color:#ff7a1a; metalness:0.4; roughness:0.35')}${rod([0, 0.74, -0.72], [0, 0.3, -0.02], 0.026, 'color:#ff7a1a; metalness:0.4; roughness:0.35')}
+      ${rod([0, 0.93, -0.66], [0, 0.99, -0.56], 0.018, BLACK)}
+      ${rod([-0.3, 0.99, -0.5], [-0.1, 0.995, -0.56], 0.013, BLACK)}${rod([-0.1, 0.995, -0.56], [0.1, 0.995, -0.56], 0.015, BLACK)}${rod([0.1, 0.995, -0.56], [0.3, 0.99, -0.5], 0.013, BLACK)}
+      ${grips(0.6, 0.99, -0.5)}
+      <a-sphere radius="0.03" position="-0.17 1.025 -0.55" material="${METAL}"></a-sphere>
+      <a-entity position="0 0.86 -0.74"><a-cylinder radius="0.035" height="0.07" rotation="90 0 0" material="color:#222"></a-cylinder><a-circle class="rs-light" radius="0.03" position="0 0 -0.036" rotation="180 0 0" material="color:#fffbe6; emissive:#fff6c0; emissiveIntensity:0.2"></a-circle></a-entity>
+      <a-torus radius="0.1" radius-tubular="0.008" rotation="0 90 0" position="0.07 0.3 -0.02" material="${METAL}"></a-torus>
+      ${rod([0.09, 0.3, -0.02], [0.13, 0.2, 0.12], 0.012, BLACK)}${rod([-0.09, 0.3, -0.02], [-0.13, 0.4, -0.16], 0.012, BLACK)}
+      <a-box position="0.17 0.19 0.12" width="0.1" height="0.02" depth="0.09" material="${BLACK}"></a-box><a-box position="-0.17 0.41 -0.16" width="0.1" height="0.02" depth="0.09" material="${BLACK}"></a-box>
+      ${shoe(0.17, 0.24, 0.12, 0)}${shoe(-0.17, 0.46, -0.16, -10)}` : `
+      <a-box position="0 0.13 -0.14" width="0.17" height="0.045" depth="0.86" material="color:#26a69a; metalness:0.5; roughness:0.35"></a-box>
+      <a-box position="0 0.155 -0.14" width="0.15" height="0.008" depth="0.8" material="color:#202020; roughness:1"></a-box>
+      <a-entity position="0 0.11 -0.64">${wheel(0.11, 0.032, 8, 'rsWheel')}</a-entity><a-entity position="0 0.11 0.34">${wheel(0.11, 0.032, 8)}</a-entity>
+      <a-torus radius="0.14" radius-tubular="0.012" arc="120" rotation="0 90 30" position="0 0.11 0.34" material="color:#26a69a; metalness:0.5; roughness:0.35"></a-torus>
+      ${rod([0, 0.15, -0.56], [0, 0.16, -0.64], 0.03, METAL)}${rod([0, 0.13, -0.64], [0, 0.98, -0.52], 0.028, METAL)}
+      <a-box position="0 0.34 -0.61" width="0.08" height="0.08" depth="0.08" rotation="8 0 0" material="color:#26a69a; metalness:0.5; roughness:0.35"></a-box>
+      ${rod([-0.27, 0.98, -0.52], [0.27, 0.98, -0.52], 0.015, BLACK)}${grips(0.54, 0.98, -0.52)}
+      <a-box position="0 1.0 -0.52" width="0.1" height="0.025" depth="0.07" rotation="-35 0 0" material="color:#111"></a-box>
+      <a-entity position="0 1.017 -0.512" rotation="-125 0 0" he-text="value:⚡ 15 קמ״ש; width:0.085; height:0.05; size:70; bg:#0b3d2e; color:#6dffb0"></a-entity>
+      <a-sphere radius="0.025" position="0.15 1.0 -0.52" material="${METAL}"></a-sphere>
+      <a-entity position="0 0.88 -0.555" rotation="8 0 0"><a-box width="0.07" height="0.04" depth="0.03" material="color:#222"></a-box><a-plane class="rs-light" width="0.06" height="0.03" position="0 0 -0.016" rotation="0 180 0" material="color:#fffbe6; emissive:#fff6c0; emissiveIntensity:0.2"></a-plane></a-entity>
+      ${shoe(-0.04, 0.2, -0.3, 0)}${shoe(0.06, 0.2, 0.02, 0)}`;
   const say = (t, sp) => { pan.querySelector('.rs-q').setAttribute('he-text', 'value', t); if (sp) try { RKX.speak(sp); } catch {} };
   const opts = (list, cb) => { pan.querySelectorAll('.rs-o').forEach((o, k) => { const has = k < list.length; o.setAttribute('visible', has);
       o.classList.toggle('clickable', has); o.setAttribute('he-text', {value: has ? list[k] : '', bg: '#1e40af'}); o.onclick = has ? () => cb(k, o) : null; }); };
@@ -1096,9 +1131,30 @@ async function buildRideSafe(el){
     opts(['🚲 אופניים', '🛴 קורקינט'], k => res(k ? 'scooter' : 'bike')); });
   $e('#rsBike').innerHTML = bikeHtml(kind); try { RKX.fx('select'); } catch {}
   let stars = 0, step = 0; const tries = {};
-  const ride = (toZ) => new Promise(res => { pan.setAttribute('visible', false); const from = rig.position.z, t0 = performance.now(), dist = from - toZ, dur = Math.max(1500, dist / 2.4 * 1000);
-    const f = now => { const k = Math.min(1, (now - t0) / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      rig.position.z = from - dist * e; rig.position.y = Math.sin(now / 160) * 0.006; if (k < 1) requestAnimationFrame(f); else { rig.position.y = 0; res(); } }; requestAnimationFrame(f); });
+  const FN = sc.components['rk-fn'].fns;
+  const ride = (toZ) => new Promise(res => { pan.setAttribute('visible', false); const from = rig.position.z, dist = from - toZ, dur = Math.max(1500, dist / 2.4 * 1000); let el = 0;
+    const f = (t, dt) => { el += dt; const k = Math.min(1, el / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      rig.position.z = from - dist * e; rig.position.y = Math.sin(t / 160) * 0.006;
+      const w = $e('#rsWheel'); if (w) w.object3D.rotation.x -= dt / 1000 * 6 * (k < 1 ? 1 - Math.abs(0.5 - k) : 0);
+      if (k >= 1) { FN.delete(f); rig.position.y = 0; res(); } }; FN.add(f); });
+  // תנועת מכוניות: נוסעות לכיוון הרוכב, ועוצרות בקו העצירה (z=-50) כשהולך הרגל חוצה. מכונית לא נכנסת במכונית שלפניה
+  const cars = [...el.querySelectorAll('.rs-car')].map(c => ({o: c.object3D, v: +c.dataset.speed, cur: +c.dataset.speed}));
+  let stopForPed = false; const STOP = -50.5;
+  FN.add((t, dt) => { const s = dt / 1000;
+    cars.forEach(c => { const z = c.o.position.z; let lim = Infinity;
+      if (stopForPed && z < STOP + 0.01 && z > STOP - 14) lim = STOP;
+      cars.forEach(o => { if (o !== c && o.o.position.z > z && o.o.position.z - z < 14) lim = Math.min(lim, o.o.position.z - 6.5); });
+      const want = lim - z < 0.05 ? 0 : (lim - z < 6 ? c.v * Math.max(0.15, (lim - z) / 6) : c.v);
+      c.cur += (want - c.cur) * Math.min(1, s * 3); c.o.position.z = Math.min(z + c.cur * s, lim === Infinity ? 1e9 : Math.max(z, lim));
+      if (c.o.position.z > 25) c.o.position.z = END - 12; }); });
+  // הולך רגל: מחכה על המדרכה, וכשהמכוניות עצרו הוא חוצה. הליכה עם תנודה קלה
+  const ped = $e('.rs-ped');
+  const walk = (toX, ms) => new Promise(res => { const o = ped.object3D, x0 = o.position.x; let e = 0;
+    const f = (t, dt) => { e += dt; const k = Math.min(1, e / ms); o.position.x = x0 + (toX - x0) * k; o.position.y = Math.abs(Math.sin(e / 180)) * 0.05;
+      if (k >= 1) { o.position.y = 0; FN.delete(f); res(); } }; FN.add(f); });
+  const crossPed = async () => { stopForPed = true;
+    await new Promise(r => { const f = () => { if (cars.every(c => c.o.position.z > -42 || c.cur < 0.3 || c.o.position.z < STOP - 8)) { FN.delete(f); r(); } }; FN.add(f); });
+    await walk(-0.2, 2600); };
   const consequence = id => { try { RKX.fx('wrong'); } catch {}
     const door = $e('#rsDoor'); if (id === 'door' && door) door.setAttribute('animation', 'property: rotation; from: 0 0 0; to: 0 -75 0; dur: 350; easing: easeOutQuad');
     if (id === 'truck') $e('#rsTruck')?.setAttribute('animation', 'property: position; to: 2.6 0 -61.5; dur: 1400; easing: easeInOutQuad');
@@ -1124,8 +1180,10 @@ async function buildRideSafe(el){
       $e('#rsClouds')?.setAttribute('visible', false); $e('#rsSky').removeAttribute('rk-sky'); $e('#rsSky').setAttribute('material', 'src', ''); $e('#rsSun').setAttribute('light', 'intensity', 0.15); $e('#rsAmb').setAttribute('light', 'intensity', 0.35); sc.setAttribute('fog', 'color', '#1b2140');
       el.querySelectorAll('.rk-lamp').forEach(l => l.setAttribute('material', 'emissiveIntensity', 1.2)); }
     if (st.id === 'phone') try { RKX.fx('select'); setTimeout(() => RKX.fx('select'), 250); } catch {}
-    if (st.id === 'cross') $e('.rs-ped')?.setAttribute('animation', 'property: position; to: 1.5 0 -46; dur: 4000; easing: linear');
+    let crossing = null;
+    if (st.id === 'cross') crossing = crossPed();
     await ask(st);
+    if (crossing) { await crossing; walk(4.6, 2800).then(() => { stopForPed = false; }); }
     if (st.id === 'night') { el.querySelectorAll('.rs-light').forEach(l => l.setAttribute('material', 'emissiveIntensity', 1.5));
       const v = document.createElement('a-entity'); v.setAttribute('position', '0 1.75 -0.9'); v.setAttribute('he-text', 'value:🦺 אפוד זוהר + 🔦 פנס; width:0.9; height:0.14; size:60; bg:rgba(255,197,61,0.95); color:#1a0d00');
       $e('#rkRig').appendChild(v); }
