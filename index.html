@@ -363,6 +363,7 @@
   .pair input{font-size:34px;text-align:center;letter-spacing:8px;text-transform:uppercase;direction:ltr;margin:18px 0}
   .bigbtn{font-size:22px;padding:14px 30px;border-radius:14px}
   .playbtn{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);z-index:5;font-size:20px;padding:14px 26px;border-radius:14px}
+.pver{position:fixed;bottom:8px;left:12px;font-size:13px;color:rgba(255,255,255,.55);background:rgba(0,0,0,.25);padding:3px 10px;border-radius:10px;z-index:5;pointer-events:none;direction:rtl}
 </style>
 </head>
 <body>
@@ -5697,6 +5698,7 @@ async function startDevice(){
     app.innerHTML = `<div class="pl"><div class="pbar">
       <div class="plogo" id="logo">Robo<b>Keff</b></div><div class="ptitle" id="ptitle"></div>
       <div class="pinfo" id="pinfo"></div><button class="homebtn" id="home">⌂ בית</button></div>
+      <div class="pver" id="pver"></div>
       <div class="pstage" id="stage"></div></div>`;
     $('#home').onclick = () => { if (!isLocked()) goHome(); };
     $('#logo').onclick = () => {   // 5 לחיצות על הלוגו → תפריט מורה
@@ -5711,6 +5713,10 @@ async function startDevice(){
     $('#pinfo').innerHTML = `${esc(P.device?.name || '')}${P.device?.classroom ? ' · ' + esc(P.device.classroom) : ''}
       <span class="dot ${P.online ? 'on' : ''}" style="margin-right:8px"></span>${isLocked() ? ' 🔒' : ''}${limitMs() && P.current ? ` · ⏱ ${Math.max(0, Math.ceil((limitMs() - T.used) / 60e3))} ד'` : ''}`;
     $('#home').style.display = P.current && !isLocked() ? '' : 'none';
+    // version of the system (site) and of the headset app, with the date and time of the last update
+    const N = window.RoboKeffNative; let appV = '';
+    try { appV = N?.version?.() || ''; const at = +(N?.updatedAt?.() || 0); if (appV && at) appV += ' · עודכנה ' + new Date(at).toLocaleString('he-IL', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem'}); } catch {}
+    if ($('#pver')) $('#pver').textContent = `🏷 מערכת: ${fmtVer(APP_VERSION)}${appV ? '  ·  📱 אפליקציה: ' + appV : ''}`;
     lockOverlay();
   }
   // מסך נעילה מלא ומעוצב (כשהמורה נועל), והודעת "שוחרר" כשמשחררים

@@ -20,6 +20,10 @@ class NativeBridge(private val act: Activity) {
         act.packageManager.getPackageInfo(act.packageName, 0).versionName ?: ""
     } catch (e: Exception) { "" }
 
+    /** when this app was last installed / updated (ms) – shown on the headset with the version */
+    @JavascriptInterface
+    fun updatedAt(): Long = try { act.packageManager.getPackageInfo(act.packageName, 0).lastUpdateTime } catch (e: Exception) { 0L }
+
     /** אפליקציות שיש להן מסך פתיחה (בלי שירותי מערכת וכו') */
     @JavascriptInterface
     fun listApps(): String {
