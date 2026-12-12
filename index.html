@@ -97,6 +97,16 @@
   th{color:var(--muted);font-weight:500;font-size:14px;background:var(--panel2)}
   td .acts{display:flex;gap:6px;flex-wrap:wrap}
   .cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+  .cgrid .card{display:flex;flex-direction:column}
+  .cthumb{position:relative;height:150px;cursor:pointer;display:flex;align-items:center;justify-content:center;overflow:hidden}
+  .cthumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform .3s}
+  .cthumb:hover img{transform:scale(1.06)}
+  .ct-ic{font-size:54px;filter:drop-shadow(0 4px 10px #0006);position:relative}
+  .cthumb img~.ct-ic{position:absolute;bottom:8px;inset-inline-end:10px;font-size:30px}
+  .ct-org{position:absolute;top:8px;inset-inline-start:8px;background:#0f172ad9;color:#fff;border-radius:999px;padding:3px 10px;font-size:12px;font-weight:700}
+  .ct-noimg{position:absolute;bottom:8px;inset-inline-start:8px;background:#0008;color:#fff;border-radius:8px;padding:2px 8px;font-size:11px}
+  .ct-play{position:absolute;inset:auto;width:52px;height:52px;border-radius:50%;background:#fffd;color:#111;display:flex;align-items:center;justify-content:center;font-size:22px;opacity:0;transition:opacity .2s}
+  .cthumb:hover .ct-play{opacity:1}
   .card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px}
   .card .t{font-weight:700}
   .card .u{font-size:12px;color:var(--muted);word-break:break-all;direction:ltr;text-align:left}
@@ -1111,7 +1121,7 @@ async function buildRideSafe(el){
   el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor" rk-xr
       rk-env="src: assets/env/park.png; intensity: 0.85" cursor="rayOrigin: mouse" raycaster="objects: .clickable"
       renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.1" fog="type: linear; color: #cfe8ff; near: 35; far: 110" rk-shadows rk-polish rk-fn>
-    <a-sky id="rsSky" color="#9ed4ff" material="fog:false" rk-sky="top: #3d8fe0; mid: #b9defc; bottom: #dfeefa"></a-sky>
+    <a-sky id="rsSky" radius="420" color="#9ed4ff" material="fog:false" rk-sky="top: #3d8fe0; mid: #b9defc; bottom: #dfeefa"></a-sky>
     <a-sphere radius="6" position="60 70 -160" material="color:#fff7d6; shader:flat; fog:false"></a-sphere>
     <a-entity id="rsClouds">${cloud(-30, 34, -70, 3)}${cloud(25, 40, -110, 4)}${cloud(-10, 45, -160, 5)}${cloud(40, 30, -30, 2.5)}${cloud(-45, 38, 10, 3.5)}</a-entity>
     <a-entity id="rsAmb" light="type:hemisphere; color:#e8f4ff; groundColor:#9a8a6a; intensity:0.7"></a-entity>
@@ -1142,7 +1152,7 @@ async function buildRideSafe(el){
     <a-entity id="rkRig" position="${LX} 0 4">
       <a-entity id="rsBike" position="0 0 0"></a-entity>
       <a-entity id="rsAvatar"></a-entity>
-      <a-entity camera="near: 0.08; far: 400" look-controls="reverseMouseDrag: true" position="0 1.45 0">
+      <a-entity camera="near: 0.08; far: 700" look-controls="reverseMouseDrag: true" position="0 1.45 0">
         <a-ring id="rkGaze" position="0 0 -1.4" radius-inner="0.012" radius-outer="0.022" visible="false" material="shader:flat; color:#ffffff; depthTest:false; transparent:true; opacity:0.9" render-order="998"></a-ring></a-entity>
       <a-entity hand-tracking-controls="hand: left; modelColor: #f2c9a0"></a-entity><a-entity hand-tracking-controls="hand: right; modelColor: #f2c9a0"></a-entity>
       <a-entity id="rsPanel" position="0 1.55 -1.7" visible="false">
@@ -5720,22 +5730,45 @@ async function makeCovers(list){
   }
   $('#cvp', mm.el).innerHTML = `✅ נשמרו ${ok} תמונות${bad.length ? `<div style="color:#f87171;font-size:14px">${bad.map(esc).join('<br>')}</div>` : ''}<div class="muted">במשקפת: לוחצים "בית" כדי לראות.</div>`;
 }
+// מאיפה התוכן הגיע: נבנה ב-Unity, נוצר ע״י סוכן AI, עולם מובנה במערכת, נבנה בעורך, או קישור/קובץ
+const ORIGINS = {unity: ['🎮', 'Unity', 'נבנה ב-Unity (אפליקציה או עולם שמסומן כ-Unity)'], agent: ['🤖', 'סוכן AI', 'נוצר אוטומטית ע״י סוכן העולמות'],
+  builtin: ['🛠', 'מובנה', 'עולם מובנה בקוד של VRKeff'], editor: ['✍️', 'עורך', 'נבנה בעורך העולמות'], link: ['🔗', 'קישור/קובץ', 'אתר, סרטון, תמונה או אפליקציה']};
+const originOf = c => c.made_with === 'unity' || c.world?.engine === 'unity' || /unity/i.test(c.url || '') || /unity/i.test(c.description || '') ? 'unity'
+  : /^world:agent-/.test(c.url || '') ? 'agent' : /^builtin:/.test(c.url || '') ? 'builtin' : c.type === 'world' ? 'editor' : 'link';
+const ACOL = {'מתמטיקה': '#f97316', 'מדע וטכנולוגיה': '#22c55e', 'מדע': '#22c55e', 'גאוגרפיה ומולדת': '#0ea5e9', 'היסטוריה': '#a16207', 'תנ"ך ומורשת': '#d97706', 'אמנות': '#ec4899',
+  'מוזיקה': '#8b5cf6', 'אנגלית': '#3b82f6', 'עברית ולשון': '#14b8a6', 'ספרות': '#6366f1', 'רובוטיקה': '#ff7a1a', 'רובוטיקה ותכנות': '#ff7a1a', 'זהירות בדרכים': '#22c55e', 'סיורים': '#10b981'};
 function renderContentTab(m){
   const list = st.data.content;
   m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
     <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="prerec" title="מקליט פעם אחת את כל משפטי הקריין בכל העולמות, כדי שבכיתה הכול יישמע מיד (משפט שכבר הוקלט לא עולה שוב)">🔊 הקלטה מראש</button><button class="btn" id="covers" title="מצלם כל עולם מבפנים ושומר כתמונת שער לכרטיס במשקפת">🖼️ תמונות שער לעולמות</button>' : ''}<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
-    ${list.length ? `<div class="cgrid">${list.map(c => {
+    <div class="bar" style="margin-top:0"><input id="cq" placeholder="🔍 חיפוש תוכן..." value="${esc(st.cq || '')}" style="max-width:260px">
+      <select id="corg" style="width:auto"><option value="">כל המקורות</option>${Object.entries(ORIGINS).map(([k, v]) => `<option value="${k}" ${st.corg === k ? 'selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select>
+      <span class="muted" style="font-size:13px">${Object.entries(ORIGINS).map(([k, v]) => { const n = list.filter(c => originOf(c) === k).length; return n ? `${v[0]} ${v[1]}: ${n}` : ''; }).filter(Boolean).join(' · ')}</span></div>
+    ${list.length ? `<div class="cgrid">${list.filter(c => (!st.corg || originOf(c) === st.corg) && (!st.cq || (c.title + ' ' + (c.category || '') + ' ' + (c.description || '')).includes(st.cq))).map(c => {
       const canEdit = isSuper() || c.school_id === st.me.school_id;
-      return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><span style="font-size:28px">${TYPES[c.type]?.ic || '📦'}</span>
+      const img = c.thumbnail || (c.world?.items || []).map(x => x.img).find(Boolean) || '', col = ACOL[c.category || c.world?.subjects?.[0]] || '#64748b', org = ORIGINS[originOf(c)];
+      return `<div class="card" style="padding:0;overflow:hidden">
+        <div class="cthumb" data-prev="${c.id}" title="תצוגה מקדימה" style="background:linear-gradient(135deg,${col},${shade(col, 0.45)})">
+          ${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+          <span class="ct-ic">${c.world?.icon || (typeof WORLD_EXP !== 'undefined' && WORLD_EXP[c.url]?.icon) || TYPES[c.type]?.ic || '📦'}</span>
+          <span class="ct-org" title="${org[2]}">${org[0]} ${org[1]}</span>
+          ${img ? '' : '<span class="ct-noimg">אין תמונה</span>'}<span class="ct-play">▶</span></div>
+        <div style="padding:12px;display:flex;flex-direction:column;gap:6px;flex:1">
+        <div style="display:flex;gap:8px;align-items:center">
         <div style="flex:1"><div class="t">${esc(c.title)}</div><div class="muted" style="font-size:13px">${TYPES[c.type]?.he || c.type}${c.category ? ' · ' + esc(c.category) : ''}</div></div>
         <span class="chip ${c.school_id ? 'blue' : 'brand'}">${c.school_id ? esc(schoolName(c.school_id)) : 'כללי'}</span></div>
-        ${c.description ? `<div style="font-size:14px">${esc(c.description)}</div>` : ''}
-        ${c.type === 'world' ? `<div class="u" dir="rtl">${esc(c.world?.icon || '✨')} ${c.world?.items?.length || 0} תחנות · ${c.world?.quiz?.length || 0} שאלות · ${esc(WSTYLES[c.world?.style]?.name || '')}</div>` : `<div class="u">${esc(c.url)}</div>`}${c.open_mode === 'window' ? '<span class="chip" style="align-self:flex-start">🔗 נפתח בחלון מלא</span>' : ''}
-        <div class="acts" style="display:flex;gap:6px;margin-top:auto"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
-        ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button><button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div>`;
+        ${(c.description || '').replace(/\s*#Unity\b/gi, '') ? `<div style="font-size:14px">${esc(c.description.replace(/\s*#Unity\b/gi, ''))}</div>` : ''}
+        ${c.type === 'world' ? `<div class="u" dir="rtl">${esc(c.world?.icon || '✨')} ${c.world?.items?.length || 0} תחנות · ${c.world?.quiz?.length || 0} שאלות · ${esc(WSTYLES[c.world?.style]?.name || '')}</div>` : `<div class="u">${esc(c.url)}</div>`}
+        <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
+        ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="מצלם את העולם ושומר כתמונה מקדימה">📸 ${img ? 'תמונה חדשה' : 'צור תמונה'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
   $('#add', m).onclick = () => contentForm();
   $('#addw', m).onclick = () => worldEditor();
+  let cqT; $('#cq', m).oninput = e => { clearTimeout(cqT); cqT = setTimeout(() => { st.cq = e.target.value.trim(); renderContentTab(m); const q = $('#cq', m); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); };
+  $('#corg', m).onchange = e => { st.corg = e.target.value; renderContentTab(m); };
+  m.querySelectorAll('[data-shot]').forEach(b => b.onclick = async () => { const c = list.find(x => x.id === b.dataset.shot); b.disabled = true; b.textContent = '📸 מצלם…';
+    try { const img = await captureCover(c); if (!img) throw new Error('הצילום יצא ריק'); const r = await api.saveCover(c.id, img); c.thumbnail = r.url; toast('התמונה המקדימה נשמרה'); renderContentTab(m); }
+    catch (e) { toast('לא הצלחתי לצלם: ' + (e.message || e), true); b.disabled = false; b.textContent = '📸 נסו שוב'; } });
   m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const c = list.find(c => c.id === b.dataset.edit); c.type === 'world' ? worldEditor(c) : contentForm(c); });
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את התוכן? הוא יוסר מכל המשקפות.')) { try { await api.deleteContent(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
   const cv = $('#covers', m); if (cv) cv.onclick = () => makeCovers(list);
@@ -5790,6 +5823,7 @@ function contentForm(c){
     <label class="f">קטגוריה (למסך הבית של המשקפת)</label><input name="category" list="catlist" value="${esc(c?.category || '')}" placeholder="לדוגמה: מתמטיקה, מדע, רובוטיקה">
     <datalist id="catlist">${[...new Set(st.data.content.map(x => x.category).filter(Boolean))].map(x => `<option value="${esc(x)}">`).join('')}</datalist>
     ${scopeSel}
+    <label class="f">🎮 מקור</label><select name="made_with"><option value="">רגיל (אתר, סרטון, קובץ או אפליקציה)</option><option value="unity" ${originOf(c || {}) === 'unity' ? 'selected' : ''}>נבנה ב-Unity</option></select>
     <p class="muted" style="font-size:13px">טיפ: למשחקי Wordwall ודומיהם עדיף להדביק את קישור ההטמעה (embed). תמונות וסרטוני 360 צריכים להיות מאתר שמאפשר CORS.</p>`,
     onOk: async f => {
       const school_id = isSuper() ? (f.school_id || null) : st.me.school_id;
@@ -5798,6 +5832,10 @@ function contentForm(c){
         const chk = await api.checkEmbed(f.url).catch(() => null);
         if (chk && chk.embeddable === false) { f.open_mode = 'window'; toast('האתר חוסם הטמעה, ולכן הוגדר לפתיחה בחלון מלא'); }
       }
+      // סימון Unity: בעמודה made_with אם היא קיימת בשרת, ואחרת תגית בתיאור
+      const hasCol = st.data.content.some(x => 'made_with' in x);
+      if (hasCol) f.made_with = f.made_with || null;
+      else { const unity = f.made_with === 'unity'; delete f.made_with; f.description = (f.description || '').replace(/\s*#Unity\b/gi, '') + (unity ? ' #Unity' : ''); }
       const r = await api.saveContent({...f, id: c?.id, school_id});
       if (!c && school_id && r?.id) await api.setAllowed(school_id, r.id, true); // תוכן של בית ספר מאושר לו אוטומטית
       await refresh(); toast('נשמר');
