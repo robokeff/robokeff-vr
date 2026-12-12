@@ -1121,12 +1121,21 @@ async function buildRideSafe(el){
       <a-entity id="rsHud" position="0 2.15 -2" he-text="value:⭐ 0 מתוך ${RIDE.length}; width:0.9; height:0.16; size:70; bg:rgba(10,15,30,0.8); color:#ffc53d"></a-entity>
       <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 8"></a-entity>
       <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 8"></a-entity>
+      <a-entity id="rsMyMirror" position="0.95 1.3 -0.95" rotation="0 -40 0" visible="false">
+        <a-box position="0 0 -0.03" width="0.78" height="1.08" depth="0.04" material="color:#2b2f36; metalness:0.4; roughness:0.4"></a-box>
+        <a-entity rk-mirror="width: 0.7; height: 1; res: 384"></a-entity></a-entity>
+      <a-entity class="clickable" data-btn="mirror" position="0.75 0.75 -1.1" rotation="-35 -20 0" he-text="value:🪞 מראה; width:0.36; height:0.14; size:80; bg:rgba(30,64,175,0.95); color:#ffffff"
+        animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 110" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 110"></a-entity>
       <a-entity class="clickable" data-btn="exit" position="-0.75 0.75 -1.1" rotation="-35 20 0" he-text="value:✖ סיום; width:0.36; height:0.14; size:80; bg:rgba(239,68,68,0.95); color:#ffffff"></a-entity>
     </a-entity>
   </a-scene>`;
   const sc = el.querySelector('a-scene'); await new Promise(r => sc.hasLoaded ? r() : sc.addEventListener('loaded', r, {once: true}));
   const $e = q => el.querySelector(q), rig = $e('#rkRig').object3D, pan = $e('#rsPanel');
   el.querySelector('[data-btn=exit]').addEventListener('click', () => { try { if (sc.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
+  // the rider's own mirror on the right: opens and closes any time
+  el.querySelector('[data-btn=mirror]')?.addEventListener('click', () => { const m = $e('#rsMyMirror'), on = !m.getAttribute('visible');
+    m.setAttribute('visible', on); try { RKX.fx('select'); } catch {}
+    el.querySelector('[data-btn=mirror]').setAttribute('he-text', 'value', on ? '🪞 סגירת מראה' : '🪞 מראה'); });
   // הכלי: כידון מול הרוכב (אופניים או קורקינט)
   // הכלי מנקודת המבט של הרוכב: כידון, מוט היגוי, גלגל קדמי עם חישורים, שלדה, דוושות ונעליים
   const METAL = 'color:#c9ced6; metalness:0.85; roughness:0.25', BLACK = 'color:#151515; roughness:0.6', RUB = 'color:#1b1b1b; roughness:0.95';
