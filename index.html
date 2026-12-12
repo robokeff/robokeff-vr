@@ -1370,6 +1370,136 @@ async function buildRideSafe(el){
   document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: stars, total}}));
   try { worldCelebrate(el, WORLD_EXP['builtin:ride-safe'], stars, total); } catch {}
 }
+// ---------- סטודיו האמנות בתלת-ממד: מציירים באוויר, בונים צורות, מזיזים, מגדילים וצובעים ----------
+const ART_CHALLENGES = [
+  'בנו איש שלג משלושה כדורים בגדלים שונים, עם אף כתום',
+  'בנו מגדל של 5 קוביות, כל קובייה בצבע אחר',
+  'ציירו באוויר בית עם גג משולש ודלת',
+  'בנו עץ: גליל חום לגזע וכדורים ירוקים לצמרת',
+  'ציירו את השם שלכם באוויר, באותיות גדולות',
+  'בנו רובוט: קובייה לגוף, קובייה קטנה לראש, גלילים לידיים ולרגליים',
+  'בנו פרח: כדור צהוב באמצע ו-5 כדורים ורודים מסביב',
+  'ציירו קשת בענן בשבעה צבעים, קשת מעל קשת',
+  'בנו כלב או חתול רק מצורות',
+  'בנו פירמידה של 3 קומות מקוביות',
+  'ציירו ספירלה שעולה למעלה סביב עצמכם',
+  'בנו גשר בין שתי ערמות קוביות'
+];
+async function buildArtStudio(el){
+  registerHebrewText(); registerWorldFx(); registerPolish(); registerGfx(); registerSky();
+  try { await document.fonts?.load('700 40px Rubik'); } catch {}
+  const COLORS = ['#ef4444', '#f97316', '#facc15', '#22c55e', '#06b6d4', '#3b82f6', '#a855f7', '#ec4899', '#ffffff', '#1f2937', '#8b5a2b', '#84cc16'];
+  const SHAPES = [['box', '⬛ קובייה'], ['sphere', '⚪ כדור'], ['cone', '🔺 חרוט'], ['cylinder', '🟫 גליל'], ['torus', '🍩 טבעת'], ['pyramid', '🔷 פירמידה']];
+  const TOOLS = [['draw', '✏️ ציור באוויר'], ['shape', '🧱 צורות'], ['move', '✋ הזזה והגדלה'], ['paint', '🎨 צביעה']];
+  const btn = (id, label, x, y, w = 0.5, bg = '#1e40af') => `<a-entity class="clickable ui" data-b="${id}" position="${x} ${y} 0.01" he-text="value:${label}; width:${w}; height:0.12; size:60; bg:${bg}; color:#fff"
+    animation__e="property: scale; to: 1.06 1.06 1; startEvents: mouseenter; dur: 100" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 100"></a-entity>`;
+  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor"
+      cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" rk-polish>
+    <a-sky color="#2a1f4d" material="fog:false" rk-sky="top: #1b1440; mid: #4b3a8c; bottom: #2c2358"></a-sky>
+    <a-entity light="type:hemisphere; color:#fff6ee; groundColor:#3b2f6b; intensity:0.9"></a-entity>
+    <a-entity light="type:directional; color:#fff; intensity:1.1" position="3 6 4"></a-entity>
+    <a-circle rotation="-90 0 0" radius="9" material="color:#3a2f63; roughness:0.9"></a-circle>
+    <a-ring rotation="-90 0 0" position="0 0.005 0" radius-inner="1.9" radius-outer="2" material="color:#ffc53d; shader:flat; opacity:0.5; transparent:true"></a-ring>
+    ${Array.from({length: 10}, (_, i) => { const a = i / 10 * Math.PI * 2, x = Math.sin(a) * 7, z = Math.cos(a) * 7;
+      return `<a-box position="${x.toFixed(2)} 1.6 ${z.toFixed(2)}" rotation="0 ${(a * 180 / Math.PI).toFixed(0)} 0" width="1.4" height="1" depth="0.05" material="color:${COLORS[i % COLORS.length]}; emissive:${COLORS[i % COLORS.length]}; emissiveIntensity:0.15"></a-box>`; }).join('')}
+    <a-entity id="artRoot"></a-entity>
+    <a-entity id="artTitle" position="0 2.75 -2.6" he-text="value:*🎨 סטודיו האמנות|מציירים, בונים וצובעים במרחב; width:2.2; height:0.42; size:80; bg:rgba(20,14,48,0.9); border:#ffc53d"></a-entity>
+    <a-entity id="artPanel" position="-1.15 1.35 -1.1" rotation="0 40 0">
+      <a-plane width="1.15" height="1.75" position="0 -0.05 -0.01" material="color:#140e30; opacity:0.88; transparent:true"></a-plane>
+      ${TOOLS.map(([id, l], k) => btn('tool:' + id, l, 0, 0.72 - k * 0.15, 1.0)).join('')}
+      <a-entity position="0 0.1 0.01" he-text="value:צבע; width:0.4; height:0.08; size:50; bg:rgba(0,0,0,0); color:#ffc53d"></a-entity>
+      ${COLORS.map((c, k) => `<a-circle class="clickable ui" data-b="color:${c}" position="${(-0.42 + (k % 6) * 0.17).toFixed(2)} ${k < 6 ? -0.02 : -0.18} 0.01" radius="0.065" material="color:${c}; shader:flat"></a-circle>`).join('')}
+      <a-ring id="artColorMark" position="-0.42 -0.02 0.012" radius-inner="0.072" radius-outer="0.09" material="color:#fff; shader:flat"></a-ring>
+      ${btn('size:-1', '➖ קטן', -0.27, -0.36, 0.48, '#334155')}${btn('size:1', '➕ גדול', 0.27, -0.36, 0.48, '#334155')}
+      ${btn('undo', '↩ ביטול', -0.27, -0.52, 0.48, '#475569')}${btn('clear', '🗑️ ניקוי', 0.27, -0.52, 0.48, '#b91c1c')}
+      <a-entity id="artSize" position="0 -0.67 0.01" he-text="value:גודל: בינוני; width:0.9; height:0.08; size:46; bg:rgba(0,0,0,0); color:#cbd5e1"></a-entity>
+    </a-entity>
+    <a-entity id="artShapes" position="1.15 1.45 -1.1" rotation="0 -40 0" visible="false">
+      <a-plane width="1.1" height="1.05" position="0 -0.32 -0.01" material="color:#140e30; opacity:0.88; transparent:true"></a-plane>
+      <a-entity position="0 0.1 0.01" he-text="value:בחרו צורה ולחצו על ההדק במקום ריק; width:1; height:0.09; size:44; bg:rgba(0,0,0,0); color:#ffc53d"></a-entity>
+      ${SHAPES.map(([id, l], k) => btn('shape:' + id, l, k % 2 ? 0.26 : -0.26, -0.06 - Math.floor(k / 2) * 0.16, 0.48, '#7c3aed')).join('')}
+      ${btn('add', '➕ הוספה לפניי', 0, -0.6, 0.9, '#16a34a')}
+    </a-entity>
+    <a-entity id="artChallenge" position="0 0.95 -1.5" rotation="-25 0 0">
+      <a-entity id="artCh" he-text="value:; width:1.6; height:0.3; size:54; bg:rgba(20,14,48,0.92); border:#22c55e; color:#fff"></a-entity>
+      ${btn('done', '✅ סיימתי!', -0.42, -0.24, 0.7, '#16a34a')}${btn('next', '🎲 אתגר אחר', 0.42, -0.24, 0.7, '#0e7490')}
+    </a-entity>
+    <a-entity id="artRig">
+      <a-entity camera look-controls="reverseMouseDrag: true" wasd-controls="acceleration: 20" position="0 1.6 0"></a-entity>
+      <a-entity id="artR" laser-controls="hand: right" raycaster="objects: .clickable; far: 6; lineColor: #ffc53d"></a-entity>
+      <a-entity id="artL" laser-controls="hand: left" raycaster="objects: .clickable; far: 6; lineColor: #ffc53d"></a-entity>
+      <a-entity class="clickable" data-btn="exit" position="-0.75 0.75 -1.1" rotation="-35 20 0" he-text="value:✖ סיום; width:0.36; height:0.14; size:80; bg:rgba(239,68,68,0.95); color:#ffffff"></a-entity>
+    </a-entity>
+  </a-scene>`;
+  const sc = el.querySelector('a-scene'), $e = q => el.querySelector(q), root = $e('#artRoot');
+  await new Promise(r => sc.hasLoaded ? r() : sc.addEventListener('loaded', r, {once: true}));
+  const st = {tool: 'draw', color: COLORS[5], shape: 'box', size: 1, stars: 0, ch: 0};
+  const SIZES = [['קטן', 0.6], ['בינוני', 1], ['גדול', 1.6], ['ענק', 2.6]]; let sizeI = 1;
+  const say = t => $e('#artTitle').setAttribute('he-text', 'value', t);
+  const fx = n => { try { RKX.fx(n); } catch {} }, buzz = (p, ms) => { try { RKX.buzz(p, ms); } catch {} };
+  const geo = (kind, s) => { const k = 0.12 * s;
+    return kind === 'box' ? new THREE.BoxGeometry(k * 1.6, k * 1.6, k * 1.6) : kind === 'sphere' ? new THREE.SphereGeometry(k, 28, 18)
+      : kind === 'cone' ? new THREE.ConeGeometry(k, k * 2, 28) : kind === 'cylinder' ? new THREE.CylinderGeometry(k * 0.8, k * 0.8, k * 2, 28)
+      : kind === 'torus' ? new THREE.TorusGeometry(k, k * 0.35, 16, 40) : new THREE.ConeGeometry(k * 1.1, k * 1.8, 4); };
+  const mat = c => new THREE.MeshStandardMaterial({color: c, roughness: 0.45, metalness: 0.05});
+  const made = [];   // for undo
+  const addMesh = (mesh) => { mesh.userData.art = true; root.object3D.add(mesh); made.push(mesh); mesh.scale.setScalar(0.01);
+    const t0 = performance.now(); const grow = () => { const k = Math.min(1, (performance.now() - t0) / 250); mesh.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(grow); }; grow(); };
+  const tipOf = (c, d = 0.08) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(); c.object3D.getWorldPosition(p); c.object3D.getWorldQuaternion(q);
+    return p.add(new THREE.Vector3(0, 0, -d).applyQuaternion(q)); };
+  const camFront = () => { const cam = sc.camera, p = new THREE.Vector3(), d = new THREE.Vector3(); cam.getWorldPosition(p); cam.getWorldDirection(d); return p.add(d.multiplyScalar(0.9)); };
+  const spawn = at => { const m = new THREE.Mesh(geo(st.shape, SIZES[sizeI][1]), mat(st.color)); m.position.copy(root.object3D.worldToLocal(at.clone()));
+    m.rotation.y = Math.random() * 0.6; addMesh(m); fx('pop'); buzz(0.4, 40); };
+  const artHit = c => { const rc = c.components.raycaster?.raycaster; if (!rc) return null; const hits = rc.intersectObjects(made, false); return hits[0]?.object || null; };
+  const uiHit = c => (c.components.raycaster?.intersectedEls || []).some(e => e.classList.contains('ui') || e.dataset.btn);
+  const nearest = (p, max = 0.3) => { let best = null, bd = max; const w = new THREE.Vector3(); made.forEach(m => { m.getWorldPosition(w); const d = w.distanceTo(p); if (d < bd) { bd = d; best = m; } }); return best; };
+  // ---- tools on the panels ----
+  const setTool = t => { st.tool = t; $e('#artShapes').setAttribute('visible', t === 'shape');
+    el.querySelectorAll('[data-b^="tool:"]').forEach(b => b.setAttribute('he-text', 'bg', b.dataset.b === 'tool:' + t ? '#f59e0b' : '#1e40af'));
+    say({draw: '*✏️ ציור באוויר|לוחצים על ההדק ומזיזים את היד', shape: '*🧱 צורות|בוחרים צורה, ולוחצים על ההדק במקום ריק', move: '*✋ הזזה והגדלה|מחזיקים צורה עם ההדק או עם כפתור האחיזה|והג׳ויסטיק מגדיל ומקטין', paint: '*🎨 צביעה|בוחרים צבע ומכוונים אל צורה או ציור'}[t]); fx('select'); };
+  el.querySelectorAll('.ui').forEach(b => b.addEventListener('click', () => { const [k, v] = b.dataset.b.split(':');
+    if (k === 'tool') setTool(v);
+    else if (k === 'color') { st.color = v; const m = $e('#artColorMark'); m.setAttribute('position', b.getAttribute('position')); fx('select'); }
+    else if (k === 'shape') { st.shape = v; el.querySelectorAll('[data-b^="shape:"]').forEach(x => x.setAttribute('he-text', 'bg', x === b ? '#f59e0b' : '#7c3aed')); fx('select'); }
+    else if (k === 'add') spawn(camFront());
+    else if (k === 'size') { sizeI = Math.max(0, Math.min(SIZES.length - 1, sizeI + +v)); $e('#artSize').setAttribute('he-text', 'value', 'גודל: ' + SIZES[sizeI][0]); fx('select'); }
+    else if (k === 'undo') { const m = made.pop(); if (m) { root.object3D.remove(m); m.geometry.dispose(); fx('whoosh'); } }
+    else if (k === 'clear') { if (!made.length) return; made.splice(0).forEach(m => { root.object3D.remove(m); m.geometry.dispose(); }); fx('whoosh'); say('*🗑️ הדף נקי|אפשר להתחיל יצירה חדשה'); }
+    else if (k === 'done') { st.stars++; fx('correct'); buzz(0.6, 120); say(`*🌟 יצירה מדהימה!|קיבלתם כוכב · ⭐ ${st.stars}|לחצו "אתגר אחר" לאתגר הבא`);
+      try { document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: st.stars, total: st.stars, kind: 'art'}})); } catch {} }
+    else if (k === 'next') nextCh(); }));
+  const nextCh = () => { st.ch = (st.ch + 1 + Math.floor(Math.random() * (ART_CHALLENGES.length - 1))) % ART_CHALLENGES.length;
+    $e('#artCh').setAttribute('he-text', 'value', `*🎯 אתגר|${ART_CHALLENGES[st.ch]}`); fx('select'); };
+  // ---- the controllers: draw, add shapes, move/scale, paint ----
+  const hands = ['#artR', '#artL'].map(q => ({c: $e(q), drawing: null, held: null, pts: [], stick: 0}));
+  const endStroke = h => { if (!h.drawing) return; if (h.pts.length < 2) { root.object3D.remove(h.drawing); made.splice(made.indexOf(h.drawing), 1); } h.drawing = null; h.pts = []; };
+  const rebuild = h => { if (h.pts.length < 2) return; const curve = new THREE.CatmullRomCurve3(h.pts);
+    const g = new THREE.TubeGeometry(curve, Math.min(400, h.pts.length * 3), 0.009 * SIZES[sizeI][1], 8, false); h.drawing.geometry.dispose(); h.drawing.geometry = g; };
+  const grab = (h, m) => { h.held = m; h.c.object3D.attach(m); buzz(0.5, 50); fx('select'); };
+  const release = h => { if (!h.held) return; root.object3D.attach(h.held); h.held = null; buzz(0.25, 30); };
+  hands.forEach(h => {
+    h.c.addEventListener('triggerdown', () => { if (uiHit(h.c)) return; const tip = tipOf(h.c);
+      if (st.tool === 'draw') { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshStandardMaterial({color: st.color, roughness: 0.35, emissive: st.color, emissiveIntensity: 0.25}));
+        m.userData.art = true; root.object3D.add(m); made.push(m); h.drawing = m; h.pts = [root.object3D.worldToLocal(tip.clone())]; }
+      else if (st.tool === 'shape') spawn(tipOf(h.c, 0.25));
+      else if (st.tool === 'move') { const m = artHit(h.c) || nearest(tip); if (m) grab(h, m); }
+      else if (st.tool === 'paint') { const m = artHit(h.c) || nearest(tip, 0.2); if (m) { m.material = m.material.clone(); m.material.color.set(st.color); if (m.material.emissive && m.geometry.type === 'TubeGeometry') m.material.emissive.set(st.color); fx('select'); buzz(0.3, 30); } } });
+    h.c.addEventListener('triggerup', () => { endStroke(h); if (st.tool === 'move') release(h); });
+    h.c.addEventListener('gripdown', () => { const m = artHit(h.c) || nearest(tipOf(h.c)); if (m) grab(h, m); });
+    h.c.addEventListener('gripup', () => release(h));
+    h.c.addEventListener('thumbstickmoved', e => { h.stick = e.detail.y; });
+  });
+  let last = 0;
+  const loop = () => { if (!el.isConnected) return; requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+    hands.forEach(h => {
+      if (h.drawing) { const p = root.object3D.worldToLocal(tipOf(h.c)); if (p.distanceTo(h.pts[h.pts.length - 1]) > 0.012) { h.pts.push(p); if (h.pts.length % 3 === 0 || h.pts.length < 6) rebuild(h); buzz(0.05, 10); } }
+      if (h.held && Math.abs(h.stick) > 0.2) { const k = 1 - h.stick * dt * 1.6; const s = Math.max(0.15, Math.min(8, h.held.scale.x * k)); h.held.scale.setScalar(s); }
+    }); };
+  requestAnimationFrame(loop);
+  el.querySelector('[data-btn=exit]').addEventListener('click', () => { try { if (sc.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
+  setTool('draw'); st.ch = Math.floor(Math.random() * ART_CHALLENGES.length); $e('#artCh').setAttribute('he-text', 'value', `*🎯 אתגר|${ART_CHALLENGES[st.ch]}`);
+  say('*🎨 סטודיו האמנות|לוחצים על ההדק ומציירים באוויר|בפאנל משמאל: צורות, צבעים, הזזה והגדלה');
+}
 async function buildGeometryLab(el){
   registerHebrewText();
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
@@ -1995,6 +2125,9 @@ const WORLD_EXP = {
   'builtin:ride-safe': {theme: 'city', icon: '🛴', color: '#22c55e', title: 'רוכבים בטוח',
     lines: ['קסדה על הראש…', 'ידיים על הכידון…', 'העיר מחכה לנו', 'יוצאים לרכוב!'],
     welcome: 'ברוכים הבאים לעיר! רוכבים לאט, ובכל פעם שמשהו קורה בדרך, עוצרים ומחליטים מה הכי בטוח לעשות.', badge: 'רוכבים בטוחים', particles: 'dust'},
+  'builtin:art-studio': {theme: 'lab', icon: '🎨', color: '#a855f7', title: 'סטודיו האמנות',
+    lines: ['מכחול של אור…', 'צבעים באוויר…', 'צורות שאפשר להזיז ולהגדיל', 'בואו ניצור!'],
+    welcome: 'ברוכים הבאים לסטודיו האמנות! מציירים באוויר עם ההדק, בונים צורות תלת-ממדיות, מזיזים, מגדילים וצובעים. נסו את האתגר שמחכה לכם למטה.', badge: 'אמני המרחב', particles: 'dust'},
   'builtin:geometry': {theme: 'lab', icon: '🔷', color: '#ff7a1a', title: 'מעבדת הגופים',
     lines: ['ברוכים הבאים למעבדה הסודית', 'כאן הגופים ההנדסיים מרחפים באוויר', 'נספור יחד פאות, מקצועות וקודקודים', 'מוכנים? נכנסים!'],
     welcome: 'ברוכים הבאים למעבדת הגופים! כוונו אל אחד הגופים ולחצו עליו, כדי לגלות כמה פאות, מקצועות וקודקודים יש לו.', badge: 'אלופי הגופים', particles: 'shapes'},
@@ -4098,6 +4231,8 @@ async function renderContent(c, el, opts = {}){
           if (sc?.hasLoaded) setTimeout(enter, 400); else sc?.addEventListener('loaded', () => setTimeout(enter, 400), {once: true}); } };
       document.removeEventListener('rk-ride-again', window.__rkAgain || (() => {})); window.__rkAgain = again;
       document.addEventListener('rk-ride-again', again); await go();
+    } else if (c.type === 'webxr' && u === 'builtin:art-studio') {
+      await loadAframe(); await playWorld(el, u, h => buildArtStudio(h));
     } else if (c.type === 'webxr' && u === 'builtin:geometry') {
       await loadAframe(); await playWorld(el, u, h => buildGeometryLab(h));
     } else if (c.type === 'webxr' && u === 'builtin:solar') {
