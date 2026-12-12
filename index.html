@@ -365,6 +365,7 @@
   .bigbtn{font-size:22px;padding:14px 30px;border-radius:14px}
   .playbtn{position:absolute;bottom:60px;left:50%;transform:translateX(-50%);z-index:5;font-size:20px;padding:14px 26px;border-radius:14px}
 .pver{position:fixed;bottom:8px;left:12px;font-size:13px;color:rgba(255,255,255,.55);background:rgba(0,0,0,.25);padding:3px 10px;border-radius:10px;z-index:5;pointer-events:none;direction:rtl}
+.updbtn{background:#1e40af!important;color:#fff!important;margin-inline-end:8px}
 </style>
 </head>
 <body>
@@ -5845,10 +5846,18 @@ async function startDevice(){
   function shell(){
     app.innerHTML = `<div class="pl"><div class="pbar">
       <div class="plogo" id="logo">Robo<b>Keff</b></div><div class="ptitle" id="ptitle"></div>
-      <div class="pinfo" id="pinfo"></div><button class="homebtn" id="home">⌂ בית</button></div>
+      <div class="pinfo" id="pinfo"></div><button class="homebtn updbtn" id="pupd" title="בדיקה אם יש גרסה חדשה של האפליקציה והמערכת">⬆ בדיקת עדכון</button><button class="homebtn" id="home">⌂ בית</button></div>
       <div class="pver" id="pver"></div>
       <div class="pstage" id="stage"></div></div>`;
     $('#home').onclick = () => { if (!isLocked()) goHome(); };
+    // one clear button for updates: the headset app downloads its new version (an "Install" window pops up),
+    // and the system itself reloads if the site has a newer version
+    $('#pupd').onclick = async () => { const b = $('#pupd'); b.disabled = true; b.textContent = '⏳ בודק…';
+      const N = window.RoboKeffNative; try { N?.checkUpdate?.(); } catch {}
+      let v = ''; try { v = (await (await fetch('version.json?t=' + Date.now(), {cache: 'no-store'})).json()).v; } catch {}
+      if (v && v !== APP_VERSION) { b.textContent = '⬆ מעדכן את המערכת…'; setTimeout(() => reloadToVersion(v), 800); return; }
+      b.textContent = N?.checkUpdate ? '✓ נבדק – אם יש גרסה חדשה יופיע חלון "התקנה"' : '✓ המערכת מעודכנת';
+      setTimeout(() => { b.disabled = false; b.textContent = '⬆ בדיקת עדכון'; }, 6000); };
     $('#logo').onclick = () => {   // 5 לחיצות על הלוגו → תפריט מורה
       const t = Date.now(); P.taps = t - P.tapT < 1500 ? P.taps + 1 : 1; P.tapT = t;
       if (P.taps >= 5) { P.taps = 0; askPin(); }
