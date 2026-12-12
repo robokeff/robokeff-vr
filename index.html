@@ -6137,6 +6137,7 @@ async function checkVersion(){
     const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
     const {v} = await r.json(); if (!v || v === APP_VERSION) return;
     if (new URL(location.href).searchParams.get('v') === v) return; // כבר ניסינו לטעון את הגרסה הזאת (מטמון) — לא נכנסים ללולאה
+    try { window.RoboKeffNative?.checkUpdate?.(); } catch {}   // the headset app checks for its own new version too
     if (!pendingVersion) { pendingVersion = v; pendingSince = Date.now(); }
     if (MODE === 'device') {
       const atHome = !document.querySelector('#stage iframe, #stage video, #stage a-scene, .pover');

@@ -58,14 +58,16 @@ class MainActivity : Activity() {
         web.loadUrl(Config.START_URL)
         AppInventory.report(this)
         Guard.start(this)
-        // עדכון עצמי: בדיקה בהפעלה ואחר כך כל 3 שעות
+        // עדכון עצמי: בדיקה בהפעלה, כל 15 דקות, וכל פעם שחוזרים לאפליקציה
         Updater.onStatus = { msg -> runOnUiThread { versionLabel.text = msg } }
         Updater.check(this)
         val h = Handler(Looper.getMainLooper())
-        h.postDelayed(object : Runnable { override fun run() { Updater.check(this@MainActivity); h.postDelayed(this, 3 * 3600_000L) } }, 3 * 3600_000L)
+        h.postDelayed(object : Runnable { override fun run() { Updater.check(this@MainActivity); h.postDelayed(this, 15 * 60_000L) } }, 15 * 60_000L)
     }
 
+    private var lastUpdCheck = 0L
     override fun onResume() {
+        if (System.currentTimeMillis() - lastUpdCheck > 2 * 60_000L) { lastUpdCheck = System.currentTimeMillis(); Updater.check(this) }
         super.onResume()
         hideSystemBars()
         enterLockTaskIfPossible()
