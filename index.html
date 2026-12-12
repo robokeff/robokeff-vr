@@ -317,6 +317,7 @@
   .rm-chips{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px} .rm-chips .chip{white-space:nowrap;cursor:pointer} .rm-chips .chip.on{background:var(--brand,#ff7a1a);color:#fff}
   .rm-item{padding:14px 12px;border-radius:12px;background:var(--card,#141a33);margin:6px 0;cursor:pointer;font-size:16px}
   .rm-dead{text-align:center;padding:80px 20px;font-size:48px} .rm-dead h2{font-size:24px}
+  .alert-strip{background:#ef4444;color:#fff;padding:10px 16px;font-weight:700;cursor:pointer;text-align:center}
   .rk-exit{position:fixed;top:12px;left:12px;z-index:9000;font-size:26px;font-weight:800;padding:14px 26px;border-radius:16px;border:0;background:#ef4444;color:#fff;box-shadow:0 6px 18px #0008;cursor:pointer}
   /* מסך הבית במשקפת */
   .hhero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:26px 30px 6px;flex-wrap:wrap}
@@ -398,7 +399,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261212215950'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261212222027'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -662,6 +663,10 @@ function makeDemoApi(){
     async worldImage(){ throw new Error('תמונות AI זמינות באתר המחובר'); },
     async logError(row){ const L = S().errors = S().errors || []; L.unshift({id: Date.now() + Math.random(), created_at: new Date().toISOString(), ...row}); L.length = Math.min(L.length, 200); db.save(); },
     async errors(){ return S().errors || []; },
+    async alerts(){ return S().alerts || (S().alerts = [{id: 1, service: 'gemini_tts', kind: 'quota', title: 'נגמרה המכסה של שירות הקריינות (Gemini TTS)', detail: 'הדגמה: המכסה היומית של המודל נגמרה', count: 12, first_at: nowISO(), last_at: nowISO(), resolved_at: null}]); },
+    async resolveAlert(id){ const a = (S().alerts || []).find(x => x.id === id); if (a) a.resolved_at = nowISO(); db.save(); },
+    async deleteAlert(id){ S().alerts = (S().alerts || []).filter(x => x.id !== id); db.save(); },
+    async usage(){ return {db_mb: 16, db_limit: 500, storage_mb: 258, storage_limit: 1024, tts_mb: 180}; },
     async clearErrors(){ S().errors = []; db.save(); },
     async saveContent(c){
       if (!isSuper()) { if (!c.school_id || c.school_id !== me().school_id) throw new Error('מנהל בית ספר יכול לערוך רק תכנים של בית הספר שלו'); }
@@ -870,6 +875,10 @@ async function makeSupabaseApi(){
     worldImage(image){ return this.aiCall({image}, 'url'); },
     async logError(row){ await sb.from('vr_error_log').insert(row); },
     errors: () => q(sb.from('vr_error_log').select('*').order('created_at', {ascending: false}).limit(300)),
+    alerts: () => q(sb.from('vr_alerts').select('*').order('last_at', {ascending: false}).limit(100)),
+    resolveAlert: id => q(sb.from('vr_alerts').update({resolved_at: new Date().toISOString()}).eq('id', id)),
+    deleteAlert: id => q(sb.from('vr_alerts').delete().eq('id', id)),
+    usage: () => q(sb.rpc('vr_usage_check')),
     async clearErrors(){ return q(sb.from('vr_error_log').delete().gt('id', 0)); },
     async tts(text, voice){ const {data, error} = await sb.functions.invoke('vr-tts', {body: {text, voice}}); if (error || !data?.url) throw new Error(data?.error || error?.message || 'tts'); return data.url; }
   };
@@ -4130,7 +4139,8 @@ async function loadAll(){
     soft(api.cprofiles()), soft(api.profileContent()), soft(api.schoolProfiles())]);
   const requests = isSuper() ? await soft(api.joinRequests()) : [];
   const lessons = await soft(api.lessons());
-  st.data = {schools, devices, content, allowed, cprofiles, pc, sp, requests, lessons};
+  const alerts = isSuper() && api.alerts ? await soft(api.alerts()) : [];
+  st.data = {schools, devices, content, allowed, cprofiles, pc, sp, requests, lessons, alerts};
   if (st.school !== 'all' && !schools.some(s => s.id === st.school)) st.school = 'all';
   if (!isSuper() && schools[0]) st.school = schools[0].id;
 }
@@ -4728,7 +4738,67 @@ async function renderReports(m){
   };
 }
 
-/* ---------- בקשות הצטרפות (מנהל-על) ---------- */
+/* ---------- התראות: מכסות, קרדיטים ותשלומים של שירותים חיצוניים (מנהל-על) ---------- */
+const ORG = 'ajfauclxykfabaccucnj';
+const ALERT_SVC = {
+  gemini_tts: {name: 'קריינות (Gemini TTS)', icon: '🗣', what: 'משפטים שכבר הוקלטו ממשיכים להתנגן. משפטים חדשים לא ייווצרו עד שהמכסה מתחדשת (בדרך כלל למחרת). השרת כבר עובר לבד לשני מודלים חלופיים.',
+    fix: 'כדי לקבל מכסה גדולה יותר: מעלים את רמת החיוב (Tier) של הפרויקט ב-Google, או מחכים ליום הבא.',
+    links: [['💳 חיוב ותשלום ב-Google', 'https://console.cloud.google.com/billing'], ['📊 שימוש ומכסות', 'https://aistudio.google.com/usage'], ['⏱ מגבלות קצב', 'https://ai.dev/rate-limit'], ['🔑 מפתחות API', 'https://aistudio.google.com/apikey']]},
+  gemini_ai: {name: 'Gemini (עולמות ותמונות)', icon: '✨', what: 'יצירת עולמות חדשים, תמונות לתחנות ותמונות שער לא עובדת כרגע. עולמות ותמונות שכבר נוצרו ממשיכים לעבוד.',
+    fix: 'בודקים שהחיוב פעיל ושיש יתרה, ושהמפתח VRKeff תקין. אחרי תשלום הכול חוזר לעבוד לבד.',
+    links: [['💳 חיוב ותשלום ב-Google', 'https://console.cloud.google.com/billing'], ['📊 שימוש ומכסות', 'https://aistudio.google.com/usage'], ['🔑 מפתחות API', 'https://aistudio.google.com/apikey']]},
+  whatsapp: {name: 'וואטסאפ (Green API)', icon: '🟢', what: 'הודעות וואטסאפ למורים (קישור לשלט) לא נשלחות. הקישורים עצמם ממשיכים לעבוד.',
+    fix: 'נכנסים לקונסולה של Green API: מחדשים או משדרגים את התוכנית, או סורקים שוב את הברקוד אם הטלפון התנתק. אחר כך לוחצים "🔌 בדיקת התחברות" בעמוד הוואטסאפ.',
+    links: [['💳 תשלום ותוכנית ב-Green API', 'https://console.green-api.com/'], ['🟢 הגדרות הוואטסאפ במערכת', '#wa']]},
+  supabase_storage: {name: 'אחסון קבצים (Supabase)', icon: '🗄', what: 'כשהאחסון מתמלא, אי אפשר לשמור תמונות, קריינות וקבצים חדשים.',
+    fix: 'שדרוג לתוכנית Pro ב-Supabase (8GB מסד, 100GB אחסון), או ניקוי קבצים ישנים. הקריינות שמורה כקבצי WAV ותופסת את רוב המקום.',
+    links: [['💳 תוכנית ותשלום ב-Supabase', `https://supabase.com/dashboard/org/${ORG}/billing`], ['📊 שימוש', `https://supabase.com/dashboard/org/${ORG}/usage`]]},
+  supabase_db: {name: 'מסד נתונים (Supabase)', icon: '🧮', what: 'כשמסד הנתונים מתמלא, המערכת עוברת למצב קריאה בלבד ואי אפשר לשמור שינויים.',
+    fix: 'שדרוג לתוכנית Pro ב-Supabase, או ניקוי יומן השגיאות ודוחות ישנים.',
+    links: [['💳 תוכנית ותשלום ב-Supabase', `https://supabase.com/dashboard/org/${ORG}/billing`], ['📊 שימוש', `https://supabase.com/dashboard/org/${ORG}/usage`]]},
+  other: {name: 'שירות חיצוני', icon: '⚠️', what: 'אחד השירותים החיצוניים החזיר שגיאת תשלום או קרדיט.', fix: 'בפרטים רואים איזה שירות. נכנסים לחשבון שלו ומחדשים.', links: []}
+};
+async function renderAlerts(m){
+  if (!isSuper()) { m.innerHTML = ''; return; }
+  m.innerHTML = '<div class="empty">טוען…</div>';
+  let rows = [], use = null, err = '';
+  try { [rows, use] = await Promise.all([api.alerts(), api.usage().catch(e => { err = e.message; return null; })]); }
+  catch (e) { m.innerHTML = `<div class="empty">לא ניתן לטעון את ההתראות: ${esc(e.message)}<br><span class="muted">אם זו הפעם הראשונה, ייתכן שהטבלה vr_alerts עוד לא נוצרה בשרת.</span></div>`; return; }
+  st.data.alerts = rows;
+  const open = rows.filter(a => !a.resolved_at), old = rows.filter(a => a.resolved_at);
+  const t = d => new Date(d).toLocaleString('he-IL', {dateStyle: 'short', timeStyle: 'short'});
+  const lk = ([l, u]) => u === '#wa' ? `<button class="btn sm" data-wa="1">${l}</button>` : `<a class="btn sm" href="${u}" target="_blank" rel="noopener">${l} ↗</a>`;
+  const card = a => { const S = ALERT_SVC[a.service] || ALERT_SVC.other;
+    return `<div class="card" style="border-inline-start:6px solid ${a.resolved_at ? '#64748b' : '#ef4444'};margin-bottom:12px">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:26px">${S.icon}</span><b style="font-size:17px;flex:1">${esc(a.title)}</b>
+        <span class="chip">${esc(S.name)}</span>${a.count > 1 ? `<span class="chip">×${a.count}</span>` : ''}</div>
+      <div class="muted" style="font-size:13px;margin:6px 0">לראשונה: ${t(a.first_at)} · לאחרונה: ${t(a.last_at)}${a.resolved_at ? ' · טופל: ' + t(a.resolved_at) : ''}</div>
+      ${a.resolved_at ? '' : `<p style="margin:6px 0"><b>מה זה אומר:</b> ${S.what}</p><p style="margin:6px 0"><b>מה עושים:</b> ${S.fix}</p>`}
+      ${a.detail ? `<details><summary class="muted">פרטים טכניים</summary><pre dir="ltr" style="white-space:pre-wrap;font-size:11px">${esc(a.detail)}</pre></details>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">${S.links.map(lk).join('')}
+        ${a.resolved_at ? '' : `<button class="btn sm primary" data-res="${a.id}">✓ טופל</button>`}<button class="btn sm danger" data-del="${a.id}">🗑 מחיקה</button></div></div>`; };
+  const meter = (label, v, lim, extra = '') => { const p = Math.min(100, Math.round(v / lim * 100)), c = p >= 90 ? '#ef4444' : p >= 80 ? '#f59e0b' : '#22c55e';
+    return `<div style="flex:1;min-width:220px"><div style="display:flex;justify-content:space-between"><b>${label}</b><span>${v} / ${lim}MB (${p}%)</span></div>
+      <div style="height:12px;background:#0002;border-radius:8px;overflow:hidden;margin-top:6px"><div style="width:${p}%;height:100%;background:${c}"></div></div>${extra ? `<div class="muted" style="font-size:12px;margin-top:4px">${extra}</div>` : ''}</div>`; };
+  m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">כשמכסה, קרדיט או מנוי של שירות חיצוני נגמרים, נפתחת כאן התראה עם קישור לתשלום או לעדכון. ההתראה נשארת עד שמסמנים "טופל". אם הבעיה חוזרת, נפתחת התראה חדשה.</span>
+      <button class="btn" id="arefresh">↻ רענון</button>${old.length ? '<button class="btn" id="aclean">🧹 מחיקת ההתראות שטופלו</button>' : ''}</div>
+    ${open.length ? open.map(card).join('') : '<div class="empty" style="margin-bottom:12px">✅ אין התראות פתוחות. כל השירותים פועלים.</div>'}
+    <div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">📦 שימוש ב-Supabase (תוכנית חינמית)</h3>
+      ${use ? `<div style="display:flex;gap:24px;flex-wrap:wrap">${meter('🗄 אחסון קבצים', use.storage_mb, use.storage_limit, `מתוכם קריינות: ${use.tts_mb}MB`)}${meter('🧮 מסד נתונים', use.db_mb, use.db_limit)}</div>
+        <p class="muted" style="font-size:13px">מ-80% נפתחת התראה אוטומטית. התנועה החודשית (Egress) לא נמדדת כאן. רואים אותה בעמוד השימוש של Supabase.</p>`
+        : `<p class="muted">לא ניתן לבדוק את השימוש${err ? ': ' + esc(err) : ''}</p>`}</div>
+    <div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">🔗 כל החשבונות במקום אחד</h3>
+      ${Object.entries(ALERT_SVC).filter(([k, v]) => v.links.length && k !== 'supabase_db').map(([k, S]) => `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0"><b style="min-width:200px">${S.icon} ${S.name}</b>${S.links.map(lk).join('')}</div>`).join('')}</div>
+    ${old.length ? `<details><summary class="muted" style="cursor:pointer">היסטוריה: ${old.length} התראות שטופלו</summary><div style="margin-top:10px">${old.map(card).join('')}</div></details>` : ''}`;
+  $('#arefresh').onclick = async () => { await renderAlerts(m); renderShell(); renderMain(); };
+  const after = async msg => { toast(msg); st.data.alerts = await api.alerts().catch(() => st.data.alerts); renderShell(); renderMain(); };
+  m.querySelectorAll('[data-res]').forEach(b => b.onclick = async () => { try { await api.resolveAlert(+b.dataset.res); after('סומן כטופל'); } catch (e) { toast('לא הצלחתי לעדכן: ' + e.message, true); } });
+  m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (!await confirmBox('למחוק את ההתראה?')) return; try { await api.deleteAlert(+b.dataset.del); after('נמחקה'); } catch (e) { toast('לא הצלחתי למחוק: ' + e.message, true); } });
+  m.querySelectorAll('[data-wa]').forEach(b => b.onclick = () => waSettings());
+  const ac = $('#aclean'); if (ac) ac.onclick = async () => { if (!await confirmBox(`למחוק ${old.length} התראות שטופלו?`)) return; try { for (const a of old) await api.deleteAlert(a.id); after('ההיסטוריה נמחקה'); } catch (e) { toast('שגיאה: ' + e.message, true); } };
+}
+
+/* ---------- יומן שגיאות (מנהל-על) ---------- */
 async function renderErrors(m){
   if (!isSuper()) { m.innerHTML = ''; return; }
   m.innerHTML = '<div class="empty">טוען…</div>';
@@ -4844,6 +4914,8 @@ function renderShell(){
   tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
   const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
   if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`], ['errors', '🐞 יומן שגיאות']);
+  const openAlerts = (st.data.alerts || []).filter(a => !a.resolved_at);
+  if (isSuper()) tabs.push(['alerts', `🔔 התראות ותשלומים${openAlerts.length ? ` <span class="chip" style="background:#ef4444;color:#fff">${openAlerts.length}</span>` : ''}`]);
   const roleSel = api.demo ? `<label class="muted" style="font-size:14px">החלף משתמש:</label>
       <select id="role" style="width:auto">${api.db.s.profiles.filter(p => p.active).map(p => `<option value="${p.user_id}">${esc(p.full_name)}</option>`).join('')}</select>` : '';
   $('#app').innerHTML = `
@@ -4854,11 +4926,15 @@ function renderShell(){
       <span class="muted" style="font-size:14px">${esc(st.me.full_name || '')}</span>
       ${api.demo ? '<button class="btn sm" id="reset">איפוס הדגמה</button>' : ''}
       <button class="btn sm ver-chip" id="ver" title="גרסת המערכת. לחצו כדי לבדוק אם יש עדכון">🏷 גרסה ${fmtVer(APP_VERSION)}</button>
+      ${isSuper() ? `<button class="btn sm" id="bell" title="התראות על מכסות, קרדיטים ותשלומים" style="${openAlerts.length ? 'background:#ef4444;color:#fff;border-color:#ef4444' : ''}">🔔 ${openAlerts.length || ''}</button>` : ''}
       <button class="btn sm" id="out">יציאה</button>
     </div>
+    ${isSuper() && openAlerts.length && st.tab !== 'alerts' ? `<div class="alert-strip" id="alertStrip">⚠️ ${openAlerts.length === 1 ? esc(openAlerts[0].title) : `${openAlerts.length} התראות פתוחות: ` + openAlerts.map(a => esc(ALERT_SVC[a.service]?.name || a.service)).join(' · ')} <b style="text-decoration:underline;cursor:pointer">לפרטים ולתשלום ←</b></div>` : ''}
     <div class="tabs">${tabs.map(([k, l]) => `<div class="tab ${st.tab === k ? 'on' : ''}" data-tab="${k}">${l}</div>`).join('')}</div>
     <main id="main"></main>`;
   document.querySelectorAll('.tab').forEach(t => t.onclick = () => { st.tab = t.dataset.tab; st.sel.clear(); renderShell(); renderMain(); });
+  const goAlerts = () => { st.tab = 'alerts'; renderShell(); renderMain(); };
+  $('#bell') && ($('#bell').onclick = goAlerts); $('#alertStrip') && ($('#alertStrip').onclick = goAlerts);
   $('#out').onclick = async () => { await api.signOut(); location.reload(); };
   if (api.demo) {
     $('#role').value = api.roleKey();
@@ -4913,7 +4989,7 @@ async function syncRoomsWorlds(force = false){
 
 function renderMain(){
   const m = $('#main'); if (!m) return;
-  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests, errors: renderErrors}[st.tab] || renderLive)(m);
+  ({live: renderLive, devices: renderDevices, content: renderContentTab, perm: renderPerm, profiles: renderProfiles, lessons: renderLessons, reports: renderReports, schools: renderSchools, users: renderUsers, requests: renderRequests, errors: renderErrors, alerts: renderAlerts}[st.tab] || renderLive)(m);
 }
 
 /* ---------- בקרה חיה ---------- */
