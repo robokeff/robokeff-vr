@@ -5570,65 +5570,96 @@ function showCode(codes){
 }
 function showHowTo(){
   const APK = 'https://github.com/robokeff/robokeff-vr/releases/download/launcher-latest/RoboKeffLauncher.apk';
-  const X = '$A -d '; const MAC = `cd ~/Downloads && curl -fL -o RoboKeffLauncher.apk "${APK}" && A=~/Library/Android/sdk/platform-tools/adb && $A -d install -r -t RoboKeffLauncher.apk && $A -d shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow && $A -d shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow && ${X}shell appops set com.robokeff.launcher GET_USAGE_STATS allow && $A -d shell monkey -p com.robokeff.launcher 1 && $A -d shell dumpsys package com.robokeff.launcher | grep versionName`;
-  const WIN = `adb -d install -r -t RoboKeffLauncher.apk && adb -d shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow && adb -d shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow && adb -d shell appops set com.robokeff.launcher GET_USAGE_STATS allow && adb -d shell monkey -p com.robokeff.launcher 1`;
   const cmd = (id, t) => `<div style="position:relative;margin:6px 0"><pre id="${id}" dir="ltr" style="white-space:pre-wrap;word-break:break-all;text-align:left;background:var(--card2,#0002);padding:10px 12px;border-radius:10px;font-size:12px;margin:0">${esc(t)}</pre>
     <button class="btn sm" data-copy="${id}" style="margin-top:6px">📋 העתקה</button></div>`;
   const h = (n, t) => `<h4 style="margin:18px 0 6px">${n}. ${t}</h4>`;
-  const m = modal({title: 'התקנה וחיבור של משקפת, שלב אחר שלב', wide: true, body: `
-    <p class="muted" style="margin:0 0 4px">עושים את זה פעם אחת לכל משקפת, כ-10 דקות. אחרי זה המשקפת נפתחת לבד על VRKeff ומתעדכנת לבד, בלי כבל.</p>
+  // Windows: one ready-made file. It downloads the Android tools (if missing) and the app, then installs
+  const BAT = ['@echo off','chcp 65001 >nul','title VRKeff - headset install','cd /d "%~dp0"','echo.','echo  VRKeff headset install','echo  ----------------------','set "A=adb"','where adb >nul 2>nul && goto haveadb','set "A=%~dp0platform-tools\\adb.exe"','if exist "%A%" goto haveadb','echo  Downloading Android tools (one time)...',
+    'powershell -NoProfile -Command "$ProgressPreference=\'SilentlyContinue\'; Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile \'%~dp0pt.zip\'; Expand-Archive \'%~dp0pt.zip\' -DestinationPath \'%~dp0\' -Force"',
+    'if not exist "%A%" (echo  ERROR: could not download Android tools. Check the internet. & pause & exit /b 1)',':haveadb','echo  Downloading VRKeff app...',
+    `powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest '${APK}' -OutFile '%~dp0RoboKeffLauncher.apk'"`,
+    'if not exist "%~dp0RoboKeffLauncher.apk" (echo  ERROR: could not download the app. & pause & exit /b 1)','echo  Waiting for the headset - put it on and press Allow...','"%A%" wait-for-usb-device',
+    '"%A%" -d install -r -t "%~dp0RoboKeffLauncher.apk"','if errorlevel 1 (echo. & echo  ERROR: install failed. See the troubleshooting tab. & pause & exit /b 1)',
+    ...['REQUEST_INSTALL_PACKAGES','SYSTEM_ALERT_WINDOW','GET_USAGE_STATS'].map(x => `"%A%" -d shell appops set com.robokeff.launcher ${x} allow`),
+    '"%A%" -d shell monkey -p com.robokeff.launcher 1 >nul','echo.','echo  SUCCESS! VRKeff is installed and open on the headset.','echo  Next headset: connect it and run this file again.','pause'].join('\r\n') + '\r\n';
+  // Mac: one line in Terminal; uses adb if present, otherwise downloads the Android tools once to Downloads
+  const MAC2 = `cd ~/Downloads && A=$(command -v adb || ls ~/Library/Android/sdk/platform-tools/adb 2>/dev/null || echo ~/Downloads/platform-tools/adb) && { [ -x "$A" ] || { curl -fsSLo pt.zip https://dl.google.com/android/repository/platform-tools-latest-darwin.zip && unzip -qo pt.zip; }; } && curl -fsSLo RoboKeffLauncher.apk "${APK}" && echo "Put on the headset and press Allow..." && "$A" wait-for-usb-device && "$A" -d install -r -t RoboKeffLauncher.apk && for x in REQUEST_INSTALL_PACKAGES SYSTEM_ALERT_WINDOW GET_USAGE_STATS; do "$A" -d shell appops set com.robokeff.launcher $x allow; done && "$A" -d shell monkey -p com.robokeff.launcher 1 >/dev/null && echo "SUCCESS - VRKeff installed"`;
+  const prep = `
     ${h(1, 'מה צריך')}
     <ul style="line-height:1.9;margin:0">
-      <li>משקפת Meta Quest 3, Quest 3S או Quest 2, טעונה, מחוברת ל-Wi-Fi של בית הספר.</li>
-      <li>מחשב Mac או Windows עם <b>כלי ADB</b> של Android (Android Platform Tools, חינמי).</li>
-      <li><b>כבל USB-C שמעביר נתונים</b>. כבל טעינה בלבד לא יעבוד: אם המחשב לא מזהה את המשקפת, מחליפים כבל.</li>
-      <li>אפליקציית <b>Meta Horizon</b> בטלפון, מחוברת לחשבון של המשקפת.</li>
+      <li>משקפת Meta Quest 3, 3S או 2, טעונה ומחוברת ל-Wi-Fi.</li>
+      <li><b>כבל USB-C שמעביר נתונים</b> (כבל טעינה בלבד לא יעבוד).</li>
+      <li>בלשונית "משקפות": "הוספת משקפות" עם שם ומספר כמו על המדבקה (משקפת 01), כדי לקבל <b>קוד צימוד</b>.</li>
     </ul>
-    ${h(2, 'מספר ושם לכל משקפת')}
-    <p style="margin:0">מדביקים על כל משקפת מדבקה עם מספר (01, 02, 03…), ובלשונית "משקפות" לוחצים <b>"הוספת משקפות"</b> ונותנים לה אותו שם: "משקפת 01". המערכת נותנת לכל משקפת <b>קוד צימוד</b> חד-פעמי.</p>
-    ${h(3, 'הפעלת מצב מפתחים (פעם אחת)')}
+    ${h(2, 'מצב מפתח (פעם אחת לכל משקפת)')}
+    <p style="margin:0">באפליקציית <b>Meta Horizon</b> בטלפון: תפריט ← מכשירים ← המשקפת ← הגדרות משקפת ← <b>מצב מפתח</b> ← הפעלה. אחר כך מפעילים מחדש את המשקפת.</p>`;
+  const tabs = {
+    win: `${prep}
+    ${h(3, 'התקנה ב-Windows')}
     <ol style="line-height:1.9;margin:0">
-      <li>באפליקציית Meta Horizon בטלפון: <b>תפריט ← מכשירים</b> ← בוחרים את המשקפת ← <b>הגדרות משקפת ← מצב מפתח</b> ← מפעילים.</li>
-      <li>אם מתבקשים, מאשרים חשבון מפתחים וצוות (Organization) של Meta. זה חינמי, ופעם אחת לחשבון.</li>
-      <li>מפעילים מחדש את המשקפת.</li>
+      <li>מורידים את קובץ ההתקנה: <button class="btn sm" id="hw-bat">⬇️ VRKeff-Install.bat</button></li>
+      <li>מחברים את המשקפת בכבל, ולוחצים פעמיים על הקובץ שירד. אם Windows מציג "Windows protected your PC": <b>More info ← Run anyway</b>.</li>
+      <li>שמים את המשקפת על הראש. בהודעה <b>"Allow USB debugging?"</b> מסמנים "Always allow" ולוחצים <b>Allow</b>.</li>
+      <li>מחכים ל-<span dir="ltr">SUCCESS</span>. בפעם הראשונה הקובץ מוריד גם את כלי Android, ולכן זה לוקח דקה-שתיים.</li>
     </ol>
-    ${h(4, 'התקנת אפליקציית VRKeff בכבל')}
+    <p class="muted" style="margin:8px 0 0">משקפת הבאה: מחברים ומריצים את אותו קובץ שוב.</p>`,
+    mac: `${prep}
+    ${h(3, 'התקנה ב-Mac')}
     <ol style="line-height:1.9;margin:0">
-      <li>מחברים את המשקפת למחשב בכבל ושמים אותה על הראש.</li>
-      <li>במשקפת קופצת הודעה <b>"Allow USB debugging?"</b>: מסמנים <b>"Always allow from this computer"</b> ולוחצים <b>Allow</b>. אם ההודעה לא מופיעה, מנתקים ומחברים שוב את הכבל.</li>
-      <li>במחשב פותחים <b>Terminal</b> (ב-Mac) ומדביקים את הפקודה הזו בשורה אחת, ואז Enter:</li>
+      <li>מחברים את המשקפת בכבל.</li>
+      <li>פותחים <b>Terminal</b> (‏Cmd+רווח, כותבים Terminal), מדביקים את הפקודה ולוחצים Enter:</li>
     </ol>
-    ${cmd('hcmac', MAC)}
-    <p style="margin:4px 0" class="muted">בסוף אמור להופיע <span dir="ltr">Success</span> ושורה עם <span dir="ltr">versionName</span>. ב-Windows מורידים קודם את הקובץ <a href="${APK}" style="color:var(--brand2)">RoboKeffLauncher.apk</a>, ובחלון הפקודות, באותה תיקייה, מריצים:</p>
-    ${cmd('hcwin', WIN)}
-    ${h(5, 'חיבור המשקפת למערכת')}
+    ${cmd('hcmac', MAC2)}
+    <ol start="3" style="line-height:1.9;margin:0">
+      <li>שמים את המשקפת על הראש. בהודעה <b>"Allow USB debugging?"</b> מסמנים "Always allow" ולוחצים <b>Allow</b>.</li>
+      <li>מחכים ל-<span dir="ltr">SUCCESS</span>. הפקודה מורידה לבד את כלי Android אם חסרים.</li>
+    </ol>
+    <p class="muted" style="margin:8px 0 0">משקפת הבאה: מחברים ומריצים את אותה פקודה שוב (חץ למעלה ← Enter).</p>`,
+    pair: `
+    ${h(1, 'חיבור המשקפת למערכת')}
     <ol style="line-height:1.9;margin:0">
-      <li>אפליקציית VRKeff נפתחת במשקפת במסך מלא.</li>
-      <li>מקלידים את <b>קוד הצימוד</b> של המשקפת (משלב 2). מאותו רגע השם שלה מופיע בראש המסך, והיא מופיעה כ"מחוברת" בבקרה החיה.</li>
-      <li>אפשר לנתק את הכבל. מעכשיו כשמדליקים את המשקפת, VRKeff נפתחת לבד.</li>
+      <li>אחרי ההתקנה VRKeff נפתחת במשקפת במסך מלא.</li>
+      <li>מקלידים את <b>קוד הצימוד</b>. מעכשיו השם שלה מופיע בראש המסך, והיא "מחוברת" בבקרה החיה.</li>
+      <li>מנתקים את הכבל. בכל הדלקה VRKeff נפתחת לבד.</li>
     </ol>
-    ${h(6, 'עדכונים')}
+    ${h(2, 'עדכונים')}
     <ul style="line-height:1.9;margin:0">
-      <li><b>תכנים ושיפורים באתר</b> מגיעים לבד, בלי לעשות כלום.</li>
-      <li><b>גרסה חדשה של האפליקציה</b> יורדת לבד. במשקפת מופיע חלון התקנה, ולוחצים <b>"התקנה"</b>. את מספר הגרסה ותאריך הבנייה רואים בפינת המסך, ולחיצה עליהם בודקת אם יש עדכון.</li>
+      <li><b>תכנים ושיפורים</b> מגיעים לבד.</li>
+      <li><b>גרסת אפליקציה חדשה</b>: במשקפת קופץ חלון ולוחצים "התקנה". גרסה ותאריך עדכון רואים למטה בנגן, ושם יש גם כפתור "⬆ בדיקת עדכון".</li>
     </ul>
-    ${h(7, 'איך יודעים איזו משקפת היא איזו')}
+    ${h(3, 'איזו משקפת היא איזו')}
     <ul style="line-height:1.9;margin:0">
-      <li><b>שם על המסך:</b> בכל משקפת מחוברת השם שלה מופיע כל הזמן בראש המסך.</li>
-      <li><b>כפתור 🔔 זהה:</b> בבקרה החיה בוחרים משקפת ולוחצים "זהה". על המסך שלה מופיע השם בגדול עם צליל.</li>
-      <li><b>מספר סידורי (לא חובה):</b> במשקפת ב<b>הגדרות ← מערכת ← מידע</b>, או באפליקציית Meta Horizon ← מכשירים.</li>
+      <li>השם מופיע כל הזמן בראש המסך של כל משקפת.</li>
+      <li>בבקרה החיה: בוחרים משקפת ← <b>🔔 זהה</b>, והשם קופץ בגדול עם צליל.</li>
+    </ul>`,
+    fix: `
+    <ul style="line-height:2;margin:0">
+      <li><b>המחשב לא רואה את המשקפת / נתקע ב-"Waiting":</b> מחליפים כבל, מוודאים שמצב מפתח פעיל, ומאשרים את ההודעה במשקפת.</li>
+      <li><b>"unauthorized":</b> מנתקים ומחברים את הכבל, ולוחצים Allow במשקפת.</li>
+      <li><b>"INSTALL_FAILED_UPDATE_INCOMPATIBLE":</b> מותקנת גרסה ישנה. מוחקים את VRKeff במשקפת (ספרייה ← מקורות לא ידועים) ומריצים שוב.</li>
+      <li><b>Windows חוסם את הקובץ:</b> More info ← Run anyway. אם האנטי-וירוס מוחק אותו, מורידים שוב ומאשרים.</li>
+      <li><b>קוד הצימוד לא עובד:</b> בלשונית "משקפות" לוחצים "צימוד מחדש".</li>
+      <li><b>כפתור Meta בבקר</b> יוצא למסך הבית של Meta. בהדלקה הבאה VRKeff נפתחת שוב.</li>
     </ul>
-    ${h(8, 'כשמשהו לא עובד')}
-    <ul style="line-height:1.9;margin:0">
-      <li><b>המחשב לא רואה את המשקפת:</b> מחליפים כבל, מוודאים שמצב מפתח פעיל, ומאשרים את ההודעה במשקפת.</li>
-      <li><b>"unauthorized":</b> מנתקים ומחברים את הכבל, ומאשרים במשקפת "Allow".</li>
-      <li><b>"INSTALL_FAILED_UPDATE_INCOMPATIBLE":</b> גרסה ישנה מותקנת. מוחקים את VRKeff במשקפת (ספרייה ← מקורות לא ידועים) ומריצים שוב.</li>
-      <li><b>קוד הצימוד לא עובד:</b> בלשונית "משקפות" לוחצים "צימוד מחדש" ומקבלים קוד חדש.</li>
-    </ul>
-    <p class="muted" style="margin-top:14px">טוב לדעת: כפתור Meta בבקר עדיין יוצא למסך הבית של Meta. המשקפת תופיע אז בלוח כ"לא מחוברת", ובהדלקה הבאה VRKeff נפתחת שוב.</p>
-    ${api.demo ? `<p style="margin-top:14px"><b>לניסוי במצב הדגמה:</b> <a href="#device" target="_blank" style="color:var(--brand2)">פתח נגן משקפת בלשונית חדשה</a> והקלד את הקוד <b>DEMO42</b>.</p>` : ''}`});
-  document.querySelectorAll('[data-copy]').forEach(b => b.onclick = () => {
-    navigator.clipboard?.writeText(document.getElementById(b.dataset.copy).textContent).then(() => { b.textContent = '✓ הועתק'; setTimeout(() => b.textContent = '📋 העתקה', 1500); }).catch(() => {}); });
+    ${api.demo ? `<p style="margin-top:14px"><b>במצב הדגמה:</b> <a href="#device" target="_blank" style="color:var(--brand2)">נגן משקפת בלשונית חדשה</a>, קוד <b>DEMO42</b>.</p>` : ''}`,
+  };
+  const TABS = [['win', '🪟 Windows'], ['mac', '🍎 Mac'], ['pair', '🔗 חיבור ועדכונים'], ['fix', '🛠️ כשמשהו לא עובד']];
+  let cur = (() => { try { const v = localStorage.getItem('vrk_howto_os'); if (v) return v; } catch {} return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? 'mac' : 'win'; })();
+  const m = modal({title: '📲 התקנה וחיבור משקפת', wide: true, body: `
+    <p class="muted" style="margin:0 0 8px">פעם אחת לכל משקפת, כ-5 דקות. אחר כך היא נפתחת ומתעדכנת לבד, בלי כבל.</p>
+    <div id="hw-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${TABS.map(([k, t]) => `<button class="btn sm" data-hwt="${k}">${t}</button>`).join('')}</div>
+    <div id="hw-body"></div>`});
+  const show = k => {
+    cur = k; if (k === 'win' || k === 'mac') { try { localStorage.setItem('vrk_howto_os', k); } catch {} }
+    document.getElementById('hw-body').innerHTML = tabs[k];
+    document.querySelectorAll('[data-hwt]').forEach(b => { const on = b.dataset.hwt === k; b.style.background = on ? 'var(--brand,#7c5cff)' : ''; b.style.color = on ? '#fff' : ''; b.style.fontWeight = on ? '700' : ''; });
+    document.querySelectorAll('#hw-body [data-copy]').forEach(b => b.onclick = () => {
+      navigator.clipboard?.writeText(document.getElementById(b.dataset.copy).textContent).then(() => { b.textContent = '✓ הועתק'; setTimeout(() => b.textContent = '📋 העתקה', 1500); }).catch(() => { b.textContent = 'סמנו והעתיקו ידנית'; }); });
+    const bat = document.getElementById('hw-bat');
+    if (bat) bat.onclick = () => { const u = URL.createObjectURL(new Blob([BAT], {type: 'application/octet-stream'})); const a = document.createElement('a'); a.href = u; a.download = 'VRKeff-Install.bat'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 4000); bat.textContent = '✓ ירד – פתחו אותו מתיקיית ההורדות'; };
+  };
+  document.querySelectorAll('[data-hwt]').forEach(b => b.onclick = () => show(b.dataset.hwt));
+  show(cur);
 }
 
 /* ---------- ספריית תכנים ---------- */
