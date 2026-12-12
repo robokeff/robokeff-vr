@@ -1206,7 +1206,7 @@ async function buildRideSafe(el){
   $e('#rsBike').innerHTML = bikeHtml(kind); try { RKX.fx('select'); } catch {}
   let stars = 0, step = 0; const tries = {};
   const FN = sc.components['rk-fn'].fns;
-  const ride = (toZ) => new Promise(res => { pan.setAttribute('visible', false); const from = rig.position.z, dist = from - toZ, dur = Math.max(1500, dist / 2.4 * 1000); let el = 0;
+  const ride = (toZ) => new Promise(res => { pan.setAttribute('visible', false); const from = rig.position.z, dist = from - toZ, dur = Math.max(1500, dist / 2.4 * 1000); let el = 0, bump = 0;
     const f = (t, dt) => { el += dt; const k = Math.min(1, el / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
       rig.position.z = from - dist * e;
       // feel of riding: small road bumps you see and feel in the hands (controller rumble), stronger when going faster.
@@ -1214,7 +1214,7 @@ async function buildRideSafe(el){
       const sp = k < 1 ? 1 - Math.abs(0.5 - k) : 0, ridx = rig.position.z;
       rig.position.y = (Math.sin(t / 160) * 0.006 + Math.sin(t / 47) * 0.0025) * (0.4 + sp);
       rig.rotation.z = Math.sin(t / 900) * 0.006 * sp;
-      if ((this.__bump = (this.__bump || 0) + dt) > 330 && sp > 0.15) { this.__bump = 0; try { RKX.buzz(0.08 + sp * 0.18, 35); } catch {} }
+      if ((bump += dt) > 330 && sp > 0.15) { bump = 0; try { RKX.buzz(0.08 + sp * 0.18, 35); } catch {} }
       if (Math.floor(ridx / 5) !== Math.floor((ridx + dist * 0.001) / 5) && sp > 0.3) try { RKX.buzz(0.35, 45); } catch {}
       const w = $e('#rsWheel'); if (w) w.object3D.rotation.x -= dt / 1000 * 6 * sp;
       if (k >= 1) { FN.delete(f); rig.position.y = 0; rig.rotation.z = 0; res(); } }; FN.add(f); });
