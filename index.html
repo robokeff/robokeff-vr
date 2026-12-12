@@ -1418,7 +1418,7 @@ async function buildArtStudio(el){
     ${Array.from({length: 10}, (_, i) => { const a = i / 10 * Math.PI * 2, x = Math.sin(a) * 7, z = Math.cos(a) * 7;
       return `<a-box position="${x.toFixed(2)} 1.6 ${z.toFixed(2)}" rotation="0 ${(a * 180 / Math.PI).toFixed(0)} 0" width="1.4" height="1" depth="0.05" material="color:${COLORS[i % COLORS.length]}; emissive:${COLORS[i % COLORS.length]}; emissiveIntensity:0.15"></a-box>`; }).join('')}
     <a-entity id="artRoot"></a-entity>
-    <a-entity id="artTitle" position="0 2.75 -2.6" he-text="value:*🎨 סטודיו האמנות|מציירים, בונים וצובעים במרחב; width:2.2; height:0.42; size:80; bg:rgba(20,14,48,0.9); border:#ffc53d"></a-entity>
+    <a-entity id="artTitle" position="0 2.7 -2.6" he-text="value:*🎨 סטודיו האמנות|מציירים, בונים וצובעים במרחב; width:2.6; height:0.62; size:54; bg:rgba(20,14,48,0.9); border:#ffc53d"></a-entity>
     <a-entity id="artPanel" position="-1.15 1.35 -1.1" rotation="0 40 0">
       <a-plane width="1.15" height="1.75" position="0 -0.05 -0.01" material="color:#140e30; opacity:0.88; transparent:true"></a-plane>
       ${TOOLS.map(([id, l], k) => btn('tool:' + id, l, 0, 0.72 - k * 0.15, 1.0)).join('')}
@@ -1436,7 +1436,7 @@ async function buildArtStudio(el){
       ${btn('add', '➕ הוספה לפניי', 0, -0.6, 0.9, '#16a34a')}
     </a-entity>
     <a-entity id="artChallenge" position="0 0.95 -1.5" rotation="-25 0 0">
-      <a-entity id="artCh" he-text="value:; width:1.6; height:0.3; size:54; bg:rgba(20,14,48,0.92); border:#22c55e; color:#fff"></a-entity>
+      <a-entity id="artCh" he-text="value:; width:1.7; height:0.36; size:46; bg:rgba(20,14,48,0.92); border:#22c55e; color:#fff"></a-entity>
       ${btn('done', '✅ סיימתי!', -0.42, -0.24, 0.7, '#16a34a')}${btn('next', '🎲 אתגר אחר', 0.42, -0.24, 0.7, '#0e7490')}
     </a-entity>
     <a-entity id="artRig">
@@ -1458,8 +1458,12 @@ async function buildArtStudio(el){
       : kind === 'torus' ? new THREE.TorusGeometry(k, k * 0.35, 16, 40) : new THREE.ConeGeometry(k * 1.1, k * 1.8, 4); };
   const mat = c => new THREE.MeshStandardMaterial({color: c, roughness: 0.45, metalness: 0.05});
   const made = [];   // for undo
+  // everything that moves runs from the scene's own frame tick: in the headset (VR) the page's requestAnimationFrame stops
+  const ticks = new Set();
+  if (!AFRAME.components['rk-art-tick']) AFRAME.registerComponent('rk-art-tick', {tick(t, dt){ (this.el.__artTicks || []).forEach(f => f(t, dt)); }});
+  sc.__artTicks = ticks; sc.setAttribute('rk-art-tick', '');
   const addMesh = (mesh) => { mesh.userData.art = true; root.object3D.add(mesh); made.push(mesh); mesh.scale.setScalar(0.01);
-    const t0 = performance.now(); const grow = () => { const k = Math.min(1, (performance.now() - t0) / 250); mesh.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(grow); }; grow(); };
+    const t0 = performance.now(); const grow = () => { const k = Math.min(1, (performance.now() - t0) / 250); mesh.scale.setScalar(0.01 + 0.99 * (1 - Math.pow(1 - k, 3))); if (k >= 1) ticks.delete(grow); }; ticks.add(grow); };
   const tipOf = (c, d = 0.08) => { const p = new THREE.Vector3(), q = new THREE.Quaternion(); c.object3D.getWorldPosition(p); c.object3D.getWorldQuaternion(q);
     return p.add(new THREE.Vector3(0, 0, -d).applyQuaternion(q)); };
   const camFront = () => { const cam = sc.camera, p = new THREE.Vector3(), d = new THREE.Vector3(); cam.getWorldPosition(p); cam.getWorldDirection(d); return p.add(d.multiplyScalar(0.9)); };
@@ -1505,12 +1509,12 @@ async function buildArtStudio(el){
     h.c.addEventListener('thumbstickmoved', e => { h.stick = e.detail.y; });
   });
   let last = 0;
-  const loop = () => { if (!el.isConnected) return; requestAnimationFrame(loop); const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const loop = () => { const now = performance.now(), dt = Math.min(0.05, (now - last) / 1000); last = now;
     hands.forEach(h => {
       if (h.drawing) { const p = root.object3D.worldToLocal(tipOf(h.c)); if (p.distanceTo(h.pts[h.pts.length - 1]) > 0.012) { h.pts.push(p); if (h.pts.length % 3 === 0 || h.pts.length < 6) rebuild(h); buzz(0.05, 10); } }
       if (h.held && Math.abs(h.stick) > 0.2) { const k = 1 - h.stick * dt * 1.6; const s = Math.max(0.15, Math.min(8, h.held.scale.x * k)); h.held.scale.setScalar(s); }
     }); };
-  requestAnimationFrame(loop);
+  ticks.add(loop);
   el.querySelector('[data-btn=exit]').addEventListener('click', () => { try { if (sc.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
   setTool('draw'); st.ch = Math.floor(Math.random() * ART_CHALLENGES.length); $e('#artCh').setAttribute('he-text', 'value', `*🎯 אתגר|${ART_CHALLENGES[st.ch]}`);
   say('*🎨 סטודיו האמנות|לוחצים על ההדק ומציירים באוויר|בפאנל משמאל: צורות, צבעים, הזזה והגדלה');
