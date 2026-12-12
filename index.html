@@ -969,6 +969,23 @@ const solidSay = sd => `${sd.he}. ${sd.curved || `יש לו ${sd.f} פאות, ${
 /* ---------- "רוכבים בטוח": רכיבה ברחוב עירוני על אופניים או קורקינט, עם 8 מצבים שבהם עוצרים ומחליטים ----------
    לפי חוזר משרד החינוך (אגף הבטיחות): קסדה, לא על המדרכה, לא נוסע נוסף, מעבר חצייה ברגל, ובחשכה פנסים ואפוד זוהר.
    ילדים מתחת לגיל 16 רוכבים על אופניים/קורקינט רגילים. החשמליים מותרים רק מגיל 16 (בסוף זה מוסבר). */
+// חידון התחבורה אחרי הרכיבה (התשובה הנכונה ראשונה; מוצגות מעורבבות). לפי חוקי התנועה וחוזרי משרד החינוך
+const ROAD_QUIZ = [
+  {q: 'מאיזה גיל מותר לרכוב על אופניים חשמליים או קורקינט חשמלי?', o: ['מגיל 16', 'מגיל 12', 'בכל גיל, עם קסדה'], why: 'החוק מתיר רכיבה על כלי חשמלי רק מגיל 16, ותמיד עם קסדה.'},
+  {q: 'איפה רוכבים על אופניים חשמליים?', o: ['בשביל אופניים, ואם אין – בצד ימין של הכביש', 'על המדרכה, ליד הולכי הרגל', 'באמצע הנתיב, כדי שיראו אותי'], why: 'המדרכה שייכת להולכי הרגל. רוכבים בשביל אופניים, ואם אין, צמוד לימין הכביש.'},
+  {q: 'כמה אנשים מותר להעלות על קורקינט חשמלי?', o: ['רק אחד – הרוכב', 'שניים, אם הם קטנים', 'עד שלושה בנסיעה איטית'], why: 'על קורקינט רוכב אדם אחד בלבד. נוסע נוסף מסכן את שניהם ואסור בחוק.'},
+  {q: 'מה המהירות המרבית של אופניים חשמליים לפי החוק?', o: ['25 קמ״ש', '40 קמ״ש', '60 קמ״ש'], why: 'המנוע של אופניים חשמליים חוקיים מפסיק לעזור ב-25 קמ״ש.'},
+  {q: 'איך חוצים כביש במעבר חצייה כשרוכבים על אופניים?', o: ['יורדים מהאופניים ומובילים אותם ביד', 'רוכבים מהר כדי לעבור לפני המכוניות', 'רוכבים לאט על המעבר'], why: 'במעבר חצייה הולכים. יורדים מהכלי, וכך הנהגים מבינים שאתם הולכי רגל.'},
+  {q: 'מה צריך בכלי שרוכבים עליו בחושך?', o: ['פנס לבן מקדימה, פנס אדום מאחור ואפוד זוהר', 'מספיק פנס מקדימה', 'לא צריך – יש תאורת רחוב'], why: 'בלילה הנהגים צריכים לראות אתכם מכל כיוון: פנסים מקדימה ומאחור ובגד זוהר.'},
+  {q: 'קיבלתם הודעה בטלפון באמצע רכיבה. מה עושים?', o: ['עוצרים בצד בבטחה, ורק אז מסתכלים', 'קוראים מהר ביד אחת', 'עונים בקול תוך כדי רכיבה'], why: 'שנייה של מבט בטלפון היא כמה מטרים של רכיבה עיוורת. קודם עוצרים.'},
+  {q: 'משאית גדולה עומדת לפני פנייה ימינה, ואתם לידה מימין. מה נכון?', o: ['נשארים מאחוריה, רחוק מהצד שלה', 'עוקפים אותה מימין מהר', 'נעמדים צמוד לדלת של הנהג'], why: 'לנהג משאית יש "שטח מת" ענק בצד ימין. הוא פשוט לא רואה אתכם שם.'},
+  {q: 'לפני שחוצים כביש ברגל, מה עושים?', o: ['עוצרים על המדרכה, מסתכלים לשני הצדדים ומקשיבים', 'רצים כשנראה שאין מכוניות', 'חוצים בין מכוניות חונות'], why: 'עוצרים, מסתכלים ומקשיבים, וחוצים רק כשבטוח – ועדיף במעבר חצייה.'},
+  {q: 'ירדתם מהאוטובוס וצריך לחצות את הכביש. מתי?', o: ['אחרי שהאוטובוס נסע ורואים את כל הכביש', 'מיד, ממש מלפני האוטובוס', 'מאחורי האוטובוס, כשהוא עוד עומד'], why: 'אוטובוס עומד מסתיר מכוניות שבאות, ואותכם מהן. מחכים שייסע.'},
+  {q: 'איפה הולכים כשאין מדרכה?', o: ['בשוליים, מול כיוון התנועה', 'באמצע הכביש', 'בשוליים, עם כיוון התנועה'], why: 'כשהולכים מול התנועה רואים את המכוניות שבאות, והן רואות אתכם.'},
+  {q: 'מתי חוגרים חגורת בטיחות ברכב?', o: ['תמיד, בכל מושב ובכל נסיעה', 'רק במושב הקדמי', 'רק בכביש בין-עירוני'], why: 'חגורה מצילה חיים בכל מושב – גם מאחור וגם בנסיעה קצרה.'},
+  {q: 'הרמזור להולכי רגל מהבהב בירוק כשאתם רק מגיעים. מה עושים?', o: ['מחכים לירוק הבא', 'רצים לעבור מהר', 'מתחילים לחצות לאט'], why: 'ירוק מהבהב אומר שהאור עומד להתחלף. לא מתחילים לחצות.'},
+  {q: 'איזו קסדה מתאימה לרכיבה?', o: ['קסדת אופניים סגורה עם רצועה מהודקת', 'כובע מצחייה', 'קסדה פתוחה בלי רצועה'], why: 'קסדה מגינה רק כשהיא על הראש ברצועה סגורה, גם אם נופלים.'}
+];
 const RIDE = [
   {z: -2, id: 'gear', title: 'לפני שיוצאים לדרך', q: 'מה חייבים לעשות לפני שעולים על הכלי?',
     opts: ['לחבוש קסדה ולסגור את הרצועה', 'לשים כובע מצחייה נגד השמש', 'כלום, הדרך קצרה'],
@@ -1191,9 +1208,16 @@ async function buildRideSafe(el){
   const FN = sc.components['rk-fn'].fns;
   const ride = (toZ) => new Promise(res => { pan.setAttribute('visible', false); const from = rig.position.z, dist = from - toZ, dur = Math.max(1500, dist / 2.4 * 1000); let el = 0;
     const f = (t, dt) => { el += dt; const k = Math.min(1, el / dur), e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
-      rig.position.z = from - dist * e; rig.position.y = Math.sin(t / 160) * 0.006;
-      const w = $e('#rsWheel'); if (w) w.object3D.rotation.x -= dt / 1000 * 6 * (k < 1 ? 1 - Math.abs(0.5 - k) : 0);
-      if (k >= 1) { FN.delete(f); rig.position.y = 0; res(); } }; FN.add(f); });
+      rig.position.z = from - dist * e;
+      // feel of riding: small road bumps you see and feel in the hands (controller rumble), stronger when going faster.
+      // kept small and smooth on purpose – big camera shakes make people dizzy in a headset.
+      const sp = k < 1 ? 1 - Math.abs(0.5 - k) : 0, ridx = rig.position.z;
+      rig.position.y = (Math.sin(t / 160) * 0.006 + Math.sin(t / 47) * 0.0025) * (0.4 + sp);
+      rig.rotation.z = Math.sin(t / 900) * 0.006 * sp;
+      if ((this.__bump = (this.__bump || 0) + dt) > 330 && sp > 0.15) { this.__bump = 0; try { RKX.buzz(0.08 + sp * 0.18, 35); } catch {} }
+      if (Math.floor(ridx / 5) !== Math.floor((ridx + dist * 0.001) / 5) && sp > 0.3) try { RKX.buzz(0.35, 45); } catch {}
+      const w = $e('#rsWheel'); if (w) w.object3D.rotation.x -= dt / 1000 * 6 * sp;
+      if (k >= 1) { FN.delete(f); rig.position.y = 0; rig.rotation.z = 0; res(); } }; FN.add(f); });
   // ---- עזרים: דמויות מונפשות, תנועה של הרוכב, אובייקטים במסלול ----
   const G = sel => { const e = typeof sel === 'string' ? $e(sel) : sel; return e?.querySelector('[rk-glb]')?.components['rk-glb'] || e?.components?.['rk-glb']; };
   const anim = (sel, name) => { try { G(sel)?.play(name); } catch {} };
@@ -1324,8 +1348,24 @@ async function buildRideSafe(el){
   const total = RIDE.length;
   say(`*🏁 הגעתם בשלום!|ענית נכון בפעם הראשונה על ${stars} מתוך ${total}|💡 אופניים וקורקינט חשמליים: רק מגיל 16, עם קסדה`,
       `הגעתם בשלום! עניתם נכון בפעם הראשונה על ${stars} מתוך ${total}. וזכרו: על אופניים וקורקינט חשמליים מותר לרכוב רק מגיל 16, ותמיד עם קסדה.`);
-  opts(['🔁 רוכבים שוב'], () => { document.dispatchEvent(new CustomEvent('rk-ride-again')); });
-  pan.setAttribute('visible', true);
+  // after the ride: ride again, or a road-safety quiz right here in the city
+  const endMenu = () => { pan.setAttribute('visible', true);
+    opts(['🧠 חידון תחבורה', '🔁 רוכבים שוב'], k => { if (k === 0) quiz(); else document.dispatchEvent(new CustomEvent('rk-ride-again')); }); };
+  const quiz = async () => { const qs = [...ROAD_QUIZ].sort(() => Math.random() - 0.5).slice(0, 8); let good = 0;
+    for (let n = 0; n < qs.length; n++) { const Q = qs[n], order = [0, 1, 2].sort(() => Math.random() - 0.5);
+      $e('#rsHud').setAttribute('he-text', 'value', `🧠 שאלה ${n + 1} מתוך ${qs.length} · ⭐ ${good}`);
+      say(`*🧠 חידון תחבורה|${Q.q}`, Q.q);
+      await new Promise(res => { let tried = false;
+        opts(order.map(i => Q.o[i]), async (k, o) => { const right = order[k] === 0;
+          if (right) { o.setAttribute('he-text', 'bg', '#16a34a'); if (!tried) { good++; try { RKX.fx('correct'); } catch {} }
+            say(`*✅ נכון!|${Q.why}`, 'נכון! ' + Q.why); opts(['השאלה הבאה ▶'], () => res()); }
+          else { tried = true; o.setAttribute('he-text', 'bg', '#dc2626'); try { RKX.fx('wrong'); } catch {}
+            say(`*❌ לא בדיוק|התשובה הנכונה: ${Q.o[0]}|${Q.why}`, 'לא בדיוק. התשובה הנכונה: ' + Q.o[0] + '. ' + Q.why); opts(['השאלה הבאה ▶'], () => res()); } }); }); }
+    $e('#rsHud').setAttribute('he-text', 'value', `🧠 ${good} מתוך ${qs.length}`);
+    say(`*🏆 סיימתם את החידון!|${good} תשובות נכונות מתוך ${qs.length}`, `סיימתם את החידון! ${good} תשובות נכונות מתוך ${qs.length}.`);
+    document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: good, total: qs.length, kind: 'road-quiz'}}));
+    endMenu(); };
+  endMenu();
   document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: stars, total}}));
   try { worldCelebrate(el, WORLD_EXP['builtin:ride-safe'], stars, total); } catch {}
 }
