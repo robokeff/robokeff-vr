@@ -320,7 +320,10 @@
   .alert-strip{background:#ef4444;color:#fff;padding:10px 16px;font-weight:700;cursor:pointer;text-align:center}
   .rk-exit{position:fixed;top:12px;left:12px;z-index:9000;font-size:26px;font-weight:800;padding:14px 26px;border-radius:16px;border:0;background:#ef4444;color:#fff;box-shadow:0 6px 18px #0008;cursor:pointer}
   /* מסך הבית במשקפת */
-  .hhero{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:26px 30px 6px;flex-wrap:wrap}
+  .hhero{display:flex;justify-content:space-between;align-items:center;gap:20px;margin:22px 30px 6px;padding:26px 32px;flex-wrap:wrap;border-radius:28px;
+    background:radial-gradient(circle at 12% 20%,rgba(255,122,26,.28),transparent 45%),radial-gradient(circle at 90% 80%,rgba(124,92,255,.35),transparent 50%),linear-gradient(135deg,#17224a,#0f1733);border:2px solid #2c3b6e;box-shadow:0 18px 40px #0006}
+  .hh-school{display:inline-flex;align-items:center;gap:8px;font-size:22px;font-weight:800;color:#0b1020;background:linear-gradient(90deg,#ffc53d,#ff9a3d);padding:8px 20px;border-radius:99px;margin-bottom:10px;box-shadow:0 6px 18px rgba(255,160,40,.35)}
+  .hh-stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:10px}.hh-stats span{font-size:17px;font-weight:700;background:#ffffff14;border:1px solid #ffffff22;padding:6px 14px;border-radius:99px}
   .hhero h1{margin:0;font-size:38px;background:linear-gradient(90deg,#ffc53d,#ff7a1a,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
   .hhero p{margin:4px 0 0;font-size:19px;opacity:.8}
   .hsearch{font-size:22px;padding:14px 20px;border-radius:99px;min-width:280px;background:#0f1730;border:2px solid #34467c;color:var(--text)}
@@ -376,7 +379,7 @@
 .vrk-welcome{position:fixed;inset:0;z-index:9000;background:rgba(8,12,28,.92);display:flex;align-items:center;justify-content:center;transition:opacity .3s}
 .vrk-welcome.out{opacity:0}
 .vw-box{max-width:1100px;width:92vw;text-align:center;color:#fff}.vw-logo{font-size:30px;font-weight:800;letter-spacing:1px;color:#ffc53d}.vw-logo b{color:#fff}
-.vw-box h1{font-size:54px;margin:8px 0 26px}.vw-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
+.vw-box h1{font-size:54px;margin:8px 0 26px}.vw-school{display:inline-block;margin-top:14px;font-size:32px;font-weight:800;color:#0b1020;background:linear-gradient(90deg,#ffc53d,#ff9a3d);padding:10px 30px;border-radius:99px}.vw-steps{display:grid;grid-template-columns:repeat(5,1fr);gap:16px}
 .vw-steps>div{background:#1b2850;border:2px solid #34467c;border-radius:22px;padding:22px 12px;display:flex;flex-direction:column;gap:8px}
 .vw-steps span{font-size:48px}.vw-steps b{font-size:22px}.vw-steps small{font-size:16px;opacity:.8;line-height:1.4}
 .vw-go{margin-top:30px;font-size:30px;font-weight:800;padding:18px 60px;border-radius:99px;border:0;background:linear-gradient(90deg,#ff7a1a,#ffc53d);color:#1a0d00;cursor:pointer}
@@ -1103,11 +1106,7 @@ async function buildRideSafe(el){
       <a-sphere class="rs-blink" radius="0.12" position="1.0 0.9 4.1" material="color:#ff9800; emissive:#ff9800; emissiveIntensity:1" animation="property: material.emissiveIntensity; from: 0; to: 1.4; dir: alternate; loop: true; dur: 400"></a-sphere></a-entity>
     ${human('man2', CURB + 0.55, -73.5, -90, 1.5, 'rs-friend')}
     <a-entity position="0 0 -100"><a-box position="${LX} 0.05 -6" width="0.5" height="0.12" depth="0.5" color="#5d4037"></a-box></a-entity>
-    <a-entity position="3.55 0 -2.5" rotation="0 -38 0">
-      <a-box position="0 1.25 -0.04" width="1.5" height="2.3" depth="0.06" material="color:#2b2f36; metalness:0.4; roughness:0.4"></a-box>
-      <a-entity id="rsMirror" position="0 1.25 0" rk-mirror="width: 1.36; height: 2.16"></a-entity>
-      ${[-0.6, 0.6].map(x => `<a-box position="${x} 0.07 0" width="0.12" height="0.14" depth="0.5" material="color:#2b2f36"></a-box>`).join('')}
-      <a-entity position="0 2.6 0" he-text="value:🪞 מראה; width:0.8; height:0.2; size:70; bg:rgba(15,23,50,0.9); color:#ffc53d"></a-entity></a-entity>`;
+`;
   const LEN = -END + 60, rsideA = (7 - XZ[1]), rsideB = XZ[0] - (END - 30);
   el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor" rk-xr
       rk-env="src: assets/env/park.png; intensity: 0.85" cursor="rayOrigin: mouse" raycaster="objects: .clickable"
@@ -1134,7 +1133,7 @@ async function buildRideSafe(el){
       <a-entity position="0 2.6 0" he-text="value:*🏁 סיום; width:2.1; height:0.4; size:90; bg:#ff7a1a; color:#1a0d00"></a-entity></a-entity>
     <a-entity id="rsHelmet" visible="false">
       <a-sphere radius="0.15" theta-length="78" scale="1 0.78 1.32" material="color:#16a34a; metalness:0.15; roughness:0.3"></a-sphere>
-      <a-sphere radius="0.143" theta-length="80" scale="1 0.78 1.3" material="color:#111827; roughness:0.8; side:back"></a-sphere>
+      <a-sphere radius="0.143" theta-length="76" scale="1 0.78 1.3" material="color:#3f4a5a; roughness:0.9; side:back"></a-sphere>
       ${[-0.055, 0, 0.055].map(x => `<a-box position="${x} 0.113 -0.01" rotation="0 0 ${x * -260}" width="0.022" height="0.012" depth="0.2" material="color:#0b1220; roughness:0.9"></a-box>`).join('')}
       <a-box position="0 0.07 -0.175" rotation="-18 0 0" width="0.2" height="0.012" depth="0.06" material="color:#0b1220; roughness:0.6"></a-box>
       <a-box position="0 0.03 -0.19" width="0.16" height="0.022" depth="0.01" material="color:#e5e7eb; emissive:#e5e7eb; emissiveIntensity:0.15"></a-box>
@@ -1154,9 +1153,9 @@ async function buildRideSafe(el){
       <a-entity id="rsHud" position="0 2.15 -2" he-text="value:⭐ 0 מתוך ${RIDE.length}; width:0.9; height:0.16; size:70; bg:rgba(10,15,30,0.8); color:#ffc53d"></a-entity>
       <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 8"></a-entity>
       <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 8"></a-entity>
-      <a-entity id="rsMyMirror" position="0.95 1.3 -0.95" rotation="0 -40 0" visible="false">
-        <a-box position="0 0 -0.03" width="0.78" height="1.08" depth="0.04" material="color:#2b2f36; metalness:0.4; roughness:0.4"></a-box>
-        <a-entity rk-mirror="width: 0.7; height: 1; res: 384"></a-entity></a-entity>
+      <a-entity id="rsMyMirror" position="1.25 1.3 -1.15" rotation="0 -42 0" visible="false">
+        <a-box position="0 0 -0.03" width="1.12" height="1.72" depth="0.04" material="color:#2b2f36; metalness:0.4; roughness:0.4"></a-box>
+        <a-entity rk-mirror="width: 1.02; height: 1.62; res: 512"></a-entity></a-entity>
       <a-entity class="clickable" data-btn="mirror" position="0.75 0.75 -1.1" rotation="-35 -20 0" he-text="value:🪞 מראה; width:0.36; height:0.14; size:80; bg:rgba(30,64,175,0.95); color:#ffffff"
         animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 110" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 110"></a-entity>
       <a-entity class="clickable" data-btn="exit" position="-0.75 0.75 -1.1" rotation="-35 20 0" he-text="value:✖ סיום; width:0.36; height:0.14; size:80; bg:rgba(239,68,68,0.95); color:#ffffff"></a-entity>
@@ -1166,9 +1165,8 @@ async function buildRideSafe(el){
   const $e = q => el.querySelector(q), rig = $e('#rkRig').object3D, pan = $e('#rsPanel');
   el.querySelector('[data-btn=exit]').addEventListener('click', () => { try { if (sc.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
   // the rider's own mirror on the right: opens and closes any time
-  el.querySelector('[data-btn=mirror]')?.addEventListener('click', () => { const m = $e('#rsMyMirror'), on = !m.getAttribute('visible');
-    m.setAttribute('visible', on); try { RKX.fx('select'); } catch {}
-    el.querySelector('[data-btn=mirror]').setAttribute('he-text', 'value', on ? '🪞 סגירת מראה' : '🪞 מראה'); });
+  const setMirror = on => { $e('#rsMyMirror').setAttribute('visible', on); el.querySelector('[data-btn=mirror]').setAttribute('he-text', 'value', on ? '🪞 סגירת מראה' : '🪞 מראה'); };
+  el.querySelector('[data-btn=mirror]')?.addEventListener('click', () => { setMirror(!$e('#rsMyMirror').getAttribute('visible')); try { RKX.fx('select'); } catch {} });
   // הכלי: כידון מול הרוכב (אופניים או קורקינט)
   // הכלי מנקודת המבט של הרוכב: כידון, מוט היגוי, גלגל קדמי עם חישורים, שלדה, דוושות ונעליים
   const METAL = 'color:#c9ced6; metalness:0.85; roughness:0.25', BLACK = 'color:#151515; roughness:0.6', RUB = 'color:#1b1b1b; roughness:0.95';
@@ -1293,7 +1291,7 @@ async function buildRideSafe(el){
         rig.updateMatrixWorld(true);
         if (B.UpperArmL && B.PalmL) { ik2(B.UpperArmL, B.LowerArmL, B.PalmL, W(pose.hands[0]), W([-0.55, 0.75, 0.1])); ik2(B.UpperArmR, B.LowerArmR, B.PalmR, W(pose.hands[1]), W([0.55, 0.75, 0.1])); }
         if (pose.feet && B.UpperLegL && B.FootL) { ik2(B.UpperLegL, B.LowerLegL, B.FootL, W(pose.feet[0]), W([-0.22, 1.05, -1.2])); ik2(B.UpperLegR, B.LowerLegR, B.FootR, W(pose.feet[1]), W([0.22, 1.05, -1.2])); }
-        const h = B.Head; if (h && helmet.object3D.visible) { h.getWorldPosition(hv); h.getWorldQuaternion(hq); helmet.object3D.position.copy(hv); helmet.object3D.quaternion.copy(hq); helmet.object3D.translateY(0.12); } }; }, {once: true}); };
+        const h = B.Head; if (h && helmet.object3D.visible) { h.getWorldPosition(hv); h.getWorldQuaternion(hq); helmet.object3D.position.copy(hv); helmet.object3D.quaternion.copy(hq); helmet.object3D.translateY(0.075); helmet.object3D.translateZ(0.012); } }; }, {once: true}); };
   // ---- משאית שפונה ימינה לרחוב הצדדי (מסלול מעוקל) ----
   const truck = $e('#rsTruck').object3D, T0 = {x: 0.45, z: -55.3}, LANE = -61.6;
   const truckAt = u => { // u: מרחק לאורך המסלול
@@ -1324,7 +1322,7 @@ async function buildRideSafe(el){
     if (Math.abs(rig.position.x - LX) > 0.01 || Math.abs(rig.position.z - z0) > 0.01) await tween(rig, {x: LX, z: z0}, 600); };
   // ---- תשובה נכונה: מראים מה קורה כשנוהגים נכון ----
   const onRight = {
-    gear: async () => { helmet.setAttribute('visible', true); helmet.object3D.scale.setScalar(0.01); helmet.setAttribute('animation', 'property: scale; to: 1 1 1; dur: 450; easing: easeOutBack'); },
+    gear: async () => { setMirror(true); helmet.setAttribute('visible', true); helmet.object3D.scale.setScalar(0.01); helmet.setAttribute('animation', 'property: scale; to: 0.66 0.66 0.66; dur: 450; easing: easeOutBack'); },
     cross: async () => { await walkTo('.rs-ped', RSW, -46.4, 1.3); },
     truck: async () => { await driveTruck(13.5); driveTruck(40).then(() => truck.visible = false); }
   };
@@ -6112,8 +6110,11 @@ async function startDevice(){
       : cats.map(k => { const list = shown.filter(c => subjOf(c) === k); return list.length ? `<section class="hsec"><h2 style="--c:${sCol(k)}"><span>${sIc(k)}</span>${esc(k)} <small>${list.length}</small></h2>
           <div class="hcar-w"><button class="hcar-b prev" aria-label="הקודם">‹</button><div class="hcar">${list.map(card).join('')}</div><button class="hcar-b next" aria-label="הבא">›</button></div></section>` : ''; }).join('');
     el.innerHTML = `${isLocked() ? '<div class="lockban">🔒 המורה נעל את המסך. המתן להוראות.</div>' : ''}
-      <div class="hhero"><div><h1>מה לומדים היום? 🚀</h1><p>בחרו עולם, היכנסו ל-VR, ואספו כוכבים</p></div>
-        <input class="hsearch" type="search" placeholder="🔎 חיפוש" value="${esc(P.q || '')}"></div>
+      <div class="hhero"><div class="hh-l">
+          ${P.school?.name ? `<div class="hh-school">🏫 ${esc(P.school.name)}${P.device?.classroom ? ` · ${esc(P.device.classroom)}` : ''}</div>` : ''}
+          <h1>מה לומדים היום? 🚀</h1>
+          <div class="hh-stats"><span>🥽 ${P.content.length} עולמות ותכנים</span><span>📚 ${cats.length} מקצועות</span>${P.device?.name ? `<span>👓 ${esc(P.device.name)}</span>` : ''}</div></div>
+        <input class="hsearch" type="search" placeholder="🔎 חיפוש עולם" value="${esc(P.q || '')}"></div>
       ${cats.length > 1 ? `<div class="hchips">${[null, ...cats].map(k => `<button class="hchip ${(P.cat || null) === k ? 'on' : ''}" data-cat="${esc(k || '')}" style="--c:${k ? sCol(k) : '#ff7a1a'}"><span>${k ? sIc(k) : '🌈'}</span>${k ? esc(k) : 'הכל'}</button>`).join('')}</div>` : ''}
       ${grades.length > 1 ? `<div class="hchips small">${[null, ...grades].map(g => `<button class="hchip ${(P.grade || null) === g ? 'on' : ''}" data-grade="${g || ''}" style="--c:#a78bfa">${g ? 'כיתה ' + g : 'כל הכיתות'}</button>`).join('')}</div>` : ''}
       ${P.content.length ? body : '<div class="empty" style="margin:40px">עדיין לא אושרו תכנים למשקפת הזאת.</div>'}`;
@@ -6134,7 +6135,7 @@ async function startDevice(){
   function welcomeOnce(){
     if (P.welcomed || P.current || isLocked()) return; P.welcomed = true;
     const o = document.createElement('div'); o.className = 'vrk-welcome';
-    o.innerHTML = `<div class="vw-box"><div class="vw-logo">VR<b>Keff</b></div><h1>ברוכים הבאים! 👋</h1>
+    o.innerHTML = `<div class="vw-box"><div class="vw-logo">VR<b>Keff</b></div>${P.school?.name ? `<div class="vw-school">🏫 ${esc(P.school.name)}</div>` : ''}<h1>ברוכים הבאים! 👋</h1>
       <div class="vw-steps">
         <div><span>🌍</span><b>בוחרים עולם</b><small>גוללים בשורות עם החצים ולוחצים על עולם</small></div>
         <div><span>🥽</span><b>נכנסים ל-VR</b><small>העולם נפתח סביבכם – מסתכלים לכל הכיוונים</small></div>
