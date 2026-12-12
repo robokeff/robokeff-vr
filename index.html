@@ -4048,7 +4048,15 @@ async function renderContent(c, el, opts = {}){
       await playWorld(el, key, h => buildShowcase(h, WORLD_CFG[key], key));
     } else if (c.type === 'webxr' && u === 'builtin:ride-safe') {
       await loadAframe(); const go = () => playWorld(el, u, h => buildRideSafe(h));
-      document.addEventListener('rk-ride-again', go); await go();
+      // ride again: leave the headset view first (rebuilding under a running VR session left a black screen),
+      // build a fresh ride, then go back into the headset view
+      const again = async () => { const old = el.querySelector('a-scene'), wasVR = !!old?.is?.('vr-mode');
+        if (wasVR) await new Promise(r => { old.addEventListener('exit-vr', r, {once: true}); try { old.exitVR(); } catch { r(); } setTimeout(r, 1500); });
+        await go();
+        if (wasVR) { const sc = el.querySelector('a-scene'); const enter = () => { try { sc.enterVR(); } catch {} };
+          if (sc?.hasLoaded) setTimeout(enter, 400); else sc?.addEventListener('loaded', () => setTimeout(enter, 400), {once: true}); } };
+      document.removeEventListener('rk-ride-again', window.__rkAgain || (() => {})); window.__rkAgain = again;
+      document.addEventListener('rk-ride-again', again); await go();
     } else if (c.type === 'webxr' && u === 'builtin:geometry') {
       await loadAframe(); await playWorld(el, u, h => buildGeometryLab(h));
     } else if (c.type === 'webxr' && u === 'builtin:solar') {
