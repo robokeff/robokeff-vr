@@ -428,7 +428,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261213164526'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261213200622'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -724,6 +724,13 @@ function makeDemoApi(){
       if (b.action === 'status') return {configured: false}; throw new Error('במצב הדגמה אין חיבור לוואטסאפ'); },
     async remotes(){ return []; }, async revokeRemote(){},
     async saveCover(id, image){ db.load(); const c = S().content.find(x => x.id === id); if (c) c.thumbnail = image; db.save(); return {url: image}; },
+    async aiCover(id){ db.load(); const c = S().content.find(x => x.id === id); if (!c) throw new Error('התוכן לא נמצא');
+      // במצב הדגמה אין AI: תמונה לדוגמה בצבע המקצוע
+      const cv = document.createElement('canvas'); cv.width = 800; cv.height = 450; const g = cv.getContext('2d'), col = ACOL[c.category] || '#6366f1';
+      const gr = g.createLinearGradient(0, 0, 800, 450); gr.addColorStop(0, col); gr.addColorStop(1, '#0b1020'); g.fillStyle = gr; g.fillRect(0, 0, 800, 450);
+      g.font = '170px serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(c.world?.icon || '✨', 400, 200);
+      c.thumbnail = cv.toDataURL('image/jpeg', 0.85); db.save(); return {url: c.thumbnail, demo: true}; },
+    async clearCover(id){ db.load(); const c = S().content.find(x => x.id === id); if (c) delete c.thumbnail; db.save(); },
     async remoteState(){ db.load(); const sc = S().schools[0]; const ids = effAllowed(sc.id);
       return {teacher: 'מורה לדוגמה', school: sc.name, now: nowISO(), devices: S().devices.filter(d => d.school_id === sc.id && d.device_token),
         content: S().content.filter(c => c.school_id === sc.id || ids.has(c.id)).map(c => ({id: c.id, title: c.title, type: c.type, category: c.category, icon: c.world?.icon, grades: c.world?.grades, subjects: c.world?.subjects})),
@@ -876,6 +883,10 @@ async function makeSupabaseApi(){
       if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
     async saveCover(id, image){ const {data, error} = await sb.functions.invoke('vr-cover', {body: {content_id: id, image}});
       if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
+    // תמונת שער ב-AI שמתאימה לשיעור (השרת שומר אותה ומעדכן את התוכן). fresh = ציור חדש גם אם כבר יש אחד לאותו שיעור
+    async aiCover(id, hint = '', fresh = false){ const {data, error} = await sb.functions.invoke('vr-cover', {body: {content_id: id, ai: true, hint, fresh}});
+      if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
+    async clearCover(id){ return q(sb.from('vr_content').update({thumbnail: null}).eq('id', id)); },
     remotes: () => q(sb.from('vr_remotes').select('*').eq('revoked', false).order('created_at')),
     revokeRemote: id => q(sb.from('vr_remotes').update({revoked: true}).eq('id', id)),
     remoteState: t => q(sb.rpc('vr_remote_state', {p_token: t})),
@@ -5973,20 +5984,44 @@ async function captureCover(c){
     return data;
   } finally { try { exitVR(box); } catch {} try { RKX.stop?.(); } catch {} box.remove(); }
 }
+// חלון תמונת שער לעולם אחד: תמונה נוכחית, יצירה ב-AI (עם הנחיה לא חובה), ציור חדש, הסרה
+function coverDialog(c, done){
+  if (!c) return;
+  const mm = modal({title: '🎨 תמונת שער: ' + c.title, noFoot: true, body: `
+    <div id="cdimg" style="aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#0b1020;display:grid;place-items:center;margin-bottom:10px">${c.thumbnail ? `<img src="${esc(c.thumbnail)}" style="width:100%;height:100%;object-fit:cover">` : '<span class="muted">עוד אין תמונת שער</span>'}</div>
+    <label class="muted" style="font-size:13px">הנחיה לתמונה (לא חובה), למשל: "שקיעה מעל ירושלים", "בסגנון מצויר", "בלי אנשים"</label>
+    <input id="cdhint" class="inp" maxlength="200" style="width:100%;margin:4px 0 10px" placeholder="אפשר להשאיר ריק: התמונה תיווצר לפי נושא השיעור">
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="cdgo">🎨 ${c.thumbnail ? 'צור תמונה חדשה' : 'צור תמונה'}</button>
+      ${c.thumbnail ? '<button class="btn danger" id="cddel">🗑 הסרת התמונה</button>' : ''}<div style="flex:1"></div><button class="btn" id="cdx">סגירה</button></div>
+    <div id="cdmsg" class="muted" style="margin-top:8px;font-size:14px"></div>`});
+  const msg = t => { $('#cdmsg', mm.el).innerHTML = t; };
+  $('#cdx', mm.el).onclick = () => mm.close();
+  $('#cdgo', mm.el).onclick = async () => { const b = $('#cdgo', mm.el); b.disabled = true; b.textContent = '⏳ יוצר תמונה… (עד כחצי דקה)'; msg('');
+    try { const r = await api.aiCover(c.id, $('#cdhint', mm.el).value.trim(), !!c.thumbnail); c.thumbnail = r.url;
+      $('#cdimg', mm.el).innerHTML = `<img src="${esc(r.url)}" style="width:100%;height:100%;object-fit:cover">`;
+      msg(r.demo ? 'במצב הדגמה אין חיבור ל-AI, נשמרה תמונה לדוגמה.' : '✅ התמונה נשמרה, והיא תופיע בספרייה ובמשקפות. לא אהבתם? צרו שוב, אפשר עם הנחיה.');
+      b.textContent = '🎨 צור תמונה חדשה'; done?.(); }
+    catch (e) { msg(`<span style="color:#f87171">לא הצלחתי ליצור תמונה: ${esc(e.message || String(e))}</span>`); b.textContent = '🎨 נסו שוב'; }
+    b.disabled = false; };
+  const del = $('#cddel', mm.el); if (del) del.onclick = async () => { if (!await confirmBox('להסיר את תמונת השער? בכרטיס יוצג שוב צבע המקצוע והסמל.')) return;
+    try { await api.clearCover(c.id); delete c.thumbnail; c.thumbnail = null; mm.close(); toast('התמונה הוסרה'); done?.(); } catch (e) { msg(`<span style="color:#f87171">ההסרה נכשלה: ${esc(e.message || String(e))}</span>`); } };
+}
 async function makeCovers(list){
   const worlds = list.filter(c => c.type === 'world' || (c.type === 'webxr' && /^builtin:/.test(c.url || '')));
   const missing = worlds.filter(c => !c.thumbnail);
   const all = missing.length ? await confirmBox(`ל-${missing.length} עולמות אין תמונת שער. ליצור רק להם? (ביטול = ליצור מחדש לכל ${worlds.length} העולמות)`) : false;
   const todo = missing.length && all ? missing : worlds;
-  const mm = modal({title: '🖼️ יוצר תמונות שער', noFoot: true, body: `<p>מצלם כל עולם מבפנים. זה לוקח כ-6 שניות לעולם, ${todo.length} עולמות. אפשר להמשיך לעבוד, רק לא לסגור את הדף.</p><div id="cvp" style="font-size:18px"></div><div id="cvimg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"></div>`});
+  const mm = modal({title: '🎨 יוצר תמונות שער ב-AI', noFoot: true, body: `<p>לכל שיעור נוצרת תמונה לפי הנושא, המקצוע והתחנות שלו, כ-10 עד 20 שניות לתמונה (${todo.length} עולמות). תמונה שכבר נוצרה לאותו שיעור נשמרת ולא מחויבת שוב. אפשר להמשיך לעבוד, רק לא לסגור את החלון.</p><div id="cvp" style="font-size:18px"></div><div id="cvimg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"></div>`});
   let ok = 0, bad = [];
   for (const [n, c] of todo.entries()) {
     if (!document.body.contains(mm.el)) break;
     $('#cvp', mm.el).textContent = `${n + 1} / ${todo.length}: ${c.title}`;
-    try { const img = await captureCover(c); const r = await api.saveCover(c.id, img); c.thumbnail = r.url; ok++;
-      $('#cvimg', mm.el).insertAdjacentHTML('beforeend', `<figure style="margin:0"><img src="${img}" style="width:100%;border-radius:8px"><figcaption style="font-size:12px">${esc(c.title)}</figcaption></figure>`); }
-    catch (e) { bad.push(`${c.title}: ${e.message || e}`); }
+    try { const r = await api.aiCover(c.id); c.thumbnail = r.url; ok++;
+      $('#cvimg', mm.el).insertAdjacentHTML('beforeend', `<figure style="margin:0"><img src="${esc(r.url)}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px"><figcaption style="font-size:12px">${esc(c.title)}${r.cached ? ' · מהספרייה' : ''}</figcaption></figure>`); }
+    catch (e) { const msg = e.message || String(e); bad.push(`${c.title}: ${msg}`); if (/מכסה|quota/i.test(msg)) { bad.push('עצרתי כאן כי המכסה נגמרה. אפשר להמשיך מחר, רק לעולמות שעוד אין להם תמונה.'); break; } }
   }
+  if (typeof refresh === 'function') refresh().catch(() => {});
+  if (!document.body.contains(mm.el)) return;
   $('#cvp', mm.el).innerHTML = `✅ נשמרו ${ok} תמונות${bad.length ? `<div style="color:#f87171;font-size:14px">${bad.map(esc).join('<br>')}</div>` : ''}<div class="muted">במשקפת: לוחצים "בית" כדי לראות.</div>`;
 }
 // מאיפה התוכן הגיע: נבנה ב-Unity, נוצר ע״י סוכן AI, עולם מובנה במערכת, נבנה בעורך, או קישור/קובץ
@@ -5999,7 +6034,7 @@ const ACOL = {'מתמטיקה': '#f97316', 'מדע וטכנולוגיה': '#22c5
 function renderContentTab(m){
   const list = st.data.content;
   m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
-    <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="prerec" title="מקליט פעם אחת את כל משפטי הקריין בכל העולמות, כדי שבכיתה הכול יישמע מיד (משפט שכבר הוקלט לא עולה שוב)">🔊 הקלטה מראש</button><button class="btn" id="covers" title="מצלם כל עולם מבפנים ושומר כתמונת שער לכרטיס במשקפת">🖼️ תמונות שער לעולמות</button>' : ''}<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
+    <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="prerec" title="מקליט פעם אחת את כל משפטי הקריין בכל העולמות, כדי שבכיתה הכול יישמע מיד (משפט שכבר הוקלט לא עולה שוב)">🔊 הקלטה מראש</button><button class="btn" id="covers" title="יוצר בבינה מלאכותית תמונת שער שמתאימה לכל שיעור, לכרטיס במשקפת ובספרייה">🎨 תמונות שער לעולמות</button>' : ''}<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
     <div class="bar" style="margin-top:0"><input id="cq" placeholder="🔍 חיפוש תוכן..." value="${esc(st.cq || '')}" style="max-width:260px">
       <select id="corg" style="width:auto"><option value="">כל המקורות</option>${Object.entries(ORIGINS).map(([k, v]) => `<option value="${k}" ${st.corg === k ? 'selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select>
       <span class="muted" style="font-size:13px">${Object.entries(ORIGINS).map(([k, v]) => { const n = list.filter(c => originOf(c) === k).length; return n ? `${v[0]} ${v[1]}: ${n}` : ''; }).filter(Boolean).join(' · ')}</span></div>
@@ -6019,15 +6054,13 @@ function renderContentTab(m){
         ${(c.description || '').replace(/\s*#Unity\b/gi, '') ? `<div style="font-size:14px">${esc(c.description.replace(/\s*#Unity\b/gi, ''))}</div>` : ''}
         ${c.type === 'world' && c.world?.layout === 'code' ? `<div class="u" dir="rtl">🤖 עולם תכנות · ${c.world.levels?.length || 0} שלבים${(c.world.levels || []).some(l => !codeSolvable(l)) ? ' · <b style="color:#ef4444">⚠️ יש שלב שלא פתיר</b>' : ' · ✅ כל השלבים פתירים'}</div>` : c.type === 'world' ? `<div class="u" dir="rtl">${esc(c.world?.icon || '✨')} ${c.world?.items?.length || 0} תחנות · ${c.world?.quiz?.length || 0} שאלות · ${esc(WSTYLES[c.world?.style]?.name || '')}</div>` : `<div class="u">${esc(c.url)}</div>`}
         <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
-        ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="מצלם את העולם ושומר כתמונה מקדימה">📸 ${img ? 'תמונה חדשה' : 'צור תמונה'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
+        ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="תמונת שער ב-AI שמתאימה לשיעור">🎨 ${c.thumbnail ? 'תמונת שער' : 'צור תמונת שער'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
   $('#add', m).onclick = () => contentForm();
   $('#addw', m).onclick = () => worldEditor();
   let cqT; $('#cq', m).oninput = e => { clearTimeout(cqT); cqT = setTimeout(() => { st.cq = e.target.value.trim(); renderContentTab(m); const q = $('#cq', m); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); };
   $('#corg', m).onchange = e => { st.corg = e.target.value; renderContentTab(m); };
-  m.querySelectorAll('[data-shot]').forEach(b => b.onclick = async () => { const c = list.find(x => x.id === b.dataset.shot); b.disabled = true; b.textContent = '📸 מצלם…';
-    try { const img = await captureCover(c); if (!img) throw new Error('הצילום יצא ריק'); const r = await api.saveCover(c.id, img); c.thumbnail = r.url; toast('התמונה המקדימה נשמרה'); renderContentTab(m); }
-    catch (e) { toast('לא הצלחתי לצלם: ' + (e.message || e), true); b.disabled = false; b.textContent = '📸 נסו שוב'; } });
+  m.querySelectorAll('[data-shot]').forEach(b => b.onclick = () => coverDialog(list.find(x => x.id === b.dataset.shot), () => refresh().catch(() => renderContentTab(m))));
   m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const c = list.find(c => c.id === b.dataset.edit); c.type === 'world' ? worldEditor(c) : contentForm(c); });
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את התוכן? הוא יוסר מכל המשקפות.')) { try { await api.deleteContent(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
   const cv = $('#covers', m); if (cv) cv.onclick = () => makeCovers(list);
