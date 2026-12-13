@@ -428,7 +428,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261212233232'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261213001430'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -1393,6 +1393,198 @@ async function buildRideSafe(el){
   document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: stars, total}}));
   try { worldCelebrate(el, WORLD_EXP['builtin:ride-safe'], stars, total); } catch {}
 }
+// ---------- עולמות תכנות: רובוט על לוח, בלוקים של תכנות, שלבים מהקל למתקדם (layout: "code") ----------
+// world.levels = [{title, goal, map:["#####","#S.*G#"], dir:"N|E|S|W", blocks:["fwd","left","right","loop","end","func","while","ifwall"], max, best, hint}]
+// סימני המפה: '#' קיר, '.' רצפה, 'S' התחלה, 'G' דגל, '*' יהלום, ' ' או '_' בור (אין רצפה)
+const CODE_BLOCKS = {
+  fwd: {he: '⬆️ קדימה', c: '#2563eb'}, left: {he: '↩️ פנה שמאלה', c: '#7c3aed'}, right: {he: '↪️ פנה ימינה', c: '#9333ea'},
+  loop: {he: '🔁 חזור', c: '#ea580c'}, end: {he: '⏹ סוף', c: '#9a3412'}, func: {he: '⭐ פונקציה', c: '#ca8a04'},
+  while: {he: '🔄 חזור עד הדגל', c: '#dc2626'}, ifwall: {he: '🧱 אם קיר: פנה ימינה', c: '#0d9488'}, ifwallL: {he: '🧱 אם קיר: פנה שמאלה', c: '#0f766e'}};
+const DIRS = [[0, -1], [1, 0], [0, 1], [-1, 0]]; // N E S W (שורה 0 היא הרחוקה)
+function codeParse(lv){ const map = lv.map.map(r => [...r]), H = map.length, W = Math.max(...map.map(r => r.length)); let s = null, g = null; const gems = [];
+  map.forEach((r, y) => r.forEach((ch, x) => { if (ch === 'S') s = [x, y]; if (ch === 'G') g = [x, y]; if (ch === '*') gems.push(x + ',' + y); }));
+  return {map, W, H, s, g, gems, dir: Math.max(0, 'NESW'.indexOf(lv.dir || 'N'))}; }
+const codeCell = (P, x, y) => (y < 0 || y >= P.H || x < 0 || x >= (P.map[y] || []).length) ? ' ' : P.map[y][x];
+// מריצים את התוכנית בסימולציה ומחזירים רשימת צעדים להנפשה. prog: [{t, n?, body?}], fn: גוף הפונקציה
+function codeRun(P, prog, fn){
+  const st = {x: P.s[0], y: P.s[1], d: P.dir, got: new Set()}, frames = []; let steps = 0, end = null;
+  const wallAhead = () => { const [dx, dy] = DIRS[st.d], c = codeCell(P, st.x + dx, st.y + dy); return c === '#' || c === ' ' || c === '_'; };
+  const atGoal = () => st.x === P.g[0] && st.y === P.g[1];
+  const exec = (list, depth = 0) => { for (const b of list) { if (end) return; if (++steps > 300) { end = 'loop'; return; }
+    if (b.t === 'fwd') { const [dx, dy] = DIRS[st.d], nx = st.x + dx, ny = st.y + dy, c = codeCell(P, nx, ny);
+      if (c === '#') { frames.push({a: 'bump', b, ...st}); end = 'wall'; return; }
+      st.x = nx; st.y = ny; if (c === ' ' || c === '_') { frames.push({a: 'fall', b, ...st}); end = 'fall'; return; }
+      let gem = null; const k = nx + ',' + ny; if (P.gems.includes(k) && !st.got.has(k)) { st.got.add(k); gem = k; }
+      frames.push({a: 'move', b, x: st.x, y: st.y, d: st.d, gem}); }
+    else if (b.t === 'left' || b.t === 'right') { st.d = (st.d + (b.t === 'left' ? 3 : 1)) % 4; frames.push({a: 'turn', b, x: st.x, y: st.y, d: st.d}); }
+    else if (b.t === 'ifwall' || b.t === 'ifwallL') { if (wallAhead()) { st.d = (st.d + (b.t === 'ifwallL' ? 3 : 1)) % 4; frames.push({a: 'turn', b, x: st.x, y: st.y, d: st.d}); } else frames.push({a: 'think', b, x: st.x, y: st.y, d: st.d}); }
+    else if (b.t === 'loop') { for (let i = 0; i < (b.n || 2) && !end; i++) exec(b.body || [], depth + 1); }
+    else if (b.t === 'while') { let guard = 0; while (!atGoal() && !end && guard++ < 60) { const before = steps; exec(b.body || [], depth + 1); if (steps === before) break; } }
+    else if (b.t === 'func') { if (depth > 6) { end = 'loop'; return; } exec(fn || [], depth + 1); } } };
+  exec(prog);
+  const all = P.gems.every(k => st.got.has(k));
+  if (!end) end = atGoal() ? (all ? 'win' : 'gems') : 'short';
+  return {frames, end};
+}
+// כמה בלוקים יש בתוכנית (כולל גוף הלולאות והפונקציה)
+const codeCount = (prog, fn = []) => { const c = l => l.reduce((n, b) => n + 1 + (b.body ? c(b.body) : 0), 0); return c(prog) + c(fn); };
+// בדיקה שהשלב פתיר: חיפוש של המסלול הקצר ביותר (בלי בלוקים מיוחדים) שעובר בכל היהלומים ומגיע לדגל
+function codeSolvable(lv){ try { const P = codeParse(lv); if (!P.s || !P.g) return false; const G = P.gems, idx = Object.fromEntries(G.map((k, i) => [k, i])), full = (1 << G.length) - 1;
+  const key = (x, y, d, m) => `${x},${y},${d},${m}`, q = [[P.s[0], P.s[1], P.dir, 0]], seen = new Set([key(...q[0])]);
+  while (q.length) { const [x, y, d, m] = q.shift(); if (x === P.g[0] && y === P.g[1] && m === full) return true;
+    for (const [nx, ny, nd] of [[x + DIRS[d][0], y + DIRS[d][1], d], [x, y, (d + 1) % 4], [x, y, (d + 3) % 4]]) { const c = codeCell(P, nx, ny); if (c === '#' || c === ' ' || c === '_') continue;
+      const k2 = nx + ',' + ny, nm = idx[k2] != null ? m | (1 << idx[k2]) : m, kk = key(nx, ny, nd, nm); if (!seen.has(kk)) { seen.add(kk); q.push([nx, ny, nd, nm]); } } }
+  return false; } catch { return false; } }
+window.codeSolvable = codeSolvable; window.codeRun = codeRun; window.codeParse = codeParse; window.codeCount = codeCount;
+
+async function buildCodeWorld(el, w){
+  registerHebrewText(); registerWorldFx(); registerPolish(); registerGfx(); registerSky();
+  if (!AFRAME.components['rk-fn']) AFRAME.registerComponent('rk-fn', {init(){ this.fns = new Set(); },
+    tick(t, dt){ const d = Math.min(dt || 16, 50); this.fns.forEach(f => { try { f(t, d); } catch (e) { console.warn(e); } }); }});
+  try { await document.fonts?.load('700 40px Rubik'); } catch {}
+  const LV = (w.levels || []).filter(l => l?.map?.length), btn = (id, label, x, y, wd = 0.62, bg = '#1e40af') => `<a-entity class="clickable cw-b" data-b="${id}" position="${x} ${y} 0.01" he-text="value:${label}; width:${wd}; height:0.12; size:58; bg:${bg}; color:#fff"
+    animation__e="property: scale; to: 1.07 1.07 1; startEvents: mouseenter; dur: 100" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 100"></a-entity>`;
+  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor"
+      cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" rk-polish rk-fn>
+    <a-sky radius="300" material="fog:false" rk-sky="top: #0b1a3a; mid: #1d3f7a; bottom: #102552"></a-sky>
+    <a-entity light="type:hemisphere; color:#e6f0ff; groundColor:#1e293b; intensity:0.85"></a-entity>
+    <a-entity light="type:directional; color:#fff; intensity:1.2" position="2 6 3"></a-entity>
+    <a-circle rotation="-90 0 0" radius="10" material="color:#0f1f3d; roughness:0.95"></a-circle>
+    ${Array.from({length: 9}, (_, i) => `<a-ring rotation="-90 0 0" position="0 0.004 -1.2" radius-inner="${(1.6 + i * 0.9).toFixed(2)}" radius-outer="${(1.63 + i * 0.9).toFixed(2)}" material="color:#38bdf8; shader:flat; opacity:${(0.35 - i * 0.03).toFixed(2)}; transparent:true"></a-ring>`).join('')}
+    ${Array.from({length: 14}, (_, i) => { const a = i / 14 * Math.PI * 2, r = 6.5; return `<a-box position="${(Math.sin(a) * r).toFixed(2)} ${(0.6 + (i % 3) * 0.5).toFixed(2)} ${(Math.cos(a) * r - 1.2).toFixed(2)}" rotation="${i * 25} ${i * 40} 0" width="0.5" height="0.5" depth="0.5"
+      material="color:${['#2563eb', '#7c3aed', '#ea580c', '#ca8a04', '#0d9488', '#dc2626'][i % 6]}; emissive:${['#2563eb', '#7c3aed', '#ea580c', '#ca8a04', '#0d9488', '#dc2626'][i % 6]}; emissiveIntensity:0.35"
+      animation="property: position; dir: alternate; loop: true; dur: ${2600 + i * 170}; easing: easeInOutSine; to: ${(Math.sin(a) * r).toFixed(2)} ${(1 + (i % 3) * 0.5).toFixed(2)} ${(Math.cos(a) * r - 1.2).toFixed(2)}"></a-box>`; }).join('')}
+    <a-cylinder position="0 0.38 -1.25" radius="0.95" height="0.76" material="color:#1e293b; metalness:0.4; roughness:0.5"></a-cylinder>
+    <a-entity id="cwBoard" position="0 0.78 -1.25"></a-entity>
+    <a-entity id="cwTitle" position="0 2.15 -2.3" he-text="value:; width:2.4; height:0.46; size:54; bg:rgba(10,20,45,0.92); border:#38bdf8"></a-entity>
+    <a-entity id="cwMsg" position="0 1.7 -2.0" he-text="value:; width:2.3; height:0.26; size:50; bg:rgba(10,20,45,0.85); color:#ffc53d"></a-entity>
+    <a-entity id="cwProg" position="-1.2 1.35 -1.0" rotation="0 38 0">
+      <a-plane width="1.05" height="1.9" position="0 -0.12 -0.01" material="color:#0a1430; opacity:0.9; transparent:true"></a-plane>
+      <a-entity position="0 0.72 0.01" he-text="value:*📜 התוכנית שלי; width:0.95; height:0.12; size:56; bg:rgba(0,0,0,0); color:#38bdf8"></a-entity>
+      <a-entity id="cwCount" position="0 0.6 0.01" he-text="value:; width:0.95; height:0.08; size:44; bg:rgba(0,0,0,0); color:#cbd5e1"></a-entity>
+      <a-entity id="cwLines"></a-entity>
+      <a-entity id="cwFnTab" position="0 -0.92 0.01"></a-entity>
+    </a-entity>
+    <a-entity id="cwPal" position="1.2 1.35 -1.0" rotation="0 -38 0">
+      <a-plane width="1.05" height="1.9" position="0 -0.12 -0.01" material="color:#0a1430; opacity:0.9; transparent:true"></a-plane>
+      <a-entity position="0 0.72 0.01" he-text="value:*🧩 בלוקים; width:0.95; height:0.12; size:56; bg:rgba(0,0,0,0); color:#ffc53d"></a-entity>
+      <a-entity id="cwBlocks"></a-entity>
+      ${btn('run', '▶️ הפעלה', -0.24, -0.62, 0.46, '#16a34a')}${btn('reset', '↺ התחלה', 0.24, -0.62, 0.46, '#334155')}
+      ${btn('undo', '⌫ מחיקה', -0.24, -0.78, 0.46, '#475569')}${btn('clear', '🗑 ניקוי', 0.24, -0.78, 0.46, '#b91c1c')}
+      ${btn('hint', '💡 רמז', -0.24, -0.94, 0.46, '#0e7490')}${btn('levels', '🗂 שלבים', 0.24, -0.94, 0.46, '#4338ca')}
+    </a-entity>
+    <a-entity id="cwLevels" position="0 1.35 -1.4" visible="false"></a-entity>
+    <a-entity id="cwRig">
+      <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.5 0.15">
+        <a-ring id="rkGaze" position="0 0 -1.4" radius-inner="0.012" radius-outer="0.022" visible="false" material="shader:flat; color:#ffffff; depthTest:false; transparent:true; opacity:0.9" render-order="998"></a-ring></a-entity>
+      <a-entity hand-tracking-controls="hand: left"></a-entity><a-entity hand-tracking-controls="hand: right"></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 6; lineColor: #38bdf8"></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 6; lineColor: #38bdf8"></a-entity>
+      <a-entity class="clickable" data-btn="exit" position="-0.75 0.75 -1.1" rotation="-35 20 0" he-text="value:✖ סיום; width:0.36; height:0.14; size:80; bg:rgba(239,68,68,0.95); color:#ffffff"></a-entity>
+    </a-entity>
+  </a-scene>`;
+  const sc = el.querySelector('a-scene'); await new Promise(r => sc.hasLoaded ? r() : sc.addEventListener('loaded', r, {once: true}));
+  const $e = s => el.querySelector(s), FN = sc.components['rk-fn'].fns;
+  el.querySelector('[data-btn=exit]').addEventListener('click', () => { try { if (sc.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
+  if (!LV.length) { $e('#cwTitle').setAttribute('he-text', 'value', '*אין שלבים בעולם הזה|הוסיפו levels לעולם'); return; }
+  const say = (t, sp) => { $e('#cwMsg').setAttribute('he-text', 'value', t); if (sp) try { RKX.speak(sp); } catch {} };
+  const best = JSON.parse(LS.get('rk_code_' + (w.title || '')) || '{}'); let cur = 0, prog = [], fn = [], editFn = false, P = null, robot = null, busy = false;
+  const stack = () => { let list = editFn ? fn : prog; const path = []; let open = list.length && list[list.length - 1]; while (open && (open.t === 'loop' || open.t === 'while') && !open.closed) { path.push(open); list = open.body; open = list[list.length - 1]; } return {list, open: path[path.length - 1]}; };
+  // ---- הלוח ----
+  const tw = (o, to, ms) => new Promise(res => { const f0 = {x: o.position.x, y: o.position.y, z: o.position.z, r: o.rotation.y}; let e = 0;
+    const f = (t, dt) => { e += dt; const k = Math.min(1, e / ms), q = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2;
+      ['x', 'y', 'z'].forEach(a => { if (to[a] != null) o.position[a] = f0[a] + (to[a] - f0[a]) * q; }); if (to.r != null) o.rotation.y = f0.r + (to.r - f0.r) * q;
+      if (k >= 1) { FN.delete(f); res(); } }; FN.add(f); });
+  let CS = 0.2, ox = 0, oz = 0; const cx = x => ox + x * CS, cz = y => oz + y * CS, yaw = d => -d * Math.PI / 2;
+  const drawLevel = () => { const lv = LV[cur]; P = codeParse(lv); CS = Math.min(0.22, 1.5 / Math.max(P.W, P.H)); ox = -(P.W - 1) * CS / 2; oz = -(P.H - 1) * CS / 2;
+    let h = ''; P.map.forEach((r, y) => r.forEach((ch, x) => { if (ch === ' ' || ch === '_') return;
+      const X = cx(x).toFixed(3), Z = cz(y).toFixed(3), dark = (x + y) % 2;
+      h += `<a-box position="${X} 0.02 ${Z}" width="${(CS * 0.96).toFixed(3)}" height="0.04" depth="${(CS * 0.96).toFixed(3)}" material="color:${dark ? '#1e3a8a' : '#2748a8'}; roughness:0.5"></a-box>`;
+      if (ch === '#') h += `<a-box position="${X} ${(0.04 + CS * 0.45).toFixed(3)} ${Z}" width="${(CS * 0.9).toFixed(3)}" height="${(CS * 0.9).toFixed(3)}" depth="${(CS * 0.9).toFixed(3)}" material="color:#64748b; roughness:0.8"></a-box>`;
+      if (ch === '*') h += `<a-octahedron class="cw-gem" data-k="${x},${y}" position="${X} ${(0.04 + CS * 0.5).toFixed(3)} ${Z}" radius="${(CS * 0.22).toFixed(3)}" material="color:#22d3ee; emissive:#06b6d4; emissiveIntensity:0.8; metalness:0.3; roughness:0.1"
+          animation="property: rotation; to: 0 360 0; loop: true; dur: 2400; easing: linear"></a-octahedron>`;
+      if (ch === 'G') h += `<a-cylinder position="${X} 0.045 ${Z}" radius="${(CS * 0.42).toFixed(3)}" height="0.01" material="color:#22c55e; emissive:#22c55e; emissiveIntensity:0.6"></a-cylinder>
+        <a-cylinder position="${X} ${(0.04 + CS * 0.75).toFixed(3)} ${Z}" radius="0.006" height="${(CS * 1.5).toFixed(3)}" color="#e5e7eb"></a-cylinder>
+        <a-plane position="${(+X + CS * 0.2).toFixed(3)} ${(0.04 + CS * 1.3).toFixed(3)} ${Z}" width="${(CS * 0.4).toFixed(3)}" height="${(CS * 0.26).toFixed(3)}" material="color:#ef4444; side:double"
+          animation="property: rotation; from: 0 -12 0; to: 0 12 0; dir: alternate; loop: true; dur: 700"></a-plane>`; }));
+    // הרובוט
+    const k = CS / 0.2;
+    h += `<a-entity id="cwBot" position="${cx(P.s[0]).toFixed(3)} 0.04 ${cz(P.s[1]).toFixed(3)}" rotation="0 ${-P.dir * 90} 0"><a-entity scale="${k} ${k} ${k}">
+      <a-box position="0 0.075 0" width="0.12" height="0.09" depth="0.11" material="color:#f97316; metalness:0.3; roughness:0.35"></a-box>
+      <a-box position="0 0.15 0" width="0.1" height="0.065" depth="0.085" material="color:#e2e8f0; metalness:0.4; roughness:0.3"></a-box>
+      <a-plane position="0 0.152 -0.0435" width="0.08" height="0.045" rotation="0 180 0" material="color:#0f172a; shader:flat"></a-plane>
+      <a-circle class="cw-eye" position="-0.018 0.155 -0.0445" radius="0.008" rotation="0 180 0" material="color:#38bdf8; shader:flat"></a-circle><a-circle class="cw-eye" position="0.018 0.155 -0.0445" radius="0.008" rotation="0 180 0" material="color:#38bdf8; shader:flat"></a-circle>
+      <a-cylinder position="0 0.2 0" radius="0.003" height="0.03" color="#94a3b8"></a-cylinder><a-sphere position="0 0.218 0" radius="0.009" material="color:#ef4444; emissive:#ef4444; emissiveIntensity:1"></a-sphere>
+      ${[-1, 1].map(s => `<a-cylinder position="${s * 0.065} 0.025 0" rotation="0 0 90" radius="0.025" height="0.02" color="#1f2937"></a-cylinder>`).join('')}
+      <a-cone position="0 0.075 -0.075" rotation="-90 0 0" radius-bottom="0.015" height="0.03" material="color:#facc15; emissive:#facc15; emissiveIntensity:0.5"></a-cone></a-entity></a-entity>`;
+    $e('#cwBoard').innerHTML = h; robot = $e('#cwBot').object3D;
+    const stars = best[cur] ? '⭐'.repeat(best[cur]) : '';
+    $e('#cwTitle').setAttribute('he-text', 'value', `*שלב ${cur + 1} מתוך ${LV.length}: ${lv.title || ''} ${stars}|${lv.goal || 'הביאו את הרובוט לדגל'}`);
+    say(lv.max ? `אפשר להשתמש בעד ${lv.max} בלוקים` : 'בנו תוכנית ולחצו הפעלה', `${lv.title || ''}. ${lv.goal || 'הביאו את הרובוט לדגל'}`);
+    prog = []; fn = []; editFn = false; drawPalette(); drawProg(); };
+  const drawPalette = () => { const lv = LV[cur], al = (lv.blocks || ['fwd', 'left', 'right']).filter(b => CODE_BLOCKS[b]);
+    const list = [...al]; if (al.includes('loop') && !al.includes('end')) list.splice(list.indexOf('loop') + 1, 0, 'end');
+    if (al.includes('while') && !list.includes('end')) list.push('end');
+    $e('#cwBlocks').innerHTML = list.map((b, i) => btn('blk:' + b, CODE_BLOCKS[b].he + (b === 'loop' ? ' ×' : ''), i % 2 ? -0.24 : 0.24, 0.45 - Math.floor(i / 2) * 0.16, 0.46, CODE_BLOCKS[b].c)).join('')
+      + (al.includes('func') ? btn('fnedit', editFn ? '📜 חזרה לתוכנית' : '✏️ לבנות את הפונקציה', 0, 0.45 - Math.ceil(list.length / 2) * 0.16, 0.94, '#a16207') : ''); };
+  const label = b => b.t === 'loop' ? `🔁 חזור ${b.n} פעמים` : CODE_BLOCKS[b.t]?.he || b.t;
+  const drawProg = (active) => { const rows = []; const walk = (l, d) => l.forEach(b => { rows.push({b, d}); if (b.body) { walk(b.body, d + 1); if (b.closed) rows.push({b: {t: 'end'}, d}); } });
+    walk(editFn ? fn : prog, 0);
+    const vis = rows.slice(-13);
+    $e('#cwLines').innerHTML = vis.map((r, i) => `<a-entity position="${(0.05 - r.d * 0.08).toFixed(2)} ${(0.46 - i * 0.105).toFixed(3)} 0.01" he-text="value:${label(r.b)}; width:${(0.78 - r.d * 0.08).toFixed(2)}; height:0.09; size:50; bg:${r.b === active ? '#facc15' : CODE_BLOCKS[r.b.t]?.c || '#334155'}; color:${r.b === active ? '#111' : '#fff'}"></a-entity>`).join('')
+      || `<a-entity position="0 0.3 0.01" he-text="value:לחצו על בלוק כדי להוסיף אותו; width:0.9; height:0.09; size:42; bg:rgba(0,0,0,0); color:#94a3b8"></a-entity>`;
+    const lv = LV[cur], n = codeCount(prog, fn);
+    $e('#cwCount').setAttribute('he-text', 'value', `${editFn ? '⭐ עורכים את הפונקציה · ' : ''}${n} בלוקים${lv.max ? ` מתוך ${lv.max}` : ''}`);
+    $e('#cwFnTab').innerHTML = (lv.blocks || []).includes('func') && !editFn && fn.length ? `<a-entity he-text="value:⭐ פונקציה: ${fn.map(label).join(' · ').slice(0, 60)}; width:0.95; height:0.09; size:38; bg:#713f12; color:#fff"></a-entity>` : ''; };
+  const add = t => { if (busy) return; const lv = LV[cur];
+    if (t === 'end') { const {open} = stack(); if (open) { open.closed = true; drawProg(); } else say('אין לולאה פתוחה לסגור'); return; }
+    if (lv.max && codeCount(prog, fn) >= lv.max) { say(`הגעתם למספר הבלוקים המקסימלי (${lv.max}). נסו לקצר עם לולאה או פונקציה!`); try { RKX.fx('wrong'); } catch {} return; }
+    const {list} = stack(), last = list[list.length - 1];
+    if (t === 'loop' && last?.t === 'loop' && !last.closed && !last.body.length) { last.n = last.n >= 9 ? 2 : last.n + 1; drawProg(); return; } // לחיצה נוספת מגדילה את המספר
+    if (t === 'func' && editFn) { say('אי אפשר להפעיל פונקציה מתוך עצמה בשלב הזה'); return; }
+    list.push(t === 'loop' ? {t, n: 2, body: []} : t === 'while' ? {t, body: []} : {t});
+    if (t === 'loop') say('לחצו שוב על 🔁 כדי לשנות את מספר הפעמים. הבלוקים הבאים ייכנסו ללולאה, וסוגרים ב-⏹ סוף');
+    if (t === 'while') say('הבלוקים הבאים יחזרו שוב ושוב עד שהרובוט יגיע לדגל. סוגרים ב-⏹ סוף');
+    drawProg(); };
+  const undo = () => { if (busy) return; const strip = l => { const b = l[l.length - 1]; if (!b) return false;
+      if (b.body && b.closed) { b.closed = false; return true; } if (b.body && b.body.length && strip(b.body)) return true; l.pop(); return true; };
+    strip(editFn ? fn : prog); drawProg(); };
+  const resetBot = async () => { drawLevelKeepProg(); };
+  const drawLevelKeepProg = () => { const p = prog, f = fn, e = editFn; drawLevel(); prog = p; fn = f; editFn = e; drawPalette(); drawProg(); };
+  const run = async () => { if (busy) return; if (editFn) { editFn = false; drawPalette(); }
+    if (!prog.length) { say('התוכנית ריקה. הוסיפו בלוקים קודם'); return; }
+    drawLevelKeepProg(); busy = true; const lv = LV[cur], res = codeRun(P, prog, fn); say('▶️ הרובוט רץ…');
+    for (const f of res.frames) { drawProg(f.b);
+      if (f.a === 'move' || f.a === 'fall') { await tw(robot, {x: cx(f.x), z: cz(f.y)}, 380); try { RKX.fx('select'); } catch {} }
+      if (f.a === 'fall') { await tw(robot, {y: -0.8}, 500); break; }
+      if (f.a === 'turn') await tw(robot, {r: robot.rotation.y + (((yaw(f.d) - robot.rotation.y) % (2 * Math.PI) + 3 * Math.PI) % (2 * Math.PI) - Math.PI)}, 300);
+      if (f.a === 'think') await new Promise(r => setTimeout(r, 200));
+      if (f.a === 'bump') { const [dx, dy] = DIRS[f.d], x0 = robot.position.x, z0 = robot.position.z; await tw(robot, {x: x0 + dx * CS * 0.25, z: z0 + dy * CS * 0.25}, 150); await tw(robot, {x: x0, z: z0}, 150); try { RKX.fx('wrong'); } catch {} }
+      if (f.gem) { const g = $e(`.cw-gem[data-k="${f.gem}"]`); g?.setAttribute('animation__up', 'property: scale; to: 0.01 0.01 0.01; dur: 300'); try { RKX.fx('correct'); } catch {} } }
+    drawProg(); busy = false;
+    const n = codeCount(prog, fn), MSG = {wall: '💥 הרובוט נתקע בקיר! בדקו את הכיוון ונסו שוב', fall: '🕳️ אופס, הרובוט נפל! לחצו התחלה ונסו שוב', loop: '🔄 הלולאה לא נגמרת. בדקו את התוכנית',
+      gems: '💎 הגעתם לדגל, אבל צריך לאסוף קודם את כל היהלומים', short: '🚩 הרובוט עוד לא הגיע לדגל. הוסיפו בלוקים'};
+    if (res.end !== 'win') { say(MSG[res.end], MSG[res.end].replace(/^\S+\s/, '')); try { RKX.fx('wrong'); } catch {} return; }
+    const stars = !lv.best || n <= lv.best ? 3 : n <= lv.best + 2 ? 2 : 1; best[cur] = Math.max(best[cur] || 0, stars); LS.set('rk_code_' + (w.title || ''), JSON.stringify(best));
+    try { RKX.fx('win'); } catch {}
+    const solved = Object.keys(best).length; document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: solved, total: LV.length}}));
+    say(`${'⭐'.repeat(stars)} כל הכבוד! ${stars < 3 && lv.best ? `אפשר גם ב-${lv.best} בלוקים בלבד` : 'פתרון מושלם!'}`, `כל הכבוד! ${stars === 3 ? 'פתרון מושלם' : 'הצלחתם'}`);
+    if (cur < LV.length - 1) setTimeout(() => { $e('#cwBlocks').insertAdjacentHTML('beforeend', btn('next', '➡️ לשלב הבא', 0, -0.46, 0.94, '#16a34a')); }, 300);
+    else setTimeout(() => { try { worldCelebrate(el, {badge: w.badge || 'מתכנתים צעירים'}, solved, LV.length); } catch {} }, 600); };
+  const showLevels = () => { const box = $e('#cwLevels'), on = !box.getAttribute('visible'); box.setAttribute('visible', on);
+    box.innerHTML = on ? `<a-plane width="1.5" height="${(0.3 + Math.ceil(LV.length / 4) * 0.2).toFixed(2)}" position="0 ${(-Math.ceil(LV.length / 4) * 0.1 + 0.05).toFixed(2)} -0.01" material="color:#0a1430; opacity:0.95; transparent:true"></a-plane>
+      <a-entity position="0 0.12 0.01" he-text="value:*בחרו שלב; width:1.2; height:0.1; size:50; bg:rgba(0,0,0,0); color:#ffc53d"></a-entity>
+      ${LV.map((l, i) => btn('lv:' + i, `${i + 1}. ${(l.title || '').slice(0, 14)} ${best[i] ? '⭐'.repeat(best[i]) : ''}`, -0.54 + (i % 4) * 0.36, -0.06 - Math.floor(i / 4) * 0.2, 0.34, i === cur ? '#16a34a' : '#1e40af')).join('')}` : ''; };
+  sc.addEventListener('click', e => { const b = e.target.closest?.('[data-b]')?.dataset.b; if (!b) return;
+    if (b.startsWith('blk:')) add(b.slice(4)); else if (b === 'run') run(); else if (b === 'reset') { if (!busy) resetBot(); }
+    else if (b === 'undo') undo(); else if (b === 'clear') { if (!busy) { if (editFn) fn = []; else prog = []; drawProg(); } }
+    else if (b === 'hint') say('💡 ' + (LV[cur].hint || 'נסו לספור כמה צעדים יש עד הפנייה הראשונה'), LV[cur].hint);
+    else if (b === 'levels') showLevels(); else if (b === 'next') { cur++; drawLevel(); }
+    else if (b === 'fnedit') { editFn = !editFn; drawPalette(); drawProg(); say(editFn ? '✏️ עכשיו הבלוקים נכנסים לפונקציה. בתוכנית מפעילים אותה עם ⭐' : '📜 חזרתם לתוכנית הראשית'); }
+    else if (b.startsWith('lv:')) { cur = +b.slice(3); $e('#cwLevels').setAttribute('visible', false); $e('#cwLevels').innerHTML = ''; drawLevel(); } });
+  drawLevel();
+}
+
 // ---------- סטודיו האמנות בתלת-ממד: מציירים באוויר, בונים צורות, מזיזים, מגדילים וצובעים ----------
 const ART_CHALLENGES = [
   'בנו איש שלג משלושה כדורים בגדלים שונים, עם אף כתום',
@@ -2629,6 +2821,8 @@ function worldTexts(key){
   if (cfg) { cfg.items.forEach(d => { out.push(`${d.he}. ${d.info.join('. ')}`); const t = cfg.tasks?.[d.id]; if (t?.q) out.push(`${d.he}. ${d.info.join('. ')}. משימה: ${t.q}`); });
     cfg.quiz.forEach(q => out.push(q[0])); if (cfg.tasks) out.push('נכון! קיבלתם כוכב', 'כל הכבוד! אספתם את כל הכוכבים. עכשיו לאתגר הסיום'); }
   (x.w?.locate || []).forEach(l => { out.push(l.q); if (l.done) out.push('נכון! ' + l.done); });
+  (x.w?.levels || []).forEach(l => { out.push(`${l.title || ''}. ${l.goal || 'הביאו את הרובוט לדגל'}`); if (l.hint) out.push(l.hint); });
+  if (x.w?.levels) out.push('כל הכבוד! פתרון מושלם', 'כל הכבוד! הצלחתם', 'הרובוט נתקע בקיר! בדקו את הכיוון ונסו שוב', 'אופס, הרובוט נפל! לחצו התחלה ונסו שוב', 'הגעתם לדגל, אבל צריך לאסוף קודם את כל היהלומים', 'הרובוט עוד לא הגיע לדגל. הוסיפו בלוקים');
   if (key === 'builtin:geometry') { SOLIDS.forEach(sd => out.push(solidSay(sd))); QUIZ.forEach(q => out.push(q[0])); }
   if (key === 'builtin:ride-safe') { out.push('על מה רוכבים היום? בחרו אופניים או קורקינט, ויוצאים לסיבוב בעיר.'); RIDE.forEach(st => out.push(`${st.title}. ${st.q}`, st.ok, st.bad)); }
   out.push(`כל הכבוד! סיימתם את החידון וזכיתם בתג: ${x.badge}`);
@@ -4244,7 +4438,12 @@ async function renderContent(c, el, opts = {}){
   exitVR(el); el.innerHTML = '';
   const u = toEmbedUrl(c.url || '');
   try {
-    if (c.type === 'world' && c.world?.items?.length) {
+    if (c.type === 'world' && c.world?.layout === 'code') {
+      await loadAframe(); const key = 'world:' + (c.id || 'preview'), w = c.world;
+      WORLD_EXP[key] = {theme: 'lab', icon: w.icon || '🤖', color: '#38bdf8', title: w.title || c.title, lines: w.lines?.length ? w.lines : ['רובוט אחד…', 'הרבה בלוקים…', 'ואתם המתכנתים!', 'יוצאים לדרך'],
+        welcome: w.welcome || 'ברוכים הבאים למעבדת התכנות! בנו תוכנית מבלוקים, לחצו הפעלה, והביאו את הרובוט לדגל.', badge: w.badge || 'מתכנתים צעירים', w};
+      await playWorld(el, key, h => buildCodeWorld(h, w));
+    } else if (c.type === 'world' && c.world?.items?.length) {
       await loadAframe(); const key = 'world:' + (c.id || 'preview'); registerWorld(key, c.world);
       await playWorld(el, key, h => buildShowcase(h, WORLD_CFG[key], key));
     } else if (c.type === 'webxr' && u === 'builtin:ride-safe') {
@@ -5758,7 +5957,7 @@ function renderContentTab(m){
         <div style="flex:1"><div class="t">${esc(c.title)}</div><div class="muted" style="font-size:13px">${TYPES[c.type]?.he || c.type}${c.category ? ' · ' + esc(c.category) : ''}</div></div>
         <span class="chip ${c.school_id ? 'blue' : 'brand'}">${c.school_id ? esc(schoolName(c.school_id)) : 'כללי'}</span></div>
         ${(c.description || '').replace(/\s*#Unity\b/gi, '') ? `<div style="font-size:14px">${esc(c.description.replace(/\s*#Unity\b/gi, ''))}</div>` : ''}
-        ${c.type === 'world' ? `<div class="u" dir="rtl">${esc(c.world?.icon || '✨')} ${c.world?.items?.length || 0} תחנות · ${c.world?.quiz?.length || 0} שאלות · ${esc(WSTYLES[c.world?.style]?.name || '')}</div>` : `<div class="u">${esc(c.url)}</div>`}
+        ${c.type === 'world' && c.world?.layout === 'code' ? `<div class="u" dir="rtl">🤖 עולם תכנות · ${c.world.levels?.length || 0} שלבים${(c.world.levels || []).some(l => !codeSolvable(l)) ? ' · <b style="color:#ef4444">⚠️ יש שלב שלא פתיר</b>' : ' · ✅ כל השלבים פתירים'}</div>` : c.type === 'world' ? `<div class="u" dir="rtl">${esc(c.world?.icon || '✨')} ${c.world?.items?.length || 0} תחנות · ${c.world?.quiz?.length || 0} שאלות · ${esc(WSTYLES[c.world?.style]?.name || '')}</div>` : `<div class="u">${esc(c.url)}</div>`}
         <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
         ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="מצלם את העולם ושומר כתמונה מקדימה">📸 ${img ? 'תמונה חדשה' : 'צור תמונה'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
