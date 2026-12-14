@@ -5957,6 +5957,16 @@ function showHowTo(){
 }
 
 /* ---------- ספריית תכנים ---------- */
+// תמונה לכרטיס: העותק הקטן (480x270, נוצר אוטומטית בשרת) כשהוא שייך לתמונת השער הנוכחית, אחרת המקורית.
+// התמונה המקורית נשארת לתצוגה המלאה ולחלון תמונת השער. אם הקטנה לא נטענת, עוברים למקורית.
+function cardImg(c){
+  if (c.thumbnail) return c.thumb_sm && c.thumb_src === c.thumbnail ? c.thumb_sm : c.thumbnail;
+  return (c.world?.items || []).map(x => x.img).find(Boolean) || '';
+}
+function imgFallback(c, img){
+  const full = c.thumbnail && img !== c.thumbnail ? c.thumbnail : '';
+  return full ? `data-full="${esc(full)}" onerror="if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute('data-full')}else this.remove()"` : 'onerror="this.remove()"';
+}
 /* ---------- הקלטה מראש: כל משפטי הקריין בכל העולמות, פעם אחת (השמעה אחר כך לא עולה כלום) ---------- */
 async function prerecordAll(list){
   await loadAframe();
@@ -6060,10 +6070,10 @@ function renderContentTab(m){
       <span class="muted" style="font-size:13px">${Object.entries(ORIGINS).map(([k, v]) => { const n = list.filter(c => originOf(c) === k).length; return n ? `${v[0]} ${v[1]}: ${n}` : ''; }).filter(Boolean).join(' · ')}</span></div>
     ${list.length ? `<div class="cgrid">${list.filter(c => (!st.corg || originOf(c) === st.corg) && (!st.cq || (c.title + ' ' + (c.category || '') + ' ' + (c.description || '')).includes(st.cq))).map(c => {
       const canEdit = isSuper() || c.school_id === st.me.school_id;
-      const img = c.thumbnail || (c.world?.items || []).map(x => x.img).find(Boolean) || '', col = ACOL[c.category || c.world?.subjects?.[0]] || '#64748b', org = ORIGINS[originOf(c)];
+      const img = cardImg(c), col = ACOL[c.category || c.world?.subjects?.[0]] || '#64748b', org = ORIGINS[originOf(c)];
       return `<div class="card" style="padding:0;overflow:hidden">
         <div class="cthumb" data-prev="${c.id}" title="תצוגה מקדימה" style="background:linear-gradient(135deg,${col},${shade(col, 0.45)})">
-          ${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+          ${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" width="480" height="270" ${imgFallback(c, img)}>` : ''}
           <span class="ct-ic">${c.world?.icon || (typeof WORLD_EXP !== 'undefined' && WORLD_EXP[c.url]?.icon) || TYPES[c.type]?.ic || '📦'}</span>
           <span class="ct-org" title="${org[2]}">${org[0]} ${org[1]}</span>
           ${img ? '' : '<span class="ct-noimg">אין תמונה</span>'}<span class="ct-play">▶</span></div>
@@ -6432,13 +6442,13 @@ async function startDevice(){
     'היסטוריה': ['🏛️', '#a16207'], 'תנ"ך ומורשת': ['📜', '#d97706'], 'אמנות': ['🎨', '#ec4899'], 'מוזיקה': ['🎵', '#8b5cf6'], 'אנגלית': ['🔤', '#3b82f6'],
     'עברית ולשון': ['✍️', '#14b8a6'], 'ספרות': ['📚', '#6366f1'], 'רובוטיקה': ['🤖', '#ff7a1a'], 'רובוטיקה ותכנות': ['🤖', '#ff7a1a'], 'סיורים': ['🧭', '#10b981'], 'זהירות בדרכים': ['🚦', '#22c55e'], 'סרטונים': ['🎬', '#ef4444'], 'וידאו': ['🎬', '#ef4444'], 'כללי': ['✨', '#64748b']};
   const subjOf = c => c.category || c.world?.subjects?.[0] || 'כללי', sIc = k => (SUBJ[k] || ['✨'])[0], sCol = k => (SUBJ[k] || [, '#64748b'])[1];
-  const imgOf = c => c.thumbnail || (c.world?.items || []).map(x => x.img).find(Boolean) || '';
+  const imgOf = cardImg;
   const KIND = {world: '🥽 עולם VR', webxr: '🥽 עולם VR', image360: '🌄 תמונת 360', video360: '🎥 סרטון 360', video: '🎬 סרטון', web: '🌐 אתר', app: '📱 אפליקציה', lesson: '📖 שיעור'};
   function card(c){ const k = subjOf(c), col = sCol(k), img = imgOf(c), w = c.world || {}, ics = (w.items || []).map(x => x.icon).filter(Boolean).slice(0, 5);
     const g = (w.grades || []).length ? `כיתות ${w.grades.join(', ')}` : '';
     return `<button class="tile hcard" data-id="${c.id}" ${isLocked() ? 'disabled' : ''} style="--c:${col}">
       <div class="hc-img" style="background:linear-gradient(135deg,${col},${shade(col, 0.45)})">
-        ${img ? `<img src="${esc(img)}" alt="" loading="lazy" onerror="this.remove()">` : ''}
+        ${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" width="480" height="270" ${imgFallback(c, img)}>` : ''}
         <span class="hc-ic">${w.icon || (typeof WORLD_EXP !== 'undefined' && WORLD_EXP[c.url]?.icon) || (IMMERSIVE(c) ? sIc(k) : TYPES[c.type]?.ic) || sIc(k)}</span>
         ${!img && ics.length ? `<span class="hc-mini">${ics.map((x, n) => `<i style="--n:${n}">${x}</i>`).join('')}</span>` : ''}
         <span class="hc-kind">${KIND[c.type] || TYPES[c.type]?.he || ''}</span></div>
