@@ -25,7 +25,8 @@ Deno.serve(async (req) => {
     if (!userId) return json({ error: "קוד שגוי. נסה שוב." }, 401);
 
     // יצירת התחברות: לכל משתמש קוד יש חשבון פנימי משלו (@users.robokeff.local), שלא משמש שום מערכת אחרת.
-    // בכל כניסה מקבל החשבון הפנימי סיסמה אקראית חד-פעמית, ומיד נכנסים איתה.
+    // נכנסים בקישור כניסה פנימי (לא נשלח במייל), כך שכניסה במכשיר אחד לא מנתקת את המכשירים האחרים.
+    // אם זה נכשל, חוזרים לשיטה הישנה (סיסמה אקראית חד-פעמית), שמנתקת חיבורים אחרים של אותו משתמש.
     let uid = userId as string;
     const { data: u, error: uErr } = await admin.auth.admin.getUserById(uid);
     if (uErr || !u?.user) throw uErr || new Error("משתמש לא נמצא");
@@ -44,13 +45,21 @@ Deno.serve(async (req) => {
       await admin.from("vr_profiles").update({ pin_hash: null, role: "pending" }).eq("user_id", uid);
       uid = newId;
     }
+    try {
+      const { data: link, error: lErr } = await admin.auth.admin.generateLink({ type: "magiclink", email });
+      const th = link?.properties?.hashed_token;
+      if (lErr || !th) throw lErr || new Error("no token");
+      const { data: v, error: vErr } = await anon.auth.verifyOtp({ token_hash: th, type: "magiclink" });
+      if (vErr || !v.session) throw vErr || new Error("no session");
+      return json({ access_token: v.session.access_token, refresh_token: v.session.refresh_token, via: "link" });
+    } catch (e) { console.warn("pin-login link failed, using password", (e as Error)?.message || e); }
     const pw = crypto.randomUUID() + crypto.randomUUID();
     const { error: pwErr } = await admin.auth.admin.updateUserById(uid, { password: pw });
     if (pwErr) throw pwErr;
     const { data: ses, error: sErr } = await anon.auth.signInWithPassword({ email, password: pw });
     if (sErr || !ses.session) throw sErr || new Error("יצירת התחברות נכשלה");
 
-    return json({ access_token: ses.session.access_token, refresh_token: ses.session.refresh_token });
+    return json({ access_token: ses.session.access_token, refresh_token: ses.session.refresh_token, via: "password" });
   } catch (e) {
     console.error("pin-login failed", (e as Error)?.message || e);
     return json({ error: "שגיאה בכניסה: " + String((e as Error).message || e) }, 500);

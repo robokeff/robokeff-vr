@@ -467,6 +467,17 @@ function toast(msg, bad = false){
   const t = document.createElement('div'); t.className = 'toast' + (bad ? ' bad' : ''); t.textContent = msg;
   document.body.append(t); setTimeout(() => t.remove(), 3200);
 }
+// כשהחיבור ללוח הניהול נותק באמצע עבודה (למשל כניסה עם הקוד במכשיר אחר, או יציאה במכשיר אחר):
+// מציגים פס קבוע עם כפתור כניסה מחדש, במקום שגיאות "לא מחובר" בכל פעולה
+const AUTH_LOST = 'החיבור שלך ללוח הניהול נותק (למשל אחרי כניסה או יציאה במכשיר או בלשונית אחרת). לוחצים "כניסה מחדש" למעלה, מקלידים את הקוד ומנסים שוב.';
+function authLost(){
+  if (document.getElementById('authLost')) return;
+  const b = document.createElement('div'); b.id = 'authLost';
+  b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#b91c1c;color:#fff;padding:10px 16px;font-size:16px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;box-shadow:0 4px 14px rgba(0,0,0,.35)';
+  b.innerHTML = '<span>🔒 החיבור ללוח הניהול נותק. כדי להמשיך (יצירת תמונות, משתמשים, שמירה) צריך להיכנס שוב עם הקוד. מה שכבר נשמר לא נמחק.</span><button class="btn sm" style="background:#fff;color:#b91c1c;font-weight:700">כניסה מחדש</button>';
+  b.querySelector('button').onclick = async () => { try { await api?.signOut?.(); } catch {} location.reload(); };
+  document.body.append(b);
+}
 
 /* =====================================================================
    שכבת נתונים — מצב הדגמה (בדפדפן) או Supabase
@@ -807,14 +818,26 @@ async function makeSupabaseApi(){
   const { createClient } = await import('./assets/vendor/supabase-js-2.45.4.mjs').catch(() => import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/+esm'));
   const sb = createClient(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY);
   const q = async p => { const {data, error} = await p; if (error) throw new Error(error.message); return data; };
+  let manualOut = false, wasIn = false;
+  sb.auth.onAuthStateChange((ev, session) => { if (session) wasIn = true; else if (ev === 'SIGNED_OUT' && wasIn && !manualOut) authLost(); });
+  const hasSession = async () => !!(await sb.auth.getSession()).data?.session;
+  // קריאה לפונקציית שרת שדורשת משתמש מחובר: בודקים קודם שיש חיבור, ומתרגמים 401 להודעה ברורה
+  const fn = async (name, body) => {
+    if (!await hasSession()) { authLost(); throw new Error(AUTH_LOST); }
+    const {data, error} = await sb.functions.invoke(name, {body});
+    if (error) { let m = error.message; const status = error.context?.status; try { m = (await error.context.json()).error || m; } catch {}
+      if (status === 401) { authLost(); m = AUTH_LOST; } throw new Error(m); }
+    return data;
+  };
   return {
-    demo: false, sb,
+    demo: false, sb, hasSession,
     async me(){
       const {data: {user}} = await sb.auth.getUser(); if (!user) return null;
       const p = await q(sb.from('vr_profiles').select('user_id, email, full_name, role, school_id, active').eq('user_id', user.id).maybeSingle());
       return {email: user.email, role: 'pending', school_id: null, ...(p || {})};
     },
-    signOut: () => sb.auth.signOut(),
+    // יציאה רק במכשיר הזה (ברירת המחדל של Supabase מנתקת את כל המכשירים)
+    signOut: () => { manualOut = true; return sb.auth.signOut({scope: 'local'}); },
     async pinLogin(pin){
       const r = await fetch(`${CFG.SUPABASE_URL}/functions/v1/vr-pin-login`, {method: 'POST',
         headers: {'content-type': 'application/json', apikey: CFG.SUPABASE_ANON_KEY, authorization: `Bearer ${CFG.SUPABASE_ANON_KEY}`},
@@ -867,11 +890,7 @@ async function makeSupabaseApi(){
                                  : q(sb.from('vr_school_content').delete().eq('school_id', s).eq('content_id', c)),
     send: (ids, type, payload = {}) => q(sb.from('vr_commands').insert(ids.map(device_id => ({device_id, type, payload})))),
     users: (() => {
-      const call = async body => {
-        const {data, error} = await sb.functions.invoke('vr-admin-users', {body});
-        if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); }
-        return data;
-      };
+      const call = body => fn('vr-admin-users', body);
       return {
         list: async () => (await call({action: 'list'})).users,
         create: u => call({action: 'create', ...u}),
@@ -879,13 +898,10 @@ async function makeSupabaseApi(){
         remove: id => call({action: 'delete', user_id: id})
       };
     })(),
-    async wa(body){ const {data, error} = await sb.functions.invoke('vr-whatsapp', {body});
-      if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
-    async saveCover(id, image){ const {data, error} = await sb.functions.invoke('vr-cover', {body: {content_id: id, image}});
-      if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
+    wa: body => fn('vr-whatsapp', body),
+    saveCover: (id, image) => fn('vr-cover', {content_id: id, image}),
     // תמונת שער ב-AI שמתאימה לשיעור (השרת שומר אותה ומעדכן את התוכן). fresh = ציור חדש גם אם כבר יש אחד לאותו שיעור
-    async aiCover(id, hint = '', fresh = false){ const {data, error} = await sb.functions.invoke('vr-cover', {body: {content_id: id, ai: true, hint, fresh}});
-      if (error) { let m = error.message; try { m = (await error.context.json()).error || m; } catch {} throw new Error(m); } return data; },
+    aiCover: (id, hint = '', fresh = false) => fn('vr-cover', {content_id: id, ai: true, hint, fresh}),
     async clearCover(id){ return q(sb.from('vr_content').update({thumbnail: null}).eq('id', id)); },
     remotes: () => q(sb.from('vr_remotes').select('*').eq('revoked', false).order('created_at')),
     revokeRemote: id => q(sb.from('vr_remotes').update({revoked: true}).eq('id', id)),
@@ -6011,6 +6027,8 @@ async function makeCovers(list){
   const missing = worlds.filter(c => !c.thumbnail);
   const all = missing.length ? await confirmBox(`ל-${missing.length} עולמות אין תמונת שער. ליצור רק להם? (ביטול = ליצור מחדש לכל ${worlds.length} העולמות)`) : false;
   const todo = missing.length && all ? missing : worlds;
+  if (!todo.length) { toast('אין עולמות שצריכים תמונת שער'); return; }
+  if (api.hasSession && !await api.hasSession()) { authLost(); toast(AUTH_LOST, true); return; }
   const mm = modal({title: '🎨 יוצר תמונות שער ב-AI', noFoot: true, body: `<p>לכל שיעור נוצרת תמונה לפי הנושא, המקצוע והתחנות שלו, כ-10 עד 20 שניות לתמונה (${todo.length} עולמות). תמונה שכבר נוצרה לאותו שיעור נשמרת ולא מחויבת שוב. אפשר להמשיך לעבוד, רק לא לסגור את החלון.</p><div id="cvp" style="font-size:18px"></div><div id="cvimg" style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:10px"></div>`});
   let ok = 0, bad = [];
   for (const [n, c] of todo.entries()) {
@@ -6018,11 +6036,13 @@ async function makeCovers(list){
     $('#cvp', mm.el).textContent = `${n + 1} / ${todo.length}: ${c.title}`;
     try { const r = await api.aiCover(c.id); c.thumbnail = r.url; ok++;
       $('#cvimg', mm.el).insertAdjacentHTML('beforeend', `<figure style="margin:0"><img src="${esc(r.url)}" style="width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:8px"><figcaption style="font-size:12px">${esc(c.title)}${r.cached ? ' · מהספרייה' : ''}</figcaption></figure>`); }
-    catch (e) { const msg = e.message || String(e); bad.push(`${c.title}: ${msg}`); if (/מכסה|quota/i.test(msg)) { bad.push('עצרתי כאן כי המכסה נגמרה. אפשר להמשיך מחר, רק לעולמות שעוד אין להם תמונה.'); break; } }
+    catch (e) { const msg = e.message || String(e);
+      if (msg === AUTH_LOST) { bad.push(msg); break; }
+      bad.push(`${c.title}: ${msg}`); if (/מכסה|quota/i.test(msg)) { bad.push('עצרתי כאן כי המכסה נגמרה. אפשר להמשיך מחר, רק לעולמות שעוד אין להם תמונה.'); break; } }
   }
   if (typeof refresh === 'function') refresh().catch(() => {});
   if (!document.body.contains(mm.el)) return;
-  $('#cvp', mm.el).innerHTML = `✅ נשמרו ${ok} תמונות${bad.length ? `<div style="color:#f87171;font-size:14px">${bad.map(esc).join('<br>')}</div>` : ''}<div class="muted">במשקפת: לוחצים "בית" כדי לראות.</div>`;
+  $('#cvp', mm.el).innerHTML = `${ok ? '✅' : '⚠️'} נשמרו ${ok} מתוך ${todo.length} תמונות${bad.length ? `<div style="color:#f87171;font-size:14px">${bad.map(esc).join('<br>')}</div>` : ''}<div class="muted">במשקפת: לוחצים "בית" כדי לראות.</div>`;
 }
 // מאיפה התוכן הגיע: נבנה ב-Unity, נוצר ע״י סוכן AI, עולם מובנה במערכת, נבנה בעורך, או קישור/קובץ
 const ORIGINS = {unity: ['🎮', 'Unity', 'נבנה ב-Unity (אפליקציה או עולם שמסומן כ-Unity)'], agent: ['🤖', 'סוכן AI', 'נוצר אוטומטית ע״י סוכן העולמות'],

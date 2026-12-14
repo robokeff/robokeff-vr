@@ -1,6 +1,7 @@
 // תמונת שער לתוכן. שני מצבים, רק מנהל-על:
 //  1. {content_id, ai: true, hint?}  — תמונת AI שמתאימה לשיעור (כותרת, מקצוע, כיתות, תחנות), ביחס 16:9, בלי טקסט בתוך התמונה.
 //     התמונות נשמרות לפי תוכן הבקשה (covers/ai/<hash>), כך שאותו שיעור לא מצויר פעמיים ולא מחויב פעמיים.
+//     לפני ציור בודקים גם בספרייה המשותפת (ai_assets, kind=cover, לפי שם השיעור), וכל תמונה חדשה נרשמת שם לשימוש חוזר.
 //  2. {content_id, image}            — JPEG מוכן (צילום מהעולם או העלאה ידנית).
 // שומרים ב-Storage (vr-world/covers/...) ומעדכנים את vr_content.thumbnail.
 import { createClient } from "npm:@supabase/supabase-js@2";
@@ -8,6 +9,8 @@ const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "content-type": "application/json" } });
 const MODELS_IMAGE = ["gemini-3.1-flash-image", "gemini-3.1-flash-lite-image", "gemini-2.5-flash-image"];
 const str = (v: unknown, n: number) => String(v ?? "").replace(/[*|<>`]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
+// מפתח הספרייה המשותפת: "cover|" + שם השיעור בלי סימני פיסוק (כמו שאר המערכות)
+const coverKey = (t: unknown) => "cover|" + String(t ?? "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 async function sha(s: string) {
   const d = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
   return [...new Uint8Array(d)].map((b) => b.toString(16).padStart(2, "0")).join("").slice(0, 32);
@@ -56,9 +59,9 @@ Deno.serve(async (req) => {
   try {
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: who } = await admin.auth.getUser(jwt);
-    if (!who?.user) return json({ error: "לא מחובר" }, 401);
+    if (!who?.user) return json({ error: "החיבור ללוח הניהול נותק. צריך להיכנס שוב עם הקוד ולנסות שוב.", code: "auth" }, 401);
     const { data: prof } = await admin.from("vr_profiles").select("role, active").eq("user_id", who.user.id).maybeSingle();
-    if (prof?.role !== "super_admin" || !prof.active) return json({ error: "רק מנהל-על" }, 403);
+    if (prof?.role !== "super_admin" || !prof.active) return json({ error: "יצירת תמונות שער פתוחה רק למנהל-על. משתמש אחר לא יכול ליצור או להחליף תמונות." }, 403);
     const { content_id, image, ai, hint, fresh } = await req.json();
     if (!/^[0-9a-f-]{36}$/i.test(String(content_id))) return json({ error: "מזהה לא תקין" }, 400);
 
@@ -66,6 +69,16 @@ Deno.serve(async (req) => {
       const key = Deno.env.get("GEMINI_API_KEY"); if (!key) return json({ error: "חסר מפתח Gemini בשרת (GEMINI_API_KEY)" }, 503);
       const { data: c, error: ce } = await admin.from("vr_content").select("id, title, description, category, url, world").eq("id", content_id).single();
       if (ce || !c) return json({ error: "התוכן לא נמצא" }, 404);
+      const key0 = coverKey(c.title);
+      // ספרייה משותפת לכל המערכות: אם כבר יש תמונת שער לשיעור בשם הזה, משתמשים בה בלי לשלם (חוץ מ"צור תמונה חדשה")
+      if (!fresh && !str(hint, 200) && key0.length > 6) {
+        const { data: lib } = await admin.from("ai_assets").select("id, url, uses").eq("kind", "cover").eq("key", key0).maybeSingle();
+        if (lib?.url) {
+          await admin.from("vr_content").update({ thumbnail: lib.url }).eq("id", content_id);
+          await admin.from("ai_assets").update({ uses: (lib.uses || 0) + 1, last_used: new Date().toISOString() }).eq("id", lib.id);
+          return json({ ok: true, url: lib.url, cached: true });
+        }
+      }
       const prompt = lessonPrompt(c, str(hint, 200));
       const h = await sha(prompt + (fresh ? "|" + Date.now() : ""));
       // ספרייה משותפת: אם כבר ציירנו בדיוק את זה, משתמשים שוב בלי לשלם
@@ -92,6 +105,8 @@ Deno.serve(async (req) => {
       const url = admin.storage.from("vr-world").getPublicUrl(path).data.publicUrl;
       const { error } = await admin.from("vr_content").update({ thumbnail: url }).eq("id", content_id);
       if (error) throw error;
+      // רושמים בספרייה המשותפת (ציור חדש מחליף את הקודם לאותו שם)
+      try { await admin.from("ai_assets").upsert({ kind: "cover", key: key0, subject: key0.slice(6), style: str(c.world?.style, 40) || null, url, project: "vrkeff", model: "gemini-image", last_used: new Date().toISOString() }, { onConflict: "kind,key" }); } catch { /* ignore */ }
       return json({ ok: true, url });
     }
 

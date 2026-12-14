@@ -19,7 +19,7 @@ Deno.serve(async (req) => {
     const jwt = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
     const { data: who } = await admin.auth.getUser(jwt);
     const me = who?.user?.id;
-    if (!me) return json({ error: "לא מחובר" }, 401);
+    if (!me) return json({ error: "החיבור ללוח הניהול נותק. צריך להיכנס שוב עם הקוד ולנסות שוב.", code: "auth" }, 401);
     const { data: myProf } = await admin.from("vr_profiles").select("role, active").eq("user_id", me).maybeSingle();
     if (myProf?.role !== "super_admin" || !myProf.active) return json({ error: "רק מנהל-על יכול לנהל משתמשים" }, 403);
 
