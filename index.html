@@ -6528,11 +6528,12 @@ async function startDevice(){
     if (window.RoboKeffNative?.openBrowser) return;   // תוכנת RoboKeff מעבירה עולמות לדפדפן של Meta Quest
     const sc = document.querySelector('#stage a-scene'); if (!sc) return;
     // בלי WebXR (למשל אפליקציה שמציגה את האתר בתוך WebView): אי אפשר להיכנס ל-VR. מסבירים במקום להציג רק מסך שטוח בשקט
-    let vrOk = !!navigator.xr;
-    if (vrOk) { try { vrOk = await navigator.xr.isSessionSupported('immersive-vr'); } catch { vrOk = false; } }
-    if (!vrOk) return noVRNotice(c);
+    if (!navigator.xr) return noVRNotice(c);
     const go = async () => { if (!sc.hasLoaded) await new Promise(r => sc.addEventListener('loaded', r, {once: true})); await sc.enterVR(); };
+    // אחרי לחיצה: נכנסים ל-VR מיד (בלי בדיקה לפני, כדי לא לאבד את הלחיצה)
     if (gesture) { try { await Promise.race([go(), new Promise((_, no) => setTimeout(() => no(new Error('t')), 4500))]); if (sc.is('vr-mode')) return; } catch {} }
+    let vrOk = true; try { vrOk = await navigator.xr.isSessionSupported('immersive-vr'); } catch { vrOk = false; }
+    if (!vrOk) return noVRNotice(c);
     $('#rkEnterVR')?.remove();
     const b = document.createElement('button'); b.id = 'rkEnterVR';
     b.innerHTML = `<span style="font-size:90px">🥽</span><b style="font-size:44px">${esc(c.title)}</b><span style="font-size:28px;background:#ffc53d;color:#1a0d00;padding:14px 38px;border-radius:99px;font-weight:800">לחצו בכל מקום כדי להיכנס ל-VR</span>`;
@@ -6549,13 +6550,13 @@ async function startDevice(){
     o.innerHTML = `<div class="pbox" style="max-width:720px;text-align:center"><div style="font-size:64px">🥽</div>
       <div style="font-size:30px;font-weight:700;margin:6px 0">כאן העולם נפתח רק כמסך, בלי VR</div>
       <p style="font-size:20px;line-height:1.5">${wv ? 'האתר פתוח בתוך אפליקציה שמציגה דפי אינטרנט כחלון שטוח בלבד, ובחלון כזה אין מצב VR מלא.' : 'הדפדפן הזה לא תומך במצב VR מלא (WebXR).'}<br>
-      כדי להיכנס ל-VR: פותחים את VRKeff בדפדפן של Meta Quest (Browser), או דרך תוכנת RoboKeff במשקפת, שמעבירה את העולמות לדפדפן לבד.</p>
+      ${wv ? 'כדי לראות את העולם מסביב ב-VR: פותחים את VRKeff דרך תוכנת RoboKeff במשקפת. היא מעבירה את העולם לבד לדפדפן של המשקפת, ושם לחיצה אחת מכניסה ל-VR מלא.' : 'כדי להיכנס ל-VR: פותחים את VRKeff בדפדפן של Meta Quest (Browser), או דרך תוכנת RoboKeff במשקפת.'}</p>
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px">
-        <button class="btn primary bigbtn" data-br>🌐 פתח בדפדפן של המשקפת</button>
+        ${wv ? '' : '<button class="btn primary bigbtn" data-br>🌐 פתח בדפדפן של המשקפת</button>'}
         <button class="btn bigbtn" data-stay>להמשיך במסך</button></div></div>`;
     document.body.append(o);
     $('[data-stay]', o).onclick = () => o.remove();
-    $('[data-br]', o).onclick = () => {
+    const br = $('[data-br]', o); if (br) br.onclick = () => {
       const url = location.origin + location.pathname + '?mode=device&tok=' + encodeURIComponent(P.token || '') + '&open=' + encodeURIComponent(c.id);
       let w = null; try { w = window.open(url, '_blank'); } catch {}
       if (!w) toast('האפליקציה הזאת לא פותחת דפדפן. פתחו את Browser במשקפת ונכנסו משם ל-VRKeff');
