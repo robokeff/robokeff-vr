@@ -2016,11 +2016,17 @@ async function buildShowcase(el, cfg, key){
     <a-entity position="${cfg.titlePos}" he-text="value:*${cfg.title}|${cfg.subtitle}; width:${cfg.compact ? 2.2 : 2.8}; height:${cfg.compact ? 0.4 : 0.52}; size:56; border:#ff7a1a"></a-entity>
     ${cfg.world}
     <a-entity id="rkRig" rk-move>
-      <a-entity id="sInfo" rk-ontop position="${cfg.infoPos}" he-text="value:*${cfg.hintTitle}|${cfg.hint}|🚶 לחצו על הרצפה כדי ללכת לשם; width:${cfg.compact ? 1.9 : 2.3}; height:${cfg.compact ? 0.67 : 0.81}; size:46"></a-entity>
-      ${cfg.tasks ? `<a-entity id="sStars" rk-ontop position="${(p => `${p[0]} ${(+p[1] - 1.02).toFixed(2)} ${(+p[2] + 0.1).toFixed(2)}`)(cfg.infoPos.split(' '))}" he-text="value:⭐ כוכבים: 0 מתוך ${cfg.items.length}; width:1.1; height:0.2; size:120; bg:rgba(10,15,30,0.88); color:#ffc53d"></a-entity>
-        ${[0, 1, 2].map(k => `<a-entity class="rk-opt" data-opt="${k}" rk-ontop visible="false" position="${(p => `${(0.9 - k * 0.9).toFixed(2)} ${(+p[1] - 0.72).toFixed(2)} ${(+p[2] + 0.08).toFixed(2)}`)(cfg.infoPos.split(' '))}"
-          he-text="value:-; width:0.86; height:0.26; size:112; bg:#1e40af; color:#ffffff; border:#93c5fd"
-          animation__e="property: scale; to: 1.07 1.07 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>`).join('')}` : ''}
+      <!-- לוח ההסבר, המשימה והכוכבים: בצד ימין ובגובה החזה, כדי שלא יסתיר את העולם. נפתח כשלוחצים על תחנה ומתקפל לבד -->
+      <a-entity id="rkPivot"><a-entity id="rkDock" position="1.12 1.28 -1.12" rotation="-12 -45 0">
+        <a-entity id="rkDockMin" visible="false" rk-ontop position="0 -0.12 0" he-text="value:📋 הסבר ומשימה; width:0.66; height:0.15; size:84; bg:rgba(255,122,26,0.95); color:#1a0d00" animation__e="property: scale; to: 1.07 1.07 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
+        <a-entity id="rkDockBody">
+          ${cfg.tasks ? `<a-entity id="sStars" rk-ontop position="-0.2 0.39 0" he-text="value:⭐ כוכבים: 0 מתוך ${cfg.items.length}; width:0.8; height:0.13; size:96; bg:rgba(10,15,30,0.88); color:#ffc53d"></a-entity>` : ''}
+          <a-entity id="rkHide" class="clickable" rk-ontop position="${cfg.tasks ? '0.47' : '0.48'} 0.39 0" he-text="value:➖ הסתרה; width:0.32; height:0.13; size:76; bg:rgba(71,85,105,0.95)" animation__e="property: scale; to: 1.07 1.07 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>
+          <a-entity id="sInfo" rk-ontop position="0 0 0" he-text="value:*${cfg.hintTitle}|${cfg.hint}|🚶 לחצו על הרצפה כדי ללכת לשם; width:1.3; height:0.62; size:46"></a-entity>
+          ${cfg.tasks ? [0, 1, 2].map(k => `<a-entity class="rk-opt" data-opt="${k}" rk-ontop visible="false" position="0 ${(-0.43 - k * 0.22).toFixed(2)} 0.01"
+            he-text="value:-; width:1.15; height:0.19; size:96; bg:#1e40af; color:#ffffff; border:#93c5fd"
+            animation__e="property: scale; to: 1.07 1.07 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>`).join('') : ''}
+        </a-entity></a-entity></a-entity>
       ${cfg.tasks !== undefined ? `<a-entity data-btn="big" visible="false" position="${(q => `${(+q[0] - 1.22).toFixed(2)} ${q[1]} ${q[2]}`)((cfg.quizPos || '0 0.95 -1.35').split(' '))}" rotation="${cfg.quizRot || '-30 0 0'}"
         he-text="value:🔍 הגדלה; width:0.5; height:0.18; size:80; bg:rgba(77,163,255,0.95); color:#06121f"
         animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"></a-entity>` : ''}
@@ -2043,19 +2049,37 @@ async function buildShowcase(el, cfg, key){
     </a-entity>
   </a-scene>`;
   const info = el.querySelector('#sInfo');
-  const say = (v, border = '') => { info.setAttribute('he-text', 'value', v); info.setAttribute('he-text', 'border', border); };
+  // ----- הלוח בצד: נפתח מול הכיוון שמסתכלים אליו (מימין), ומתקפל לבד אחרי חצי דקה כשאין משימה או שאלה פתוחה -----
+  const pivot = el.querySelector('#rkPivot'), dBody = el.querySelector('#rkDockBody'), dMin = el.querySelector('#rkDockMin'), dHide = el.querySelector('#rkHide');
+  let dockOpen = true, dockT = null, curOpts = null;
+  const faceDock = (force = false) => { try {
+    const sc = el.querySelector('a-scene'), cam = sc?.camera, rig = el.querySelector('#rkRig'); if (!cam || !rig?.object3D) return;
+    const d = new THREE.Vector3(); cam.getWorldDirection(d); const yaw = Math.atan2(-d.x, -d.z);
+    const rq = new THREE.Quaternion(); rig.object3D.getWorldQuaternion(rq); const rel = yaw - new THREE.Euler().setFromQuaternion(rq, 'YXZ').y;
+    const cur = pivot.object3D.rotation.y, diff = Math.atan2(Math.sin(rel - cur), Math.cos(rel - cur));
+    if (force || Math.abs(diff) > 0.7) pivot.object3D.rotation.y = rel; } catch {} };
+  const setDock = open => { dockOpen = open; dBody.setAttribute('visible', open); dMin.setAttribute('visible', !open); dMin.classList.toggle('clickable', !open); dHide.classList.toggle('clickable', open);
+    el.querySelectorAll('.rk-opt').forEach((o, k) => o.classList.toggle('clickable', open && !!curOpts?.[k] && o.dataset.off !== '1'));
+    if (open) faceDock(); };
+  const busy = () => (typeof task !== 'undefined' && task) || (typeof quiz !== 'undefined' && quiz);
+  const autoFold = () => { clearTimeout(dockT); dockT = setTimeout(() => { if (el.isConnected && !busy()) setDock(false); }, 30000); };
+  dHide.addEventListener('click', () => { clearTimeout(dockT); setDock(false); });
+  dMin.addEventListener('click', () => { setDock(true); faceDock(true); autoFold(); });
+  const say = (v, border = '') => { info.setAttribute('he-text', 'value', v); info.setAttribute('he-text', 'border', border); if (!dockOpen) setDock(true); else faceDock(); autoFold(); };
   // ----- מסע: משימה בכל תחנה, כוכבים, ואתגר סיום שנפתח אחרי כל התחנות -----
   const T = cfg.tasks || null, stars = new Set(), missed = new Set(), opts = [...el.querySelectorAll('.rk-opt')], starHud = el.querySelector('#sStars'), qbtn = el.querySelector('[data-btn=quiz]');
   let task = null, lockWarned = false;
   const nItems = cfg.items.length;
-  const showOpts = list => opts.forEach((o, k) => { const v = list?.[k]; o.setAttribute('visible', !!v); o.classList.toggle('clickable', !!v);
-    if (v) { o.setAttribute('he-text', 'value', v); o.setAttribute('he-text', 'bg', '#1e40af'); } });
+  const showOpts = list => { curOpts = list || null; if (list && !dockOpen) setDock(true);
+    opts.forEach((o, k) => { const v = list?.[k]; o.dataset.off = ''; o.setAttribute('visible', !!v); o.classList.toggle('clickable', !!v && dockOpen);
+      if (v) { o.setAttribute('he-text', 'value', v); o.setAttribute('he-text', 'bg', '#1e40af'); } }); };
   const hud = () => { if (!starHud) return; starHud.setAttribute('he-text', 'value', `⭐ כוכבים: ${stars.size} מתוך ${nItems}`);
+    dMin.setAttribute('he-text', 'value', `📋 הסבר · ⭐ ${stars.size}/${nItems}`);
     if (stars.size >= nItems) { qbtn.setAttribute('he-text', 'value', '🏆 אתגר הסיום!'); qbtn.setAttribute('he-text', 'bg', 'rgba(255,197,61,1)');
       qbtn.setAttribute('animation__glow', 'property: scale; from: 1 1 1; to: 1.15 1.15 1; dir: alternate; loop: true; dur: 600'); } };
   const markStation = id => { const it = el.querySelector(`.item[data-id="${id}"]`), st = it?.parentElement; if (!st || st.querySelector('.rk-star')) return;
     const y = (+it.getAttribute('position').y || 1) + 1.05, m = document.createElement('a-entity'); m.className = 'rk-star';
-    m.setAttribute('position', `0 ${y} 0`); m.innerHTML = `<a-entity rk-face he-text="value:⭐; width:0.42; height:0.42; size:300; bg:none"
+    m.setAttribute('position', `0 ${y} 0`); m.innerHTML = `<a-entity rk-face he-text="value:⭐; width:0.28; height:0.28; size:300; bg:none"
       animation="property: position; from: 0 0 0; to: 0 0.12 0; dir: alternate; loop: true; dur: 900; easing: easeInOutSine"></a-entity>`; st.appendChild(m); };
   const wpos = it => it.object3D.getWorldPosition(new THREE.Vector3());
   // "הגדלה": הדגם של התחנה האחרונה גדל פי 3.5, כדי לעמוד לידו בגודל אמיתי (לחיצה נוספת מחזירה)
@@ -2103,7 +2127,7 @@ async function buildShowcase(el, cfg, key){
       say(left ? `*✓ נכון! קיבלתם כוכב ⭐|${t.options[pick]}|${left === 1 ? 'נשארה עוד תחנה אחת' : `נשארו עוד ${left} תחנות`}` : `*🏆 אספתם את כל הכוכבים!|עכשיו לחצו על "אתגר הסיום"|ובדקו כמה אתם זוכרים`, '#2fd27a');
       RKX.speak(left ? 'נכון! קיבלתם כוכב' : 'כל הכבוד! אספתם את כל הכוכבים. עכשיו לאתגר הסיום'); task = null;
       document.dispatchEvent(new CustomEvent('rk-progress', {detail: {stars: stars.size, total: nItems}})); }
-    else { missed.add(task.id); RKX.fx('wrong'); o.classList.remove('clickable'); o.setAttribute('he-text', 'bg', '#475569');
+    else { missed.add(task.id); RKX.fx('wrong'); o.classList.remove('clickable'); o.dataset.off = '1'; o.setAttribute('he-text', 'bg', '#475569');
       say(`*לא בדיוק, נסו שוב|רמז: ${d.info[task.tries % d.info.length] || d.info[0]}|🎯 ${t.q}`, '#ff5a6a'); }
   }));
   qbtn.addEventListener('click', () => {
@@ -2563,11 +2587,11 @@ const RKX = {
     const sc = [...document.querySelectorAll('a-scene')].find(x => x.isConnected && x.offsetParent !== null) || AFRAME?.scenes?.[0];
     const cam = sc?.camera; if (!sc || !cam || !window.THREE) return;
     const p = new THREE.Vector3(), d = new THREE.Vector3(); cam.getWorldPosition(p); cam.getWorldDirection(d);
-    const at = p.add(d.multiplyScalar(1.25)); at.y -= 0.05;
+    const at = p.add(d.multiplyScalar(1.4)); at.y -= 0.45;
     const add = kind === 'win' ? 50 : 10; sc.rkPts = (sc.rkPts || 0) + add;
     const g = document.createElement('a-entity'); g.setAttribute('position', `${at.x.toFixed(2)} ${at.y.toFixed(2)} ${at.z.toFixed(2)}`); g.setAttribute('rk-face', '');
     const txt = document.createElement('a-entity');
-    txt.setAttribute('he-text', `value:*+${add} ⭐  ·  ${sc.rkPts} נקודות; width:0.9; height:0.2; size:110; bg:rgba(10,15,30,0.0); color:#ffd23f`);
+    txt.setAttribute('he-text', `value:*+${add} ⭐  ·  ${sc.rkPts} נקודות; width:0.6; height:0.14; size:110; bg:rgba(10,15,30,0.0); color:#ffd23f`);
     txt.setAttribute('scale', '0.4 0.4 0.4');
     txt.setAttribute('animation__s', 'property: scale; to: 1 1 1; dur: 260; easing: easeOutBack');
     txt.setAttribute('animation__p', 'property: position; to: 0 0.32 0; dur: 1300; easing: easeOutQuad');
