@@ -5918,13 +5918,13 @@ function showHowTo(){
     win: `${prep}
     ${h(3, 'התקנה ב-Windows')}
     <ol style="line-height:1.9;margin:0">
-      <li>מורידים את קובץ ההתקנה: <button class="btn sm" id="hw-bat">⬇️ VRKeff-Install.bat</button></li>
+      <li>מורידים את קובץ ההתקנה: <button class="btn sm" id="hw-bat">⬇️ VRKeff-Install.bat</button> <span class="muted" style="font-size:13px">(אותו קובץ לכל המשקפות, Quest 2 ו-Quest 3. תמיד מתקין את הגרסה האחרונה, מסיר את Quest2Keff הישנה, ומגדיר פתיחה לבד בהדלקה)</span></li>
       <li>מחברים את המשקפת בכבל, ולוחצים פעמיים על הקובץ שירד. אם Windows מציג "Windows protected your PC": <b>More info ← Run anyway</b>.</li>
       <li>שמים את המשקפת על הראש. בהודעה <b>"Allow USB debugging?"</b> מסמנים "Always allow" ולוחצים <b>Allow</b>.</li>
       <li>מחכים ל-<span dir="ltr">SUCCESS</span>. בפעם הראשונה הקובץ מוריד גם את כלי Android, ולכן זה לוקח דקה-שתיים.</li>
     </ol>
     <p class="muted" style="margin:8px 0 0">משקפת הבאה: מחברים ומריצים את אותו קובץ שוב.</p>
-    ${h(4, 'או בשורת הפקודה (cmd), כשמותקן Android Studio')}
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">דרך גיבוי: שורת פקודה (cmd), כשמותקן Android Studio</summary>
     <ol style="line-height:1.9;margin:0">
       <li>פותחים <b>cmd</b> (מקש Windows, כותבים cmd, Enter) ועוברים לתיקיית הכלים:</li>
     </ol>
@@ -5938,7 +5938,7 @@ function showHowTo(){
       <li>מדביקים את השורה הזו ולוחצים Enter. היא מסירה את Quest2Keff הישנה אם קיימת, מורידה את הגרסה האחרונה של VRKeff, מתקינה ופותחת אותה:</li>
     </ol>
     ${cmd('hcwin1', WIN1)}
-    <p class="muted" style="margin:8px 0 0">בסוף צריך לראות <span dir="ltr">Success</span> ואחר כך <span dir="ltr">SUCCESS - VRKeff installed</span>. הודעה "Failure [DELETE_FAILED_INTERNAL_ERROR]" בהתחלה רק אומרת ש-Quest2Keff לא הייתה מותקנת, וזה בסדר. אם כתוב "'adb' is not recognized", Android Studio לא מותקן במחשב הזה: משתמשים בקובץ ההתקנה למעלה.</p>`,
+    <p class="muted" style="margin:8px 0 0">בסוף צריך לראות <span dir="ltr">Success</span> ואחר כך <span dir="ltr">SUCCESS - VRKeff installed</span>. הודעה "Failure [DELETE_FAILED_INTERNAL_ERROR]" בהתחלה רק אומרת ש-Quest2Keff לא הייתה מותקנת, וזה בסדר. אם כתוב "'adb' is not recognized", Android Studio לא מותקן במחשב הזה: משתמשים בקובץ ההתקנה למעלה.</p></details>`,
     mac: `${prep}
     ${h(3, 'התקנה ב-Mac')}
     <ol style="line-height:1.9;margin:0">
