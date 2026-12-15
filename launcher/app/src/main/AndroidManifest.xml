@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <!-- עדכון עצמי מ-GitHub (פעם אחת: adb shell appops set com.robokeff.launcher REQUEST_INSTALL_PACKAGES allow) -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- שיתוף מסך לבקרה החיה (בדיקה) -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <!-- דיווח איזו אפליקציה פתוחה (פעם אחת: adb shell appops set com.robokeff.launcher GET_USAGE_STATS allow) -->
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
         tools:ignore="ProtectedPermissions" />
@@ -75,6 +77,10 @@
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
             </intent-filter>
         </receiver>
+        <!-- שיתוף מסך לבקרה החיה (בדיקה) -->
+        <activity android:name=".CastPermissionActivity" android:exported="false"
+            android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" />
+        <service android:name=".CastService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <!-- תוצאת התקנת עדכון -->
         <receiver android:name=".InstallReceiver" android:exported="false" />
     </application>
