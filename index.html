@@ -4563,7 +4563,7 @@ async function renderContent(c, el, opts = {}){
     } else if (c.type === 'app') {
       // אפליקציה שמותקנת במשקפת: נפתחת דרך תוכנת RoboKeff (RoboKeffNative)
       const pkg = (c.url || '').replace(/^app:/, '').trim(), N = window.RoboKeffNative;
-      const QB = !N && /OculusBrowser|Quest/i.test(navigator.userAgent);   // בדפדפן של המשקפת: פותחים דרך קישור intent
+      const QB = !N?.isInstalled && /OculusBrowser|Quest/i.test(navigator.userAgent);   // בדפדפן של המשקפת: פותחים דרך קישור intent
       const has = !!(N && N.isInstalled && N.isInstalled(pkg)) || QB;
       el.innerHTML = `<div class="pair" style="margin-top:6vh"><div style="font-size:54px">📱</div>
         <p style="font-size:22px">${esc(c.title)}</p>
