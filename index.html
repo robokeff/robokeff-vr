@@ -73,7 +73,7 @@
   .logo{font-weight:700;font-size:20px}.logo b{color:var(--brand)}
   .top .sp{flex:1}
   .demo-badge{background:var(--warn);color:#2a1d00;font-weight:700;border-radius:8px;padding:3px 10px;font-size:13px}
-  .tabs{display:flex;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line);overflow-x:auto}
+  .tabs{display:flex;flex-wrap:wrap;gap:4px;padding:10px 20px 0;border-bottom:1px solid var(--line)} /* the whole menu visible in rows, no slider */
   .tab{padding:10px 16px;border-radius:10px 10px 0 0;cursor:pointer;color:var(--muted);border:1px solid transparent;border-bottom:none;white-space:nowrap}
   .tab.on{background:var(--panel);color:var(--text);border-color:var(--line)}
   main{padding:20px;max-width:1400px;margin:0 auto}
@@ -5905,6 +5905,8 @@ function showHowTo(){
   // Windows one line in cmd, from Android Studio's platform-tools folder. Built from the same constants, so it is always up to date
   const WIN_CD = 'cd /d "%LOCALAPPDATA%\\Android\\Sdk\\platform-tools"';
   const WIN1 = `adb uninstall ${OLD} & curl.exe -fL -o RoboKeffLauncher.apk ${APK} && adb install -r -t RoboKeffLauncher.apk && ` + PERMS.map(x => `adb shell appops set ${PKG} ${x} allow`).join(' && ') + ` && adb shell monkey -p ${PKG} 1 && echo SUCCESS - VRKeff installed`;
+  // The short way: one line to copy into cmd. Goes to Android Studio's tools folder, installs the latest VRKeff with its permissions, opens it, and removes the old Quest2Keff
+  const QUICK = `${WIN_CD} && curl.exe -fL -o RoboKeffLauncher.apk ${APK} && adb install -r -t RoboKeffLauncher.apk && ` + PERMS.map(x => `adb shell appops set ${PKG} ${x} allow`).join(' && ') + ` && adb shell monkey -p ${PKG} 1 >nul && echo SUCCESS - VRKeff installed & adb uninstall ${OLD} >nul 2>nul`;
   const prep = `
     ${h(1, 'מה צריך')}
     <ul style="line-height:1.9;margin:0">
@@ -5985,9 +5987,20 @@ function showHowTo(){
   const TABS = [['win', '🪟 Windows'], ['mac', '🍎 Mac'], ['pair', '🔗 חיבור ועדכונים'], ['fix', '🛠️ כשמשהו לא עובד']];
   let cur = (() => { try { const v = localStorage.getItem('vrk_howto_os'); if (v) return v; } catch {} return /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? 'mac' : 'win'; })();
   const m = modal({title: '📲 התקנה וחיבור משקפת', wide: true, body: `
-    <p class="muted" style="margin:0 0 8px">פעם אחת לכל משקפת, כ-5 דקות. אחר כך היא נפתחת ומתעדכנת לבד, בלי כבל.</p>
+    <ol style="line-height:1.9;margin:0 0 4px">
+      <li>מחברים את המשקפת למחשב בכבל, פותחים <b>cmd</b>, מדביקים את השורה ולוחצים Enter:</li>
+    </ol>
+    ${cmd('hcquick', QUICK)}
+    <ol start="2" style="line-height:1.9;margin:0">
+      <li>אם המשקפת שואלת "Allow USB debugging?": לוחצים <b>Allow</b> ומריצים שוב.</li>
+      <li>כשכתוב <span dir="ltr">SUCCESS</span>: מקלידים במשקפת את <b>קוד הצימוד</b> (בלשונית "משקפות": "צימוד מחדש" או "הוספת משקפות").</li>
+    </ol>
+    <p class="muted" style="margin:6px 0 0;font-size:13px">אותה שורה לכל המשקפות (Quest 2 ו-Quest 3). היא מתקינה תמיד את הגרסה האחרונה, ומשם VRKeff מתעדכנת ונפתחת לבד.</p>
+    <details style="margin-top:14px"><summary style="cursor:pointer;font-weight:600">עוד: קובץ התקנה בלחיצה כפולה, Mac, ופתרון תקלות</summary>
     <div id="hw-tabs" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:6px">${TABS.map(([k, t]) => `<button class="btn sm" data-hwt="${k}">${t}</button>`).join('')}</div>
-    <div id="hw-body"></div>`});
+    <div id="hw-body"></div></details>`});
+  const qb = document.querySelector('[data-copy="hcquick"]');
+  if (qb) qb.onclick = () => navigator.clipboard?.writeText(document.getElementById('hcquick').textContent).then(() => { qb.textContent = '✓ הועתק'; setTimeout(() => qb.textContent = '📋 העתקה', 1500); }).catch(() => { qb.textContent = 'סמנו והעתיקו ידנית'; });
   const show = k => {
     cur = k; if (k === 'win' || k === 'mac') { try { localStorage.setItem('vrk_howto_os', k); } catch {} }
     document.getElementById('hw-body').innerHTML = tabs[k];
