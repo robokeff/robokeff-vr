@@ -6525,8 +6525,12 @@ async function startDevice(){
     new MutationObserver((_, o) => { if (!P.current) { b.remove(); o.disconnect(); } }).observe($('#stage'), {childList: true}); }
   // בדפדפן של המשקפת (יש בו VR מלא): נכנסים ל-VR מיד עם הלחיצה. אם הדפדפן דורש עוד לחיצה, כל המסך הופך לכפתור אחד
   async function autoEnterVR(c, gesture){
-    if (!navigator.xr || window.RoboKeffNative) return;
+    if (window.RoboKeffNative?.openBrowser) return;   // תוכנת RoboKeff מעבירה עולמות לדפדפן של Meta Quest
     const sc = document.querySelector('#stage a-scene'); if (!sc) return;
+    // בלי WebXR (למשל אפליקציה שמציגה את האתר בתוך WebView): אי אפשר להיכנס ל-VR. מסבירים במקום להציג רק מסך שטוח בשקט
+    let vrOk = !!navigator.xr;
+    if (vrOk) { try { vrOk = await navigator.xr.isSessionSupported('immersive-vr'); } catch { vrOk = false; } }
+    if (!vrOk) return noVRNotice(c);
     const go = async () => { if (!sc.hasLoaded) await new Promise(r => sc.addEventListener('loaded', r, {once: true})); await sc.enterVR(); };
     if (gesture) { try { await Promise.race([go(), new Promise((_, no) => setTimeout(() => no(new Error('t')), 4500))]); if (sc.is('vr-mode')) return; } catch {} }
     $('#rkEnterVR')?.remove();
@@ -6536,6 +6540,28 @@ async function startDevice(){
     b.onclick = async () => { try { RKX.init(); } catch {} try { await go(); b.remove(); } catch (e) { toast('לא הצלחתי להיכנס ל-VR: ' + (e.message || e), true); } };
     document.body.append(b);
     new MutationObserver((_, o) => { if (!document.querySelector('#stage a-scene')) { b.remove(); o.disconnect(); } }).observe($('#stage'), {childList: true}); }
+  // הודעה ברורה כשהדפדפן/האפליקציה שבה האתר פתוח לא תומכים במצב VR מלא
+  function noVRNotice(c){
+    const wv = /; wv\)/.test(navigator.userAgent);
+    errLog('vr', 'אין מצב VR (WebXR) בדפדפן הזה, העולם הוצג רק כמסך שטוח', {title: c?.title, webview: wv, xr: !!navigator.xr});
+    $('#rkNoVR')?.remove();
+    const o = document.createElement('div'); o.id = 'rkNoVR'; o.className = 'pover'; o.style.zIndex = 9999;
+    o.innerHTML = `<div class="pbox" style="max-width:720px;text-align:center"><div style="font-size:64px">🥽</div>
+      <div style="font-size:30px;font-weight:700;margin:6px 0">כאן העולם נפתח רק כמסך, בלי VR</div>
+      <p style="font-size:20px;line-height:1.5">${wv ? 'האתר פתוח בתוך אפליקציה שמציגה דפי אינטרנט כחלון שטוח בלבד, ובחלון כזה אין מצב VR מלא.' : 'הדפדפן הזה לא תומך במצב VR מלא (WebXR).'}<br>
+      כדי להיכנס ל-VR: פותחים את VRKeff בדפדפן של Meta Quest (Browser), או דרך תוכנת RoboKeff במשקפת, שמעבירה את העולמות לדפדפן לבד.</p>
+      <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px">
+        <button class="btn primary bigbtn" data-br>🌐 פתח בדפדפן של המשקפת</button>
+        <button class="btn bigbtn" data-stay>להמשיך במסך</button></div></div>`;
+    document.body.append(o);
+    $('[data-stay]', o).onclick = () => o.remove();
+    $('[data-br]', o).onclick = () => {
+      const url = location.origin + location.pathname + '?mode=device&tok=' + encodeURIComponent(P.token || '') + '&open=' + encodeURIComponent(c.id);
+      let w = null; try { w = window.open(url, '_blank'); } catch {}
+      if (!w) toast('האפליקציה הזאת לא פותחת דפדפן. פתחו את Browser במשקפת ונכנסו משם ל-VRKeff');
+    };
+    new MutationObserver((_, ob) => { if (!document.querySelector('#stage a-scene')) { o.remove(); ob.disconnect(); } }).observe($('#stage'), {childList: true});
+  }
   function openInBrowser(c){
     const url = location.origin + location.pathname + '?mode=device&tok=' + encodeURIComponent(P.token) + '&open=' + encodeURIComponent(c.id);
     try { return !!window.RoboKeffNative.openBrowser(url); } catch { return false; }
