@@ -20,8 +20,14 @@ object Guard {
         "com.oculus.vrshell", "com.oculus.systemux", "com.oculus.systemui", "com.android.systemui",
         "com.oculus.guardian", "com.oculus.os.vrlockscreen", "com.oculus.vrguardianservice",
         "com.oculus.os.voidactivity", "com.android.packageinstaller", "com.google.android.packageinstaller",
-        "com.oculus.browser" // התכנים של VRKeff נפתחים בדפדפן
+        "com.oculus.browser", // התכנים של VRKeff נפתחים בדפדפן
+        "com.oculus.metacam", "com.oculus.castingservice", "com.oculus.sharing" // צילום מסך, הקלטה ושיתוף מסך (Casting)
     )
+    /** כלים של Meta לשיתוף מסך, צילום והקלטה: לא חוסמים, כדי ש-Casting למחשב או לטלפון לא ייסגר */
+    private val CAPTURE_WORDS = listOf("cast", "cam", "capture", "mirror", "shar", "record", "screen", "stream")
+    private fun isMetaCapture(pkg: String) =
+        (pkg.startsWith("com.oculus.") || pkg.startsWith("com.meta.") || pkg.startsWith("com.facebook.")) &&
+            CAPTURE_WORDS.any { pkg.contains(it) }
     private var th: HandlerThread? = null
     private var h: Handler? = null
     @Volatile var pausedUntil = 0L
@@ -54,7 +60,7 @@ object Guard {
         val sp = ctx.getSharedPreferences(P, 0)
         if (!sp.getBoolean("on", false) || System.currentTimeMillis() < pausedUntil) return
         val pkg = FgReporter.foreground(ctx) ?: return
-        if (pkg == ctx.packageName || pkg in SYSTEM) return
+        if (pkg == ctx.packageName || pkg in SYSTEM || isMetaCapture(pkg)) return
         if (pkg in (sp.getStringSet("pkgs", emptySet()) ?: emptySet())) return
         // רק אפליקציות שמשתמש יכול לפתוח (שירותי מערכת בלי אייקון לא נחסמים)
         if (ctx.packageManager.getLaunchIntentForPackage(pkg) == null) return
