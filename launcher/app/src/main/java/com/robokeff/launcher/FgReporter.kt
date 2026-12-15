@@ -3,6 +3,7 @@ package com.robokeff.launcher
 import android.app.usage.UsageEvents
 import android.app.usage.UsageStatsManager
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.HandlerThread
 import android.util.Log
@@ -29,6 +30,7 @@ object FgReporter {
         val app = ctx.applicationContext
         th = HandlerThread("rk-fg").also { it.start() }
         h = Handler(th!!.looper)
+        startCastLoop(app)
         h!!.post(object : Runnable {
             override fun run() {
                 try { tick(app) } catch (e: Exception) { Log.w(TAG, "tick", e) }
@@ -53,6 +55,50 @@ object FgReporter {
     }
 
     private fun label(ctx: Context, pkg: String) = try { ctx.packageManager.getApplicationLabel(ctx.packageManager.getApplicationInfo(pkg, 0)).toString() } catch (e: Exception) { pkg }
+
+    // ---------- שיתוף מסך (בדיקה) ----------
+    private var castLoop = false
+    /** בודק כל 4 שניות אם מורה או מנהל רוצים לצפות, ואם כן מבקש אישור במשקפת */
+    private fun startCastLoop(ctx: Context) {
+        if (castLoop) return; castLoop = true
+        h?.post(object : Runnable {
+            override fun run() {
+                try {
+                    val now = System.currentTimeMillis()
+                    if (CastService.askingSince > 0 && now - CastService.askingSince > 60_000L) {
+                        CastService.askingSince = 0L; castState("error", "אף אחד לא אישר במשקפת את שיתוף המסך תוך דקה")
+                    }
+                    if (!CastService.running && CastService.askingSince == 0L && castWanted()) {
+                        CastService.askingSince = now
+                        castState("asked", null)
+                        ctx.startActivity(Intent(ctx, CastPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    }
+                } catch (e: Exception) { Log.w(TAG, "cast loop", e) }
+                h?.postDelayed(this, 4_000L)
+            }
+        })
+    }
+
+    private fun rpc(name: String, body: JSONObject): String? {
+        if (url.isBlank()) return null
+        val c = URL("$url/rest/v1/rpc/$name").openConnection() as HttpURLConnection
+        return try {
+            c.requestMethod = "POST"; c.doOutput = true; c.connectTimeout = 8_000; c.readTimeout = 8_000
+            c.setRequestProperty("apikey", key); c.setRequestProperty("Authorization", "Bearer $key"); c.setRequestProperty("Content-Type", "application/json")
+            c.outputStream.use { it.write(body.toString().toByteArray()) }
+            if (c.responseCode in 200..299) c.inputStream.bufferedReader().use { it.readText() } else { Log.w(TAG, "$name ${c.responseCode}"); null }
+        } catch (e: Exception) { Log.w(TAG, "$name failed", e); null } finally { c.disconnect() }
+    }
+
+    private fun castWanted(): Boolean = rpc("vr_cast_wanted", JSONObject().put("p_token", token))?.trim() == "true"
+
+    /** null = השליחה נכשלה; false = הצופה סגר את הצפייה */
+    fun castFrame(b64: String, w: Int, hgt: Int, black: Boolean): Boolean? =
+        rpc("vr_cast_frame", JSONObject().put("p_token", token).put("p_frame", b64).put("p_w", w).put("p_h", hgt).put("p_black", black))?.trim()?.let { it == "true" }
+
+    fun castState(state: String, err: String?) {
+        Thread { rpc("vr_cast_state", JSONObject().put("p_token", token).put("p_state", state).put("p_error", err ?: JSONObject.NULL)) }.start()
+    }
 
     private fun tick(ctx: Context) {
         val pkg = foreground(ctx) ?: return
