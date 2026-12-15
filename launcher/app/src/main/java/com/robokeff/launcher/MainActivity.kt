@@ -170,7 +170,7 @@ class MainActivity : Activity() {
             setPadding(dp(20), dp(10), dp(20), dp(10))
         }
         val title = TextView(this).apply {
-            text = "RoboKeff"
+            text = "VRKeff"
             textSize = 26f
             setTypeface(typeface, Typeface.BOLD)
             setTextColor(brand)

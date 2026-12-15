@@ -4567,7 +4567,7 @@ async function renderContent(c, el, opts = {}){
       const has = !!(N && N.isInstalled && N.isInstalled(pkg)) || QB;
       el.innerHTML = `<div class="pair" style="margin-top:6vh"><div style="font-size:54px">📱</div>
         <p style="font-size:22px">${esc(c.title)}</p>
-        <p class="muted">${!N && !QB ? 'האפליקציה נפתחת רק במשקפת שבה מותקנת תוכנת RoboKeff.' : has ? 'האפליקציה נפתחת בחלון משלה. כדי לחזור לכאן לוחצים על כפתור הבית.' : 'האפליקציה הזו לא מותקנת במשקפת הזו.'}</p>
+        <p class="muted">${!N && !QB ? 'האפליקציה נפתחת רק במשקפת שבה מותקנת אפליקציית VRKeff.' : has ? 'האפליקציה נפתחת בחלון משלה. כדי לחזור לכאן לוחצים על כפתור הבית.' : 'האפליקציה הזו לא מותקנת במשקפת הזו.'}</p>
         <p class="muted" dir="ltr" style="font-size:12px">${esc(pkg)}</p>
         ${has ? '<button class="btn primary bigbtn" data-app>▶ פתח את האפליקציה</button>' : ''}</div>`;
       const go = () => { try { if (!N) { location.href = `intent://#Intent;package=${pkg};action=android.intent.action.MAIN;category=android.intent.category.LAUNCHER;end`; return; } N.openApp(pkg); } catch (e) { toast('לא הצלחתי לפתוח: ' + (e.message || e), true); } };
@@ -6136,7 +6136,7 @@ function contentForm(c){
     <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:heart</code> הלב ומחזור הדם · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
     ${(() => { const seen = new Map(); (st.data.devices || []).forEach(d => (d.apps || []).forEach(a => a?.p && !seen.has(a.p) && seen.set(a.p, a.l || a.p)));
       return `<div data-appbox style="display:none"><label class="f">📱 אפליקציה מהמשקפות</label>
-        <select data-apppick><option value="">${seen.size ? 'בחרו אפליקציה שמותקנת במשקפות...' : 'עדיין אין רשימה: פתחו את תוכנת RoboKeff במשקפת מחוברת'}</option>
+        <select data-apppick><option value="">${seen.size ? 'בחרו אפליקציה שמותקנת במשקפות...' : 'עדיין אין רשימה: פתחו את אפליקציית VRKeff במשקפת מחוברת'}</option>
         ${[...seen].sort((a, b) => a[1].localeCompare(b[1])).map(([p, l]) => `<option value="${esc(p)}">${esc(l)} (${esc(p)})</option>`).join('')}</select>
         <p class="muted" style="font-size:12px;margin:4px 0">הכתובת נשמרת כ-<code dir="ltr">app:שם.החבילה</code>. האפליקציה תיפתח רק במשקפות שהיא מותקנת בהן.</p></div>`; })()}
     <label class="f">אופן פתיחה (לאתרים)</label><select name="open_mode">
@@ -6550,7 +6550,7 @@ async function startDevice(){
     o.innerHTML = `<div class="pbox" style="max-width:720px;text-align:center"><div style="font-size:64px">🥽</div>
       <div style="font-size:30px;font-weight:700;margin:6px 0">כאן העולם נפתח רק כמסך, בלי VR</div>
       <p style="font-size:20px;line-height:1.5">${wv ? 'האתר פתוח בתוך אפליקציה שמציגה דפי אינטרנט כחלון שטוח בלבד, ובחלון כזה אין מצב VR מלא.' : 'הדפדפן הזה לא תומך במצב VR מלא (WebXR).'}<br>
-      ${wv ? 'כדי לראות את העולם מסביב ב-VR: פותחים את VRKeff דרך תוכנת RoboKeff במשקפת. היא מעבירה את העולם לבד לדפדפן של המשקפת, ושם לחיצה אחת מכניסה ל-VR מלא.' : 'כדי להיכנס ל-VR: פותחים את VRKeff בדפדפן של Meta Quest (Browser), או דרך תוכנת RoboKeff במשקפת.'}</p>
+      ${wv ? 'כדי לראות את העולם מסביב ב-VR: פותחים את אפליקציית VRKeff במשקפת. היא מעבירה את העולם לבד לדפדפן של המשקפת, ושם לחיצה אחת מכניסה ל-VR מלא.' : 'כדי להיכנס ל-VR: פותחים את VRKeff בדפדפן של Meta Quest (Browser), או דרך אפליקציית VRKeff במשקפת.'}</p>
       <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap;margin-top:14px">
         ${wv ? '' : '<button class="btn primary bigbtn" data-br>🌐 פתח בדפדפן של המשקפת</button>'}
         <button class="btn bigbtn" data-stay>להמשיך במסך</button></div></div>`;
