@@ -5769,6 +5769,21 @@ async function doAction(act){
 }
 
 /* ---------- משקפות ---------- */
+// Status of a paired headset. "needs" = probably the app was removed or reinstalled, and the headset must be paired again
+const OLD_APP_UA = /VRKeffQuest/;                 // the old Quest2Keff app (removed Dec 2026)
+const STALE_MS = 3 * 86400000;                    // not seen for 3 days = maybe the app was removed
+function devStatus(d){
+  if (isOnline(d)) return {needs: false, html: `<span class="dot on"></span>מחוברת`};
+  const seen = d.last_seen ? ago(d.last_seen) : '';
+  const tip = 'אם האפליקציה הוסרה או הותקנה מחדש, המשקפת שוכחת את הצימוד: לוחצים "צימוד מחדש" ומקלידים את הקוד החדש ב-VRKeff במשקפת';
+  if (OLD_APP_UA.test(d.user_agent || ''))
+    return {needs: true, why: 'הייתה באפליקציה הישנה Quest2Keff', html: `<span class="chip" style="background:#7a3b0055;color:#ffb366" title="${esc(tip)}">⚠️ הייתה ב-Quest2Keff שהוסרה: להתקין VRKeff ולצמד מחדש</span>${seen ? `<div class="muted" style="font-size:12px">נראתה ${seen}</div>` : ''}`};
+  if (!d.last_seen)
+    return {needs: true, why: 'עוד לא נכנסה אף פעם', html: `<span class="dot"></span>מצומדת, עוד לא נכנסה אף פעם <span class="muted" style="font-size:12px" title="${esc(tip)}">(אולי הותקנה מחדש: צימוד מחדש)</span>`};
+  if (Date.now() - new Date(d.last_seen).getTime() > STALE_MS)
+    return {needs: true, why: `לא נראתה ${seen}`, html: `<span class="chip" style="background:#7a3b0055;color:#ffb366" title="${esc(tip)}">⚠️ לא נראתה ${seen}: אולי האפליקציה הוסרה</span>`};
+  return {needs: false, html: `<span class="dot"></span>מצומדת, לא מחוברת <span class="muted" style="font-size:12px">(נראתה ${seen})</span>`};
+}
 function renderDevices(m){
   const devs = st.data.devices.filter(d => st.school === 'all' || d.school_id === st.school);
   m.innerHTML = `<div class="bar">
@@ -5782,10 +5797,14 @@ function renderDevices(m){
       <button class="btn" id="howto">📲 התקנה וחיבור משקפת</button>
       <button class="btn" id="dummy" ${st.data.schools.length ? '' : 'disabled'}>🧪 משקפת דמה לבדיקה</button>
       <button class="btn primary" id="add" ${st.data.schools.length ? '' : 'disabled'}>+ הוספת משקפות</button></div>
+    ${(() => { const bad = devs.filter(d => d.device_token && devStatus(d).needs); return bad.length ? `<div class="card" style="margin:0 0 12px;padding:12px 14px;border:1px solid #ffb36655">
+      <b>⚠️ ${bad.length === 1 ? 'משקפת אחת כנראה צריכה' : `${bad.length} משקפות כנראה צריכות`} התקנה או צימוד מחדש:</b>
+      <div style="margin:6px 0;line-height:1.8">${bad.map(d => `${esc(d.name)} <span class="muted" style="font-size:12px">(${esc(devStatus(d).why)})</span>`).join(' · ')}</div>
+      <div class="muted" style="font-size:13px">כשמסירים את האפליקציה או מתקינים אותה מחדש, המשקפת שוכחת את הצימוד. מתקינים את VRKeff (כפתור "📲 התקנה וחיבור משקפת"), לוחצים בשורה שלה "צימוד מחדש", ומקלידים את הקוד החדש במשקפת.</div></div>` : ''; })()}
     ${devs.length ? `<table><thead><tr><th style="width:36px"><input type="checkbox" id="dall" style="width:18px;height:18px;accent-color:var(--brand)" ${devs.length && devs.every(d => st.dsel.has(d.id)) ? 'checked' : ''}></th><th>שם</th><th>מס׳ סידורי</th><th>כיתה</th>${isSuper() ? '<th>בית ספר</th>' : ''}<th>מצב</th><th>PIN מורה</th><th></th></tr></thead><tbody>
     ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><b>${esc(d.name)}</b>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}${d.session_minutes ? ` <span class="chip" title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.app_guard ? ' <span class="chip" title="נעילת אפליקציות פעילה">🛡️</span>' : ''}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
       <td>${!d.device_token ? `<span class="chip brand">קוד צימוד: ${esc(d.pairing_code)}</span>
-        <a class="btn sm" href="${playerTestHref(esc(d.pairing_code))}" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px" title="פותח את נגן המשקפת בלשונית חדשה ומתחבר עם הקוד">▶ בדיקת קוד</a>` : `<span class="dot ${isOnline(d) ? 'on' : ''}"></span>${isOnline(d) ? 'מחוברת' : 'מצומדת, לא מחוברת'}`}</td>
+        <a class="btn sm" href="${playerTestHref(esc(d.pairing_code))}" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px" title="פותח את נגן המשקפת בלשונית חדשה ומתחבר עם הקוד">▶ בדיקת קוד</a>` : devStatus(d).html}</td>
       <td dir="ltr" style="text-align:right">${esc(d.kiosk_pin)}</td>
       <td><div class="acts"><button class="btn sm" data-edit="${d.id}">עריכה</button><button class="btn sm" data-pair="${d.id}">צימוד מחדש</button><button class="btn sm danger" data-del="${d.id}">מחיקה</button></div></td></tr>`).join('')}
     </tbody></table>` : `<div class="empty">${st.data.schools.length ? 'עדיין אין משקפות. לחץ "הוספת משקפות".' : 'קודם צריך להוסיף בית ספר.'}</div>`}`;
@@ -5936,6 +5955,7 @@ function showHowTo(){
     <ol style="line-height:1.9;margin:0">
       <li>אחרי ההתקנה VRKeff נפתחת במשקפת במסך מלא.</li>
       <li>מקלידים את <b>קוד הצימוד</b>. מעכשיו השם שלה מופיע בראש המסך, והיא "מחוברת" בבקרה החיה.</li>
+      <li><b>משקפת שכבר הייתה במערכת והאפליקציה הותקנה בה מחדש</b> (למשל אחרי הסרת Quest2Keff): היא שכחה את הצימוד. בלשונית "משקפות" לוחצים בשורה שלה <b>"צימוד מחדש"</b>, ומקלידים במשקפת את הקוד החדש. השם, הכיתה וההגדרות נשמרים.</li>
       <li>מנתקים את הכבל. בכל הדלקה VRKeff נפתחת לבד.</li>
     </ol>
     ${h(2, 'עדכונים')}
