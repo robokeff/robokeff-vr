@@ -5519,7 +5519,9 @@ function filteredDevices(){
   return st.data.devices.filter(d => (st.school === 'all' || d.school_id === st.school) && (st.klass === 'all' || (d.classroom || '') === st.klass));
 }
 // המשקפת דיווחה (מהתוכנה במשקפת) שהיא באפליקציה אחרת, לא ב-VRKeff ולא בעולם שנפתח בדפדפן
-const OUR_PKGS = ['com.robokeff.launcher', 'com.oculus.browser'];
+// Package names in one place: the VRKeff app on the headset, and the old Quest2Keff app that the install removes
+const LAUNCHER_PKG = 'com.robokeff.launcher', OLD_QUEST2_PKG = 'il.co.robokeff.quest2', LAUNCHER_APK = 'https://github.com/robokeff/robokeff-vr/releases/download/launcher-latest/RoboKeffLauncher.apk';
+const OUR_PKGS = [LAUNCHER_PKG, 'com.oculus.browser'];
 const outApp = d => !!(d.fg_pkg && d.fg_at && Date.now() - new Date(d.fg_at) < 90000 && !OUR_PKGS.includes(d.fg_pkg));
 function renderLive(m){
   const devs = filteredDevices();
@@ -5653,7 +5655,7 @@ async function startRemote(){
   try { R.lesson = JSON.parse(localStorage.getItem('rk_rmt_lesson') || 'null'); } catch {}
   const app = $('#app') || document.body;
   const on = d => d.last_seen && (Date.now() + R.skew - new Date(d.last_seen)) < ONLINE_MS;
-  const out = d => d.fg_pkg && d.fg_at && (Date.now() + R.skew - new Date(d.fg_at)) < 90000 && !['com.robokeff.launcher', 'com.oculus.browser'].includes(d.fg_pkg);
+  const out = d => d.fg_pkg && d.fg_at && (Date.now() + R.skew - new Date(d.fg_at)) < 90000 && !OUR_PKGS.includes(d.fg_pkg);
   const targets = () => { const ds = R.st?.devices || []; const s = ds.filter(d => R.sel.has(d.id)); return (s.length ? s : ds.filter(on)).map(d => d.id); };
   const send = async (type, payload = {}, label = '') => { const ids = targets(); if (!ids.length) return toast('אין משקפות מחוברות', true);
     try { const n = await api.remoteSend(REMOTE_TOKEN, ids, type, payload); toast(`${label || 'נשלח'} · ${n} משקפות`); if (navigator.vibrate) navigator.vibrate(30); setTimeout(load, 1200); }
@@ -5864,7 +5866,8 @@ function showCode(codes){
   const h2 = document.getElementById('howto2'); if (h2) h2.onclick = e => { e.preventDefault(); h2.closest('.modal-bg')?.remove(); showHowTo(); };
 }
 function showHowTo(){
-  const APK = 'https://github.com/robokeff/robokeff-vr/releases/download/launcher-latest/RoboKeffLauncher.apk';
+  const APK = LAUNCHER_APK, PKG = LAUNCHER_PKG, OLD = OLD_QUEST2_PKG;
+  const PERMS = ['REQUEST_INSTALL_PACKAGES','SYSTEM_ALERT_WINDOW','GET_USAGE_STATS'];
   const cmd = (id, t) => `<div style="position:relative;margin:6px 0"><pre id="${id}" dir="ltr" style="white-space:pre-wrap;word-break:break-all;text-align:left;background:var(--card2,#0002);padding:10px 12px;border-radius:10px;font-size:12px;margin:0">${esc(t)}</pre>
     <button class="btn sm" data-copy="${id}" style="margin-top:6px">📋 העתקה</button></div>`;
   const h = (n, t) => `<h4 style="margin:18px 0 6px">${n}. ${t}</h4>`;
@@ -5873,12 +5876,15 @@ function showHowTo(){
     'powershell -NoProfile -Command "$ProgressPreference=\'SilentlyContinue\'; Invoke-WebRequest https://dl.google.com/android/repository/platform-tools-latest-windows.zip -OutFile \'%~dp0pt.zip\'; Expand-Archive \'%~dp0pt.zip\' -DestinationPath \'%~dp0\' -Force"',
     'if not exist "%A%" (echo  ERROR: could not download Android tools. Check the internet. & pause & exit /b 1)',':haveadb','echo  Downloading VRKeff app...',
     `powershell -NoProfile -Command "$ProgressPreference='SilentlyContinue'; Invoke-WebRequest '${APK}' -OutFile '%~dp0RoboKeffLauncher.apk'"`,
-    'if not exist "%~dp0RoboKeffLauncher.apk" (echo  ERROR: could not download the app. & pause & exit /b 1)','echo  Waiting for the headset - put it on and press Allow...','"%A%" wait-for-usb-device',
+    'if not exist "%~dp0RoboKeffLauncher.apk" (echo  ERROR: could not download the app. & pause & exit /b 1)','echo  Waiting for the headset - put it on and press Allow...','"%A%" wait-for-usb-device',`"%A%" -d uninstall ${OLD} >nul 2>nul`,
     '"%A%" -d install -r -t "%~dp0RoboKeffLauncher.apk"','if errorlevel 1 (echo. & echo  ERROR: install failed. See the troubleshooting tab. & pause & exit /b 1)',
-    ...['REQUEST_INSTALL_PACKAGES','SYSTEM_ALERT_WINDOW','GET_USAGE_STATS'].map(x => `"%A%" -d shell appops set com.robokeff.launcher ${x} allow`),
-    '"%A%" -d shell monkey -p com.robokeff.launcher 1 >nul','echo.','echo  SUCCESS! VRKeff is installed and open on the headset.','echo  Next headset: connect it and run this file again.','pause'].join('\r\n') + '\r\n';
+    ...PERMS.map(x => `"%A%" -d shell appops set ${PKG} ${x} allow`),
+    `"%A%" -d shell monkey -p ${PKG} 1 >nul`,'echo.','echo  SUCCESS! VRKeff is installed and open on the headset.','echo  Next headset: connect it and run this file again.','pause'].join('\r\n') + '\r\n';
   // Mac: one line in Terminal; uses adb if present, otherwise downloads the Android tools once to Downloads
-  const MAC2 = `cd ~/Downloads && A=$(command -v adb || ls ~/Library/Android/sdk/platform-tools/adb 2>/dev/null || echo ~/Downloads/platform-tools/adb) && { [ -x "$A" ] || { curl -fsSLo pt.zip https://dl.google.com/android/repository/platform-tools-latest-darwin.zip && unzip -qo pt.zip; }; } && curl -fsSLo RoboKeffLauncher.apk "${APK}" && echo "Put on the headset and press Allow..." && "$A" wait-for-usb-device && "$A" -d install -r -t RoboKeffLauncher.apk && for x in REQUEST_INSTALL_PACKAGES SYSTEM_ALERT_WINDOW GET_USAGE_STATS; do "$A" -d shell appops set com.robokeff.launcher $x allow; done && "$A" -d shell monkey -p com.robokeff.launcher 1 >/dev/null && echo "SUCCESS - VRKeff installed"`;
+  const MAC2 = `cd ~/Downloads && A=$(command -v adb || ls ~/Library/Android/sdk/platform-tools/adb 2>/dev/null || echo ~/Downloads/platform-tools/adb) && { [ -x "$A" ] || { curl -fsSLo pt.zip https://dl.google.com/android/repository/platform-tools-latest-darwin.zip && unzip -qo pt.zip; }; } && curl -fsSLo RoboKeffLauncher.apk "${APK}" && echo "Put on the headset and press Allow..." && "$A" wait-for-usb-device && { "$A" -d uninstall ${OLD} >/dev/null 2>&1; true; } && "$A" -d install -r -t RoboKeffLauncher.apk && for x in ${PERMS.join(' ')}; do "$A" -d shell appops set ${PKG} $x allow; done && "$A" -d shell monkey -p ${PKG} 1 >/dev/null && echo "SUCCESS - VRKeff installed"`;
+  // Windows one line in cmd, from Android Studio's platform-tools folder. Built from the same constants, so it is always up to date
+  const WIN_CD = 'cd /d "%LOCALAPPDATA%\\Android\\Sdk\\platform-tools"';
+  const WIN1 = `adb uninstall ${OLD} & curl.exe -fL -o RoboKeffLauncher.apk ${APK} && adb install -r -t RoboKeffLauncher.apk && ` + PERMS.map(x => `adb shell appops set ${PKG} ${x} allow`).join(' && ') + ` && adb shell monkey -p ${PKG} 1 && echo SUCCESS - VRKeff installed`;
   const prep = `
     ${h(1, 'מה צריך')}
     <ul style="line-height:1.9;margin:0">
@@ -5897,7 +5903,22 @@ function showHowTo(){
       <li>שמים את המשקפת על הראש. בהודעה <b>"Allow USB debugging?"</b> מסמנים "Always allow" ולוחצים <b>Allow</b>.</li>
       <li>מחכים ל-<span dir="ltr">SUCCESS</span>. בפעם הראשונה הקובץ מוריד גם את כלי Android, ולכן זה לוקח דקה-שתיים.</li>
     </ol>
-    <p class="muted" style="margin:8px 0 0">משקפת הבאה: מחברים ומריצים את אותו קובץ שוב.</p>`,
+    <p class="muted" style="margin:8px 0 0">משקפת הבאה: מחברים ומריצים את אותו קובץ שוב.</p>
+    ${h(4, 'או בשורת הפקודה (cmd), כשמותקן Android Studio')}
+    <ol style="line-height:1.9;margin:0">
+      <li>פותחים <b>cmd</b> (מקש Windows, כותבים cmd, Enter) ועוברים לתיקיית הכלים:</li>
+    </ol>
+    ${cmd('hcwcd', WIN_CD)}
+    <ol start="2" style="line-height:1.9;margin:0">
+      <li>מחברים את המשקפת בכבל ובודקים שהיא מופיעה (צריך לראות שורה עם <span dir="ltr">device</span>):</li>
+    </ol>
+    ${cmd('hcwdev', 'adb devices')}
+    <ol start="3" style="line-height:1.9;margin:0">
+      <li>אם כתוב <span dir="ltr">unauthorized</span>: שמים את המשקפת על הראש, מסמנים "Always allow" ולוחצים <b>Allow</b>, ומריצים שוב <span dir="ltr">adb devices</span>.</li>
+      <li>מדביקים את השורה הזו ולוחצים Enter. היא מסירה את Quest2Keff הישנה אם קיימת, מורידה את הגרסה האחרונה של VRKeff, מתקינה ופותחת אותה:</li>
+    </ol>
+    ${cmd('hcwin1', WIN1)}
+    <p class="muted" style="margin:8px 0 0">בסוף צריך לראות <span dir="ltr">Success</span> ואחר כך <span dir="ltr">SUCCESS - VRKeff installed</span>. הודעה "Failure [DELETE_FAILED_INTERNAL_ERROR]" בהתחלה רק אומרת ש-Quest2Keff לא הייתה מותקנת, וזה בסדר. אם כתוב "'adb' is not recognized", Android Studio לא מותקן במחשב הזה: משתמשים בקובץ ההתקנה למעלה.</p>`,
     mac: `${prep}
     ${h(3, 'התקנה ב-Mac')}
     <ol style="line-height:1.9;margin:0">
