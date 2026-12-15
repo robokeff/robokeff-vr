@@ -746,6 +746,10 @@ function makeDemoApi(){
       return {teacher: 'מורה לדוגמה', school: sc.name, now: nowISO(), devices: S().devices.filter(d => d.school_id === sc.id && d.device_token),
         content: S().content.filter(c => c.school_id === sc.id || ids.has(c.id)).map(c => ({id: c.id, title: c.title, type: c.type, category: c.category, icon: c.world?.icon, grades: c.world?.grades, subjects: c.world?.subjects})),
         lessons: S().lessons.filter(l => !l.school_id || l.school_id === sc.id)}; },
+    async teacherRemote(){ return 'demo'; },
+    async castWant(){ throw new Error('צפייה במסך לא זמינה במצב הדגמה'); },
+    async castGet(){ return null; },
+    async remoteCast(){ throw new Error('צפייה במסך לא זמינה במצב הדגמה'); },
     async remoteSend(t, ids, type, payload = {}){ db.load(); ids.forEach(id => S().commands.push({id: ++S().seq, device_id: id, type, payload, created_at: nowISO(), acked_at: null})); db.save(); return ids.length; },
     async checkEmbed(url){ return isKnownBlocker(url) ? {embeddable: false, reason: 'ידוע שהאתר חוסם הטמעה'} : null; },
     subscribe(fn){ db.listeners.add(fn); const t = setInterval(fn, 4000); return () => { db.listeners.delete(fn); clearInterval(t); }; },
@@ -907,6 +911,13 @@ async function makeSupabaseApi(){
     revokeRemote: id => q(sb.from('vr_remotes').update({revoked: true}).eq('id', id)),
     remoteState: t => q(sb.rpc('vr_remote_state', {p_token: t})),
     remoteSend: (t, ids, type, payload = {}) => q(sb.rpc('vr_remote_send', {p_token: t, p_ids: ids, p_type: type, p_payload: payload})),
+    // the teacher's own phone remote (one link per teacher, only their headsets)
+    teacherRemote: () => q(sb.rpc('vr_teacher_remote')),
+    // watching a headset's screen (VRKeff streams it while want = true)
+    castWant: (id, on) => q(sb.from('vr_cast').upsert(on ? {device_id: id, want: true, state: 'off', error: null, requested_at: new Date().toISOString(), updated_at: new Date().toISOString()}
+                                                         : {device_id: id, want: false})),
+    castGet: id => q(sb.from('vr_cast').select('want, state, error, frame, w, h, black, frames, updated_at').eq('device_id', id).maybeSingle()),
+    remoteCast: (t, id, on = null) => q(sb.rpc('vr_remote_cast', {p_token: t, p_device: id, p_on: on})),
     async checkEmbed(url){ const {data, error} = await sb.functions.invoke('vr-check-embed', {body: {url}}); return error ? null : data; },
     subscribe(fn){ const t = setInterval(fn, 4000); return () => clearInterval(t); },
     pair: code => q(sb.rpc('vr_device_pair', {p_code: code, p_user_agent: navigator.userAgent})),
@@ -4649,6 +4660,7 @@ const confirmBox = text => new Promise(res => {
 });
 
 const isSuper = () => st.me?.role === 'super_admin';
+const isTeacher = () => st.me?.role === 'teacher';
 const schoolName = id => st.data.schools.find(s => s.id === id)?.name || '—';
 const schoolOpts = (sel, withAll = false) =>
   (withAll ? `<option value="all">כל בתי הספר</option>` : '') +
@@ -5088,16 +5100,16 @@ const contentById = id => st.data.content.find(c => c.id === id);
 function renderLessons(m){
   const ls = st.data.lessons || [];
   m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">שיעור הוא רצף תכנים. בבקרה החיה בוחרים משקפות, לוחצים "התחל שיעור", ומתקדמים בין השלבים עם "הבא".</span>
-      <button class="btn primary" id="add">+ שיעור חדש</button></div>
+      ${isTeacher() ? '' : '<button class="btn primary" id="add">+ שיעור חדש</button>'}</div>
     ${ls.length ? `<div class="cgrid">${ls.map(l => {
-      const canEdit = isSuper() || l.school_id === st.me.school_id;
+      const canEdit = !isTeacher() && (isSuper() || l.school_id === st.me.school_id);
       return `<div class="card"><div style="display:flex;gap:8px;align-items:center"><div class="t" style="flex:1;font-size:18px">🧑‍🏫 ${esc(l.name)}</div>
           <span class="chip ${l.school_id ? 'blue' : 'brand'}">${l.school_id ? esc(schoolName(l.school_id)) : 'כללי'}</span></div>
         ${l.description ? `<div class="muted" style="font-size:14px">${esc(l.description)}</div>` : ''}
         <ol style="margin:4px 0;padding-inline-start:20px;line-height:1.8">${l.steps.map(id => { const c = contentById(id); return `<li>${c ? `${TYPES[c.type]?.ic || ''} ${esc(c.title)}` : '<span class="muted">תוכן שנמחק</span>'}</li>`; }).join('')}</ol>
         ${canEdit ? `<div style="display:flex;gap:6px;margin-top:auto"><button class="btn sm" data-edit="${l.id}">עריכה</button><button class="btn sm danger" data-del="${l.id}">מחיקה</button></div>` : ''}</div>`;
     }).join('')}</div>` : '<div class="empty">עדיין אין שיעורים.</div>'}`;
-  $('#add', m).onclick = () => lessonForm();
+  const al = $('#add', m); if (al) al.onclick = () => lessonForm();
   m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => lessonForm(ls.find(l => l.id === b.dataset.edit)));
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את השיעור?')) { try { await api.deleteLesson(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
 }
@@ -5430,9 +5442,13 @@ function renderPending(){
 }
 
 function renderShell(){
-  const tabs = [['live', '📡 בקרה חיה'], ['devices', '🥽 משקפות'], ['content', '📚 ספריית תכנים']];
+  // a teacher sees only the live control (their own headsets), the content library and the lessons
+  const tabs = isTeacher() ? [['live', '📡 בקרה חיה'], ['content', '📚 ספריית תכנים'], ['lessons', '🧑‍🏫 שיעורים']]
+    : [['live', '📡 בקרה חיה'], ['devices', '🥽 משקפות'], ['content', '📚 ספריית תכנים']];
   if (isSuper()) tabs.push(['profiles', '🎒 פרופילים']);
-  tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
+  if (!isTeacher()) tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
+  if (!isSuper() && !isTeacher()) tabs.push(['users', '👤 מורים']);
+  if (!tabs.some(([k]) => k === st.tab)) st.tab = 'live';
   const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
   if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`], ['errors', '🐞 יומן שגיאות']);
   const openAlerts = (st.data.alerts || []).filter(a => !a.resolved_at);
@@ -5443,7 +5459,7 @@ function renderShell(){
     <div class="top"><div class="logo" style="display:flex;align-items:center;gap:10px"><img src="assets/icon.svg" alt="" style="width:34px;height:34px"><span dir="ltr">VR<b>KEFF</b></span> · מערכת מבוקרת תכנים</div>
       ${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
       <div class="sp"></div>${roleSel}
-      <span class="chip ${isSuper() ? 'brand' : 'blue'}">${isSuper() ? 'מנהל-על' : 'מנהל: ' + esc(schoolName(st.me.school_id))}</span>
+      <span class="chip ${isSuper() ? 'brand' : 'blue'}">${isSuper() ? 'מנהל-על' : (isTeacher() ? 'מורה: ' : 'מנהל: ') + esc(schoolName(st.me.school_id))}</span>
       <span class="muted" style="font-size:14px">${esc(st.me.full_name || '')}</span>
       ${api.demo ? '<button class="btn sm" id="reset">איפוס הדגמה</button>' : ''}
       <a class="btn sm" id="cast" href="https://horizon.meta.com/casting/" target="_blank" rel="noopener" title="צפייה בשידור מהמשקפת על המסך (Meta Casting). בתוך המשקפת: תפריט ← Camera ← Cast ← Computer, ואז מאשרים בדף שנפתח" style="text-decoration:none">📺 צפייה במסך</a>
@@ -5552,12 +5568,13 @@ function renderLive(m){
       <button class="btn" data-act="apps_open" ${n ? '' : 'disabled'} title="פותח זמנית את כל האפליקציות במשקפות עם נעילת אפליקציות">📱 פתח אפליקציות</button>
       <button class="btn" data-act="apps_lock" ${n ? '' : 'disabled'} title="מחזיר את נעילת האפליקציות">🛡️ נעל אפליקציות</button>
       <button class="btn" data-act="identify" ${n ? '' : 'disabled'} title="מציג את שם המשקפת בגדול על המסך שלה">🔔 זהה</button>
-      <button class="btn" id="teacherRemote" title="המורה מקבל קישור בוואטסאפ ושולט במשקפות מהטלפון, בלי כניסה למערכת">📱 שלט למורה</button>
+      ${isTeacher() ? '<button class="btn" id="myRemote" title="קישור אישי לטלפון שלך: שליטה וצפייה במשקפות שלך, בלי כניסה">📱 השלט שלי</button>'
+        : '<button class="btn" id="teacherRemote" title="המורה מקבל קישור בוואטסאפ ושולט במשקפות מהטלפון, בלי כניסה למערכת">📱 שלט למורה</button>'}
       ${isSuper() ? '<button class="btn" id="waConnect" title="חיבור Green API ובדיקת התחברות">🟢 חיבור וואטסאפ</button>' : ''}
     </div>
     ${lessonBar()}
     ${devs.length ? `<div class="grid">${devs.map(devCard).join('')}</div>` :
-      `<div class="empty">אין משקפות להצגה. אפשר להוסיף בלשונית "משקפות".</div>`}`;
+      `<div class="empty">${isTeacher() ? 'עוד לא שויכו לך משקפות. מנהל בית הספר משייך משקפות למורה בלשונית "מורים".' : 'אין משקפות להצגה. אפשר להוסיף בלשונית "משקפות".'}</div>`}`;
   wireLessonBar(m);
   const fs = $('#fs', m); if (fs) fs.onchange = e => { st.school = e.target.value; st.klass = 'all'; st.sel.clear(); renderMain(); };
   $('#fk', m).onchange = e => { st.klass = e.target.value; st.sel.clear(); renderMain(); };
@@ -5565,6 +5582,10 @@ function renderLive(m){
   m.querySelectorAll('.dev input').forEach(cb => cb.onchange = () => { cb.checked ? st.sel.add(cb.value) : st.sel.delete(cb.value); renderMain(); });
   m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
   const tr = $('#teacherRemote', m); if (tr) tr.onclick = teacherRemotes;
+  const mr = $('#myRemote', m); if (mr) mr.onclick = myRemote;
+  m.querySelectorAll('[data-cast]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const d = st.data.devices.find(x => x.id === b.dataset.cast);
+    castViewer({title: d?.name || 'משקפת', online: () => isOnline(st.data.devices.find(x => x.id === b.dataset.cast) || {}),
+      want: on => api.castWant(b.dataset.cast, on), get: () => api.castGet(b.dataset.cast)}); });
   const wc = $('#waConnect', m); if (wc) wc.onclick = waSettings;
 }
 /* ---------- שלט למורה: קישור בוואטסאפ, בלי כניסה למערכת ---------- */
@@ -5618,6 +5639,70 @@ async function teacherRemotes(){
   const ws = $('#waSet', E); if (ws) ws.onclick = waSettings;
   list();
 }
+/* ---------- צפייה במסך המשקפת (VRKeff משדר את המסך כשמבקשים) ---------- */
+// opts: {title, want(on) -> Promise, get() -> Promise<{want,state,error,frame,w,h,black,frames,updated_at}>, online() -> bool}
+function castViewer(opts){
+  const mm = modal({title: `📺 צפייה: ${opts.title}`, wide: true, noFoot: true, body: `
+    <div style="position:relative;background:#000;border-radius:12px;min-height:260px;display:flex;align-items:center;justify-content:center;overflow:hidden">
+      <img data-img alt="מסך המשקפת" style="max-width:100%;max-height:68vh;display:none">
+      <div data-big style="color:#cbd5e1;font-size:44px">📺</div>
+      <div data-msg style="position:absolute;inset:auto 0 0 0;padding:10px 14px;background:#000b;color:#fff;font-size:15px;line-height:1.5;text-align:center"></div></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+      <span class="muted" data-info style="flex:1;font-size:13px"></span>
+      <button type="button" class="btn sm" data-full>⛶ מסך מלא</button>
+      <button type="button" class="btn sm" data-again>↻ לבקש שוב</button>
+      <button type="button" class="btn sm danger" data-stop>⏹ עצירה</button>
+      <button type="button" class="btn sm" data-x>סגור</button></div>
+    <p class="muted" style="font-size:13px;margin:8px 0 0">בפעם הראשונה מופיע במשקפת חלון "שיתוף מסך" ומאשרים אותו. השידור נעצר כשסוגרים את החלון הזה, ולבד אחרי 20 דקות. צריך את VRKeff עם שידור מסך.</p>`});
+  const E = mm.el, img = E.querySelector('[data-img]'), big = E.querySelector('[data-big]'), msg = E.querySelector('[data-msg]'), info = E.querySelector('[data-info]');
+  let since = Date.now(), lastAt = '', stopped = false, busy = false;
+  const say = (t, bad = false) => { msg.textContent = t; msg.style.display = t ? '' : 'none'; msg.style.color = bad ? '#fca5a5' : '#fff'; };
+  const ask = async () => { since = Date.now(); stopped = false; lastAt = ''; say('שולח בקשה למשקפת…');
+    try { await opts.want(true); } catch (e) { say('הבקשה לא נשלחה: ' + e.message, true); } };
+  const tick = async () => {
+    if (!E.isConnected) { clearInterval(t); if (!stopped) opts.want(false).catch(() => {}); return; }
+    if (busy || document.hidden) return; busy = true;
+    try {
+      const c = await opts.get() || {};
+      const age = c.updated_at ? (Date.now() - new Date(c.updated_at)) : Infinity;
+      if (c.frame && c.updated_at !== lastAt) { lastAt = c.updated_at; img.src = c.frame.startsWith('data:') ? c.frame : 'data:image/jpeg;base64,' + c.frame; img.style.display = ''; big.style.display = 'none'; }
+      info.textContent = c.w ? `${c.w}×${c.h}${c.frames ? ' · ' + c.frames + ' תמונות' : ''}` : '';
+      const waited = (Date.now() - since) / 1000;
+      if (stopped) say('השידור נעצר. לוחצים "לבקש שוב" כדי לצפות שוב.');
+      else if (c.state === 'denied') say('במשקפת לחצו "ביטול" בחלון שיתוף המסך. לוחצים "לבקש שוב" ומאשרים במשקפת.', true);
+      else if (c.state === 'error') say('⚠️ ' + (c.error || 'השידור נכשל במשקפת'), true);
+      else if (c.state === 'stopped' && !c.want) say('השידור נעצר' + (c.error ? ': ' + c.error : '') + '. לוחצים "לבקש שוב".');
+      else if (c.state === 'live' && age < 6000) say(c.black ? 'המסך שמגיע שחור: Quest לא מאפשר לצלם את מה שפתוח עכשיו (למשל עולם VR מלא). תפריטים וחלונות רגילים כן נראים.' : '');
+      else if (c.state === 'live') say('התמונה לא מתעדכנת כבר ' + Math.round(age / 1000) + ' שניות. אולי המשקפת כבתה, נכנסה למצב שינה או התנתקה מהרשת.', true);
+      else if (c.state === 'asked') say('במשקפת הופיע חלון "שיתוף מסך": צריך לאשר אותו שם (Start now / התחל עכשיו).');
+      else if (opts.online && !opts.online()) say('המשקפת לא מחוברת עכשיו. מדליקים אותה ופותחים את VRKeff, והשידור יתחיל לבד.', true);
+      else if (waited > 15) say('המשקפת עוד לא ענתה. בודקים ש-VRKeff פתוחה במשקפת ושמותקנת הגרסה עם שידור מסך.', true);
+      else say('שולח בקשה למשקפת… אם VRKeff פתוחה, יופיע בה חלון שיתוף מסך.');
+    } catch (e) { say('אין חיבור לשרת: ' + e.message, true); }
+    busy = false;
+  };
+  E.querySelector('[data-again]').onclick = () => ask();
+  E.querySelector('[data-stop]').onclick = async () => { stopped = true; try { await opts.want(false); } catch (e) { toast(e.message, true); } tick(); };
+  E.querySelector('[data-full]').onclick = () => { const el = img.parentElement; (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); };
+  const t = setInterval(tick, 400);
+  ask().then(tick);
+}
+// The teacher's own phone remote: a personal link that controls and shows only their headsets
+async function myRemote(){
+  let token; try { token = await api.teacherRemote(); } catch (e) { return toast(e.message, true); }
+  const link = SITE_URL + '?remote=' + token;
+  const mm = modal({title: '📱 השלט שלי', noFoot: true, body: `
+    <p class="muted" style="margin-top:0">פותחים את הקישור בטלפון (או סורקים את הברקוד). השלט שולט ומראה רק את המשקפות שלך, עם כל התכנים והשיעורים של בית הספר, וגם צפייה במסך. אין צורך בקוד.</p>
+    <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap"><div class="qr" style="background:#fff;padding:8px;border-radius:10px"></div>
+      <div style="flex:1;min-width:200px"><div dir="ltr" style="font-size:12px;word-break:break-all">${esc(link)}</div>
+        <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-cp>📋 העתקת קישור</button>
+          <a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none">↗ פתיחה</a>
+          <a class="btn sm wa" href="https://wa.me/?text=${encodeURIComponent(link)}" target="_blank" rel="noopener" style="text-decoration:none">${WA_ICON}שליחה לעצמי</a></p></div></div>
+    <p class="muted" style="font-size:13px">הקישור אישי. אם הוא דלף, מנהל בית הספר יכול לבטל אותו בלשונית "📱 שלט למורה", ואז נוצר לך קישור חדש.</p>
+    <p><button class="btn" type="button" data-x>סגור</button></p>`});
+  qrInto(mm.el.querySelector('.qr'), link);
+  mm.el.querySelector('[data-cp]').onclick = () => navigator.clipboard?.writeText(link).then(() => toast('הקישור הועתק'));
+}
 async function waSettings(){
   const mm = modal({title: '⚙️ חיבור וואטסאפ (Green API)', wide: true, noFoot: true, body: `
     <p class="muted" style="margin-top:0">מעתיקים מהקונסולה של Green API (console.green-api.com) את שני הערכים של ה-Instance. אפשר להשתמש באותו Instance של החדרים האימרסיביים. המפתח נשמר בשרת בלבד ולא מוצג שוב.</p>
@@ -5663,7 +5748,7 @@ async function startRemote(){
   const saveLesson = () => { try { localStorage.setItem('rk_rmt_lesson', JSON.stringify(R.lesson)); } catch {} };
   const render = () => { const S2 = R.st; if (!S2) return; const ds = S2.devices, nOn = ds.filter(on).length, nSel = R.sel.size;
     const L = R.lesson, cur = L && (S2.content.find(c => c.id === L.steps[L.i]));
-    app.innerHTML = `<div class="rm-top"><div><b>📱 השלט של ${esc(S2.teacher)}</b><div class="muted">${esc(S2.school || '')} · ${nOn} מתוך ${ds.length} משקפות מחוברות</div></div>
+    app.innerHTML = `<div class="rm-top"><div><b>📱 השלט של ${esc(S2.teacher)}</b><div class="muted">${esc(S2.school || '')} · ${nOn} מתוך ${ds.length} ${S2.personal ? 'המשקפות שלך' : 'משקפות'} מחוברות</div></div>
         <button class="btn sm" id="rmAll">${nSel ? 'ניקוי בחירה' : 'בחירת הכל'}</button></div>
       ${L ? `<div class="rm-lesson"><div><b>📖 ${esc(L.name)}</b><div class="muted">שלב ${L.i + 1} מתוך ${L.steps.length}${cur ? ': ' + esc(cur.title) : ''}</div></div>
         <button class="btn" id="lPrev" ${L.i ? '' : 'disabled'}>◀</button><button class="btn primary" id="lNext">${L.i + 1 < L.steps.length ? 'הבא ▶' : 'סיום ✓'}</button></div>` : ''}
@@ -5676,11 +5761,16 @@ async function startRemote(){
         <button class="btn primary rm-wide" data-a="pick">▶ שליחת עולם או שיעור</button>
         <button class="btn" data-a="lock">🔒 נעילה</button><button class="btn" data-a="unlock">🔓 שחרור</button><button class="btn" data-a="home">🏠 בית</button>
         <button class="btn" data-a="identify">🔔 זהה</button><button class="btn" data-a="message">💬 הודעה</button><button class="btn" data-a="reload">↻ רענון</button>
-        <button class="btn" data-a="apps_open">📱 פתח אפליקציות</button><button class="btn" data-a="apps_lock">🛡️ נעל אפליקציות</button></div>`;
+        <button class="btn" data-a="apps_open">📱 פתח אפליקציות</button><button class="btn" data-a="apps_lock">🛡️ נעל אפליקציות</button>
+        <button class="btn rm-wide" data-a="cast">📺 צפייה במסך של משקפת</button></div>`;
     $('#rmAll').onclick = () => { if (R.sel.size) R.sel.clear(); else ds.filter(on).forEach(d => R.sel.add(d.id)); render(); };
     app.querySelectorAll('[data-d]').forEach(el => el.onclick = () => { const id = el.dataset.d; R.sel.has(id) ? R.sel.delete(id) : R.sel.add(id); render(); });
     app.querySelectorAll('[data-a]').forEach(b => b.onclick = () => { const a = b.dataset.a;
       if (a === 'pick') return pick();
+      if (a === 'cast') { const one = R.sel.size === 1 ? [...R.sel][0] : (ds.filter(on).length === 1 ? ds.filter(on)[0].id : null);
+        if (!one) return toast('נוגעים במשקפת אחת כדי לבחור אותה, ואז "צפייה"', true);
+        const dv = ds.find(x => x.id === one);
+        return castViewer({title: dv?.name || 'משקפת', online: () => on(R.st.devices.find(x => x.id === one) || dv), want: v => api.remoteCast(REMOTE_TOKEN, one, v), get: () => api.remoteCast(REMOTE_TOKEN, one, null)}); }
       if (a === 'message') { const t = prompt('מה לכתוב על המסך במשקפות?'); if (t && t.trim()) send('message', {text: t.trim()}, 'ההודעה נשלחה'); return; }
       if (a === 'apps_open') { const mm = +(prompt('לכמה דקות לפתוח את האפליקציות? (5-240)', '45') || 0); if (mm) send('apps_open', {minutes: mm}, `האפליקציות נפתחו ל-${mm} דקות`); return; }
       if (a === 'apps_lock') return send('apps_lock', {}, 'נעילת האפליקציות חזרה');
@@ -5716,7 +5806,7 @@ async function startRemote(){
   const load = async () => { try { const r = await api.remoteState(REMOTE_TOKEN);
       if (r?.error === 'revoked') { app.innerHTML = '<div class="rm-dead">🔒<h2>הקישור הזה בוטל</h2><p class="muted">בקשו ממנהל המערכת קישור חדש לשלט.</p></div>'; clearInterval(R.t); return; }
       if (r.now) R.skew = new Date(r.now) - Date.now(); R.st = r;
-      if (!document.querySelector('.rm-sheet')) render();
+      if (!document.querySelector('.rm-sheet') && !document.querySelector('.modal-bg')) render();
     } catch (e) { if (!R.st) app.innerHTML = `<div class="rm-dead">📶<h2>אין חיבור</h2><p class="muted">${esc(e.message)}</p></div>`; } };
   await load(); R.t = setInterval(() => { if (!document.hidden) load(); }, 4000);
 }
@@ -5731,7 +5821,8 @@ function devCard(d){
       : on && outApp(d) ? `<span style="color:var(--warn,#ffb020)" title="התלמיד יצא מ-VRKeff">📱 באפליקציה: <b>${esc(d.fg_label || d.fg_pkg)}</b></span>`
       : on ? (d.current_title ? '▶ ' + esc(d.current_title) : '<span class="muted">מסך הבית</span>') : '<span class="muted">לא מחוברת</span>'}</div>
     <div class="st"><span><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : (d.last_seen ? 'נראתה ' + ago(d.last_seen) : 'מעולם לא התחברה')}</span>
-      ${d.battery != null ? `<span>🔋 ${d.battery}%</span>` : ''}${d.locked ? '<span>🔒 נעולה</span>' : ''}${d.app_guard ? '<span title="רק אפליקציות מאושרות">🛡️ אפליקציות נעולות</span>' : ''}${d.session_minutes ? `<span title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.last_quiz ? `<span title="תוצאת החידון האחרון">🏆 ${esc(d.last_quiz)}</span>` : ''}</div></label>`;
+      ${d.battery != null ? `<span>🔋 ${d.battery}%</span>` : ''}${d.locked ? '<span>🔒 נעולה</span>' : ''}${d.app_guard ? '<span title="רק אפליקציות מאושרות">🛡️ אפליקציות נעולות</span>' : ''}${d.session_minutes ? `<span title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.last_quiz ? `<span title="תוצאת החידון האחרון">🏆 ${esc(d.last_quiz)}</span>` : ''}</div>
+    ${unpaired ? '' : `<button type="button" class="btn sm" data-cast="${d.id}" style="margin-top:6px" title="רואים בזמן אמת מה התלמיד רואה במשקפת">📺 צפייה</button>`}</label>`;
 }
 function ago(iso){
   const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
@@ -6121,13 +6212,13 @@ const ACOL = {'מתמטיקה': '#f97316', 'מדע וטכנולוגיה': '#22c5
   'מוזיקה': '#8b5cf6', 'אנגלית': '#3b82f6', 'עברית ולשון': '#14b8a6', 'ספרות': '#6366f1', 'רובוטיקה': '#ff7a1a', 'רובוטיקה ותכנות': '#ff7a1a', 'זהירות בדרכים': '#22c55e', 'סיורים': '#10b981'};
 function renderContentTab(m){
   const list = st.data.content;
-  m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
-    <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="prerec" title="מקליט פעם אחת את כל משפטי הקריין בכל העולמות, כדי שבכיתה הכול יישמע מיד (משפט שכבר הוקלט לא עולה שוב)">🔊 הקלטה מראש</button><button class="btn" id="covers" title="יוצר בבינה מלאכותית תמונת שער שמתאימה לכל שיעור, לכרטיס במשקפת ובספרייה">🎨 תמונות שער לעולמות</button>' : ''}<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button></div>
+  m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : isTeacher() ? 'כל התכנים של בית הספר. שולחים תוכן למשקפות מהבקרה החיה, בכפתור "שלח תוכן".' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
+    <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="prerec" title="מקליט פעם אחת את כל משפטי הקריין בכל העולמות, כדי שבכיתה הכול יישמע מיד (משפט שכבר הוקלט לא עולה שוב)">🔊 הקלטה מראש</button><button class="btn" id="covers" title="יוצר בבינה מלאכותית תמונת שער שמתאימה לכל שיעור, לכרטיס במשקפת ובספרייה">🎨 תמונות שער לעולמות</button>' : ''}${isTeacher() ? '' : '<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button>'}</div>
     <div class="bar" style="margin-top:0"><input id="cq" placeholder="🔍 חיפוש תוכן..." value="${esc(st.cq || '')}" style="max-width:260px">
       <select id="corg" style="width:auto"><option value="">כל המקורות</option>${Object.entries(ORIGINS).map(([k, v]) => `<option value="${k}" ${st.corg === k ? 'selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select>
       <span class="muted" style="font-size:13px">${Object.entries(ORIGINS).map(([k, v]) => { const n = list.filter(c => originOf(c) === k).length; return n ? `${v[0]} ${v[1]}: ${n}` : ''; }).filter(Boolean).join(' · ')}</span></div>
     ${list.length ? `<div class="cgrid">${list.filter(c => (!st.corg || originOf(c) === st.corg) && (!st.cq || (c.title + ' ' + (c.category || '') + ' ' + (c.description || '')).includes(st.cq))).map(c => {
-      const canEdit = isSuper() || c.school_id === st.me.school_id;
+      const canEdit = !isTeacher() && (isSuper() || c.school_id === st.me.school_id);
       const img = cardImg(c), col = ACOL[c.category || c.world?.subjects?.[0]] || '#64748b', org = ORIGINS[originOf(c)];
       return `<div class="card" style="padding:0;overflow:hidden">
         <div class="cthumb" data-prev="${c.id}" title="תצוגה מקדימה" style="background:linear-gradient(135deg,${col},${shade(col, 0.45)})">
@@ -6144,8 +6235,8 @@ function renderContentTab(m){
         <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
         ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="תמונת שער ב-AI שמתאימה לשיעור">🎨 ${c.thumbnail ? 'תמונת שער' : 'צור תמונת שער'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
-  $('#add', m).onclick = () => contentForm();
-  $('#addw', m).onclick = () => worldEditor();
+  const ad = $('#add', m); if (ad) ad.onclick = () => contentForm();
+  const aw = $('#addw', m); if (aw) aw.onclick = () => worldEditor();
   let cqT; $('#cq', m).oninput = e => { clearTimeout(cqT); cqT = setTimeout(() => { st.cq = e.target.value.trim(); renderContentTab(m); const q = $('#cq', m); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); };
   $('#corg', m).onchange = e => { st.corg = e.target.value; renderContentTab(m); };
   m.querySelectorAll('[data-shot]').forEach(b => b.onclick = () => coverDialog(list.find(x => x.id === b.dataset.shot), () => refresh().catch(() => renderContentTab(m))));
@@ -6156,7 +6247,7 @@ function renderContentTab(m){
   m.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => {
     const c = list.find(x => x.id === b.dataset.prev);
     const site = ['link', 'robokeff', 'pdf'].includes(c.type);
-    const canEdit = isSuper() || c.school_id === st.me.school_id;
+    const canEdit = !isTeacher() && (isSuper() || c.school_id === st.me.school_id);
     const url = toEmbedUrl(c.url);
     const mm = modal({title: 'תצוגה מקדימה: ' + c.title, wide: true, body: `
       ${site ? `<div class="bar" style="margin:8px 0">
@@ -6337,17 +6428,22 @@ function renderSchools(m){
 }
 
 /* ---------- משתמשים ---------- */
-const ROLE_HE = {super_admin: 'מנהל-על', school_admin: 'מנהל בית ספר', pending: 'ללא גישה'};
+const ROLE_HE = {super_admin: 'מנהל-על', school_admin: 'מנהל בית ספר', teacher: 'מורה', pending: 'ללא גישה'};
 const randPin = () => String(Math.floor(Math.random() * 10000)).padStart(4, '0');
 async function renderUsers(m){
   m.innerHTML = '<div class="muted">טוען…</div>';
   let us = []; try { us = await api.users.list(); } catch (e) { m.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
-  m.innerHTML = `<div class="bar"><span class="muted">כל משתמש נכנס עם קוד אישי בן 4 ספרות. מנהל בית ספר רואה ושולט רק בבית הספר שלו.</span>
-      <div style="flex:1"></div><button class="btn primary" id="add">+ משתמש חדש</button></div>
-    <table><thead><tr><th>שם</th><th>תפקיד</th><th>בית ספר</th><th>קוד</th><th>מצב</th><th></th></tr></thead><tbody>
+  const devName = id => st.data.devices.find(d => d.id === id)?.name;
+  const devsOf = u => (u.device_ids || []).map(devName).filter(Boolean);
+  m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'כל משתמש נכנס עם קוד אישי בן 4 ספרות. מנהל בית ספר רואה ושולט בכל בית הספר שלו. מורה רואה את כל התכנים והשיעורים של בית הספר, ושולט וצופה רק במשקפות שסימנתם לו.'
+        : 'כאן פותחים מורים. כל מורה נכנס עם קוד אישי בן 4 ספרות, רואה את כל התכנים והשיעורים של בית הספר, ושולט וצופה רק במשקפות שסימנתם לו. יש לו גם שלט אישי בטלפון.'}</span>
+      <div style="flex:1"></div><button class="btn primary" id="add">+ ${isSuper() ? 'משתמש חדש' : 'מורה חדש'}</button></div>
+    ${us.length ? '' : '<div class="empty">עוד אין מורים. לוחצים "מורה חדש".</div>'}
+    <table><thead><tr><th>שם</th><th>תפקיד</th><th>בית ספר</th><th>משקפות</th><th>קוד</th><th>מצב</th><th></th></tr></thead><tbody>
     ${us.map(u => `<tr style="${u.active ? '' : 'opacity:.5'}"><td><b>${esc(u.full_name || '—')}</b>${u.user_id === st.me.user_id ? ' <span class="chip">אתה</span>' : ''}</td>
       <td><span class="chip ${u.role === 'super_admin' ? 'brand' : u.role === 'school_admin' ? 'blue' : ''}">${ROLE_HE[u.role] || u.role}</span></td>
-      <td>${u.role === 'school_admin' ? esc(schoolName(u.school_id)) : '—'}</td>
+      <td>${['school_admin', 'teacher'].includes(u.role) ? esc(schoolName(u.school_id)) : '—'}</td>
+      <td>${u.role === 'teacher' ? (devsOf(u).length ? `<span title="${esc(devsOf(u).join(', '))}">${devsOf(u).length} משקפות</span>` : '<span style="color:var(--warn)">לא שויכו</span>') : u.role === 'school_admin' ? 'כולן' : '—'}</td>
       <td>${u.has_pin ? '●●●●' : '<span style="color:var(--warn)">אין קוד</span>'}</td>
       <td>${u.active ? 'פעיל' : 'מושבת'}</td>
       <td><div class="acts"><button class="btn sm" data-edit="${u.user_id}">עריכה</button>
@@ -6373,24 +6469,43 @@ async function renderUsers(m){
   });
 }
 function userForm(u){
-  const mm = modal({title: u ? 'עריכת משתמש' : 'משתמש חדש', okText: u ? 'שמור' : 'צור משתמש', body: `
+  const mm = modal({title: u ? 'עריכת משתמש' : isSuper() ? 'משתמש חדש' : 'מורה חדש', okText: u ? 'שמור' : 'צור משתמש', body: `
     <label class="f">שם מלא</label><input name="full_name" required value="${esc(u?.full_name || '')}">
-    <label class="f">תפקיד</label><select name="role">
+    ${isSuper() ? `<label class="f">תפקיד</label><select name="role">
       <option value="school_admin" ${u?.role === 'school_admin' || !u ? 'selected' : ''}>מנהל בית ספר</option>
+      <option value="teacher" ${u?.role === 'teacher' ? 'selected' : ''}>מורה (רק המשקפות שלו)</option>
       <option value="super_admin" ${u?.role === 'super_admin' ? 'selected' : ''}>מנהל-על (גישה לכל בתי הספר)</option>
       ${u ? `<option value="pending" ${u.role === 'pending' ? 'selected' : ''}>ללא גישה</option>` : ''}</select>
-    <div data-sch><label class="f">בית ספר</label><select name="school_id">${schoolOpts(u?.school_id)}</select></div>
+    <div data-sch><label class="f">בית ספר</label><select name="school_id">${schoolOpts(u?.school_id)}</select></div>` : '<input type="hidden" name="role" value="teacher">'}
+    <div data-devs><label class="f">המשקפות של המורה</label>
+      <div style="display:flex;gap:8px;margin-bottom:6px"><button type="button" class="btn sm" data-dall>סמן הכל</button><button type="button" class="btn sm" data-dnone>נקה</button></div>
+      <div data-dlist style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;max-height:260px;overflow:auto"></div>
+      <p class="muted" style="font-size:13px;margin:6px 0 0">המורה רואה, שולט וצופה רק במשקפות שמסומנות כאן. אפשר לשנות בכל רגע.</p></div>
     ${u ? '' : `<label class="f">קוד כניסה (4 ספרות)</label><div style="display:flex;gap:8px"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required dir="ltr" value="${randPin()}" style="font-size:24px;letter-spacing:8px;text-align:center"><button type="button" class="btn" data-rand>🎲 אקראי</button></div>
       <p class="muted" style="font-size:13px">רשום את הקוד ומסור אותו למשתמש. אחרי השמירה הוא לא יוצג שוב.</p>`}`,
     onOk: async f => {
-      if (f.role === 'school_admin' && !f.school_id) throw new Error('יש לבחור בית ספר');
-      const data = {full_name: f.full_name, role: f.role, school_id: f.role === 'school_admin' ? f.school_id : null};
+      const withSchool = ['school_admin', 'teacher'].includes(f.role), school = isSuper() ? f.school_id : st.me.school_id;
+      if (withSchool && !school) throw new Error('יש לבחור בית ספר');
+      const device_ids = f.role === 'teacher' ? [...mm.el.querySelectorAll('[data-dlist] input:checked')].map(x => x.value) : [];
+      if (f.role === 'teacher' && !device_ids.length && !await confirmBox('לא סימנת אף משקפת. המורה ייכנס אבל לא יראה משקפות עד שתסמנו לו. להמשיך?')) return false;
+      const data = {full_name: f.full_name, role: f.role, school_id: withSchool ? school : null, device_ids};
       if (u) await api.users.update({user_id: u.user_id, ...data});
       else { await api.users.create({...data, pin: f.pin}); toast(`המשתמש נוצר. קוד הכניסה: ${f.pin}`); }
       renderMain();
     }});
-  const sync = () => { mm.el.querySelector('[data-sch]').style.display = mm.el.querySelector('[name=role]').value === 'school_admin' ? '' : 'none'; };
-  mm.el.querySelector('[name=role]').onchange = sync; sync();
+  const E = mm.el, roleEl = E.querySelector('[name=role]'), schEl = E.querySelector('[name=school_id]');
+  const chosen = new Set(u?.device_ids || []);
+  const drawDevs = () => { E.querySelectorAll('[data-dlist] input').forEach(x => x.checked ? chosen.add(x.value) : chosen.delete(x.value));
+    const sid = isSuper() ? schEl.value : st.me.school_id, ds = st.data.devices.filter(d => d.school_id === sid);
+    E.querySelector('[data-dlist]').innerHTML = ds.length ? ds.map(d => `<label style="display:flex;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px">
+      <input type="checkbox" value="${d.id}" ${chosen.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)">
+      <span>${esc(d.name)}${d.classroom ? ` <span class="muted" style="font-size:12px">${esc(d.classroom)}</span>` : ''}</span></label>`).join('')
+      : '<p class="muted">אין משקפות בבית הספר הזה.</p>'; };
+  const sync = () => { const r = roleEl.value; const sch = E.querySelector('[data-sch]'); if (sch) sch.style.display = ['school_admin', 'teacher'].includes(r) ? '' : 'none';
+    E.querySelector('[data-devs]').style.display = r === 'teacher' ? '' : 'none'; drawDevs(); };
+  roleEl.onchange = sync; if (schEl) schEl.onchange = drawDevs; sync();
+  E.querySelector('[data-dall]').onclick = () => { E.querySelectorAll('[data-dlist] input').forEach(x => x.checked = true); };
+  E.querySelector('[data-dnone]').onclick = () => { E.querySelectorAll('[data-dlist] input').forEach(x => x.checked = false); };
   const r = mm.el.querySelector('[data-rand]'); if (r) r.onclick = () => { mm.el.querySelector('[name=pin]').value = randPin(); };
 }
 
