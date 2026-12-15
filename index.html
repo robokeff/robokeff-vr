@@ -634,14 +634,16 @@ function makeDemoApi(){
         if (!isSuper()) throw new Error('רק מנהל-על');
         if (!/^\d{4}$/.test(u.pin || '')) throw new Error('הקוד חייב להיות 4 ספרות');
         if (pinTaken(u.pin)) throw new Error('הקוד כבר בשימוש אצל משתמש אחר');
-        S().profiles.push({user_id: uid(), full_name: u.full_name, role: u.role, school_id: u.school_id || null, pin: u.pin, active: true}); db.save();
+        const id = uid(); S().profiles.push({user_id: id, full_name: u.full_name, role: u.role, school_id: u.school_id || null, pin: u.pin, active: true, phone: u.phone || '', contact_email: u.contact_email || '', device_ids: u.device_ids || []}); db.save();
+        return {ok: true, user_id: id, invite: u.role === 'teacher' ? {sent: false, error: 'במצב הדגמה לא נשלחות הודעות וואטסאפ'} : undefined};
       },
+      async invite(id){ if (!isSuper()) throw new Error('רק מנהל-על'); return {invite: {sent: false, error: 'במצב הדגמה לא נשלחות הודעות וואטסאפ'}}; },
       async update(u){
         if (!isSuper()) throw new Error('רק מנהל-על');
         const p = S().profiles.find(x => x.user_id === u.user_id);
         if (u.user_id === roleKey() && ((u.role && u.role !== 'super_admin') || u.active === false)) throw new Error('אי אפשר להוריד הרשאות או להשבית את המשתמש שלך עצמך');
         if (u.pin) { if (!/^\d{4}$/.test(u.pin)) throw new Error('הקוד חייב להיות 4 ספרות'); if (pinTaken(u.pin, u.user_id)) throw new Error('הקוד כבר בשימוש אצל משתמש אחר'); p.pin = u.pin; }
-        for (const k of ['full_name', 'role', 'active']) if (u[k] !== undefined) p[k] = u[k];
+        for (const k of ['full_name', 'role', 'active', 'phone', 'contact_email', 'device_ids']) if (u[k] !== undefined) p[k] = u[k];
         if ('school_id' in u) p.school_id = u.school_id || null;
         db.save();
       },
@@ -899,7 +901,8 @@ async function makeSupabaseApi(){
         list: async () => (await call({action: 'list'})).users,
         create: u => call({action: 'create', ...u}),
         update: u => call({action: 'update', ...u}),
-        remove: id => call({action: 'delete', user_id: id})
+        remove: id => call({action: 'delete', user_id: id}),
+        invite: (id, newPin = false) => call({action: 'invite', user_id: id, new_pin: newPin})
       };
     })(),
     wa: body => fn('vr-whatsapp', body),
@@ -5447,7 +5450,6 @@ function renderShell(){
     : [['live', '📡 בקרה חיה'], ['devices', '🥽 משקפות'], ['content', '📚 ספריית תכנים']];
   if (isSuper()) tabs.push(['profiles', '🎒 פרופילים']);
   if (!isTeacher()) tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
-  if (!isSuper() && !isTeacher()) tabs.push(['users', '👤 מורים']);
   if (!tabs.some(([k]) => k === st.tab)) st.tab = 'live';
   const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
   if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`], ['errors', '🐞 יומן שגיאות']);
@@ -5574,7 +5576,7 @@ function renderLive(m){
     </div>
     ${lessonBar()}
     ${devs.length ? `<div class="grid">${devs.map(devCard).join('')}</div>` :
-      `<div class="empty">${isTeacher() ? 'עוד לא שויכו לך משקפות. מנהל בית הספר משייך משקפות למורה בלשונית "מורים".' : 'אין משקפות להצגה. אפשר להוסיף בלשונית "משקפות".'}</div>`}`;
+      `<div class="empty">${isTeacher() ? 'עוד לא שויכו לך משקפות. מנהל המערכת משייך משקפות למורה.' : 'אין משקפות להצגה. אפשר להוסיף בלשונית "משקפות".'}</div>`}`;
   wireLessonBar(m);
   const fs = $('#fs', m); if (fs) fs.onchange = e => { st.school = e.target.value; st.klass = 'all'; st.sel.clear(); renderMain(); };
   $('#fk', m).onchange = e => { st.klass = e.target.value; st.sel.clear(); renderMain(); };
@@ -5698,7 +5700,7 @@ async function myRemote(){
         <p style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" type="button" data-cp>📋 העתקת קישור</button>
           <a class="btn sm" href="${esc(link)}" target="_blank" rel="noopener" style="text-decoration:none">↗ פתיחה</a>
           <a class="btn sm wa" href="https://wa.me/?text=${encodeURIComponent(link)}" target="_blank" rel="noopener" style="text-decoration:none">${WA_ICON}שליחה לעצמי</a></p></div></div>
-    <p class="muted" style="font-size:13px">הקישור אישי. אם הוא דלף, מנהל בית הספר יכול לבטל אותו בלשונית "📱 שלט למורה", ואז נוצר לך קישור חדש.</p>
+    <p class="muted" style="font-size:13px">הקישור אישי. אם הוא דלף, פנו למנהל המערכת והוא ישלח לכם קישור חדש.</p>
     <p><button class="btn" type="button" data-x>סגור</button></p>`});
   qrInto(mm.el.querySelector('.qr'), link);
   mm.el.querySelector('[data-cp]').onclick = () => navigator.clipboard?.writeText(link).then(() => toast('הקישור הועתק'));
@@ -6435,75 +6437,125 @@ async function renderUsers(m){
   let us = []; try { us = await api.users.list(); } catch (e) { m.innerHTML = `<div class="empty">${esc(e.message)}</div>`; return; }
   const devName = id => st.data.devices.find(d => d.id === id)?.name;
   const devsOf = u => (u.device_ids || []).map(devName).filter(Boolean);
-  m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'כל משתמש נכנס עם קוד אישי בן 4 ספרות. מנהל בית ספר רואה ושולט בכל בית הספר שלו. מורה רואה את כל התכנים והשיעורים של בית הספר, ושולט וצופה רק במשקפות שסימנתם לו.'
-        : 'כאן פותחים מורים. כל מורה נכנס עם קוד אישי בן 4 ספרות, רואה את כל התכנים והשיעורים של בית הספר, ושולט וצופה רק במשקפות שסימנתם לו. יש לו גם שלט אישי בטלפון.'}</span>
-      <div style="flex:1"></div><button class="btn primary" id="add">+ ${isSuper() ? 'משתמש חדש' : 'מורה חדש'}</button></div>
-    ${us.length ? '' : '<div class="empty">עוד אין מורים. לוחצים "מורה חדש".</div>'}
-    <table><thead><tr><th>שם</th><th>תפקיד</th><th>בית ספר</th><th>משקפות</th><th>קוד</th><th>מצב</th><th></th></tr></thead><tbody>
-    ${us.map(u => `<tr style="${u.active ? '' : 'opacity:.5'}"><td><b>${esc(u.full_name || '—')}</b>${u.user_id === st.me.user_id ? ' <span class="chip">אתה</span>' : ''}</td>
+  const F = st.uf = st.uf || {role: '', school: '', q: ''};
+  const shown = us.filter(u => (!F.role || u.role === F.role) && (!F.school || u.school_id === F.school)
+    && (!F.q || [u.full_name, u.phone, u.contact_email].join(' ').toLowerCase().includes(F.q.toLowerCase())));
+  const phoneHe = ph => ph ? ph.replace(/^972/, '0') : '';
+  m.innerHTML = `<div class="bar"><span class="muted">כל משתמש נכנס עם קוד אישי בן 4 ספרות. מנהל בית ספר רואה ושולט בכל בית הספר שלו. מורה רואה את כל התכנים והשיעורים של בית הספר, ושולט וצופה רק במשקפות שסימנת לו. מורה חדש מקבל לבד הודעת הצטרפות בוואטסאפ.</span>
+      <div style="flex:1"></div><button class="btn primary" id="addT">+ מורה חדש</button><button class="btn" id="add">+ משתמש אחר</button></div>
+    <div class="bar" style="margin-top:0"><input id="uq" placeholder="🔍 שם, טלפון או אימייל" value="${esc(F.q)}" style="max-width:240px">
+      <select id="ur" style="width:auto"><option value="">כל התפקידים</option>${Object.entries(ROLE_HE).map(([k, v]) => `<option value="${k}" ${F.role === k ? 'selected' : ''}>${v}</option>`).join('')}</select>
+      <select id="us" style="width:auto"><option value="">כל בתי הספר</option>${st.data.schools.map(x => `<option value="${x.id}" ${F.school === x.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>
+      <span class="muted" style="font-size:13px">${shown.length} מתוך ${us.length}</span></div>
+    ${shown.length ? `<table><thead><tr><th>שם</th><th>תפקיד</th><th>בית ספר</th><th>טלפון ואימייל</th><th>משקפות</th><th>קוד</th><th>מצב</th><th></th></tr></thead><tbody>
+    ${shown.map(u => `<tr style="${u.active ? '' : 'opacity:.5'}"><td><b>${esc(u.full_name || '—')}</b>${u.user_id === st.me.user_id ? ' <span class="chip">אתה</span>' : ''}</td>
       <td><span class="chip ${u.role === 'super_admin' ? 'brand' : u.role === 'school_admin' ? 'blue' : ''}">${ROLE_HE[u.role] || u.role}</span></td>
       <td>${['school_admin', 'teacher'].includes(u.role) ? esc(schoolName(u.school_id)) : '—'}</td>
+      <td style="font-size:13px"><div dir="ltr" style="text-align:right">${esc(phoneHe(u.phone)) || (u.role === 'teacher' ? '<span style="color:var(--warn)">אין טלפון</span>' : '—')}</div>
+        ${u.contact_email ? `<div dir="ltr" class="muted" style="text-align:right">${esc(u.contact_email)}</div>` : ''}</td>
       <td>${u.role === 'teacher' ? (devsOf(u).length ? `<span title="${esc(devsOf(u).join(', '))}">${devsOf(u).length} משקפות</span>` : '<span style="color:var(--warn)">לא שויכו</span>') : u.role === 'school_admin' ? 'כולן' : '—'}</td>
       <td>${u.has_pin ? '●●●●' : '<span style="color:var(--warn)">אין קוד</span>'}</td>
-      <td>${u.active ? 'פעיל' : 'מושבת'}</td>
+      <td>${u.active ? 'פעיל' : 'מושבת'}${u.role === 'teacher' ? `<div class="muted" style="font-size:12px">${u.invited_at ? '✅ הוזמן ' + agoHe(u.invited_at) : '⚠️ לא קיבל הודעה'}</div>` : ''}</td>
       <td><div class="acts"><button class="btn sm" data-edit="${u.user_id}">עריכה</button>
+        ${u.role === 'teacher' ? `<button class="btn sm" data-inv="${u.user_id}" title="שולח שוב בוואטסאפ את הקישור לשלט, את הקישור ללוח, ואם בוחרים גם קוד חדש">📤 הודעת הצטרפות</button>` : ''}
         <button class="btn sm" data-pin="${u.user_id}">החלפת קוד</button>
         <button class="btn sm" data-act="${u.user_id}">${u.active ? 'השבתה' : 'הפעלה'}</button>
         <button class="btn sm danger" data-del="${u.user_id}">מחיקה</button></div></td></tr>`).join('')}
-    </tbody></table>`;
+    </tbody></table>` : `<div class="empty">${us.length ? 'אין משתמשים שמתאימים לסינון.' : 'עוד אין משתמשים.'}</div>`}`;
   const find = id => us.find(u => u.user_id === id);
   const run = async (fn, msg) => { try { await fn(); toast(msg); renderMain(); } catch (e) { toast(e.message, true); } };
+  let qT; $('#uq', m).oninput = e => { clearTimeout(qT); qT = setTimeout(() => { F.q = e.target.value.trim(); renderUsers(m).then(() => { const q = $('#uq', m); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 300); };
+  $('#ur', m).onchange = e => { F.role = e.target.value; renderUsers(m); };
+  $('#us', m).onchange = e => { F.school = e.target.value; renderUsers(m); };
+  $('#addT', m).onclick = () => userForm(null, 'teacher');
   $('#add', m).onclick = () => userForm();
   m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => userForm(find(b.dataset.edit)));
+  m.querySelectorAll('[data-inv]').forEach(b => b.onclick = () => {
+    const u = find(b.dataset.inv);
+    modal({title: `הודעת הצטרפות ל${u.full_name || 'מורה'}`, okText: '📤 שליחה בוואטסאפ', body: `
+      <p class="muted" style="margin-top:0">נשלחת בוואטסאפ ל-<b dir="ltr">${esc(phoneHe(u.phone) || 'אין טלפון')}</b>: הקישור לשלט האישי והקישור ללוח הניהול.</p>
+      <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" name="newpin" value="1" style="width:18px;height:18px"> לצרף קוד כניסה חדש (הקוד הנוכחי יפסיק לעבוד)</label>
+      <p class="muted" style="font-size:13px">בלי קוד חדש, ההודעה מזכירה להשתמש בקוד שהמורה קיבל קודם.</p>`,
+      onOk: async f => { if (!u.phone) throw new Error('למורה אין מספר טלפון. מוסיפים אותו ב"עריכה"');
+        const r = await api.users.invite(u.user_id, !!f.newpin); showInvite(u.full_name, r.invite, r.pin); renderMain(); }});
+  });
   m.querySelectorAll('[data-pin]').forEach(b => b.onclick = () => {
     const u = find(b.dataset.pin);
     const mm = modal({title: `קוד חדש ל${u.full_name || 'משתמש'}`, okText: 'שמור קוד',
-      body: `<label class="f">קוד בן 4 ספרות</label><div style="display:flex;gap:8px"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required dir="ltr" style="font-size:24px;letter-spacing:8px;text-align:center"><button type="button" class="btn" data-rand>🎲 אקראי</button></div>`,
-      onOk: async f => { await api.users.update({user_id: u.user_id, pin: f.pin}); toast(`הקוד עודכן: ${f.pin}`); renderMain(); }});
+      body: `<label class="f">קוד בן 4 ספרות</label><div style="display:flex;gap:8px"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required dir="ltr" style="font-size:24px;letter-spacing:8px;text-align:center"><button type="button" class="btn" data-rand>🎲 אקראי</button></div>
+        ${u.role === 'teacher' ? `<label style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" name="send" value="1" checked style="width:18px;height:18px"> לשלוח למורה את הקוד החדש בוואטסאפ</label>` : ''}`,
+      onOk: async f => { const r = await api.users.update({user_id: u.user_id, pin: f.pin, send_invite: !!f.send});
+        if (f.send) showInvite(u.full_name, r.invite, f.pin); else toast(`הקוד עודכן: ${f.pin}`); renderMain(); }});
     mm.el.querySelector('[data-rand]').onclick = () => { mm.el.querySelector('[name=pin]').value = randPin(); };
   });
-  m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { const u = find(b.dataset.act); run(() => api.users.update({user_id: u.user_id, active: !u.active}), u.active ? 'המשתמש הושבת' : 'המשתמש הופעל'); });
+  m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => { const u = find(b.dataset.act); run(() => api.users.update({user_id: u.user_id, active: !u.active}), u.active ? 'המשתמש הושבת' + (u.role === 'teacher' ? ' והשלט האישי שלו בוטל' : '') : 'המשתמש הופעל'); });
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => {
     const u = find(b.dataset.del);
-    if (await confirmBox(`למחוק את ${u.full_name || 'המשתמש'}? הוא לא יוכל להיכנס יותר.`)) run(() => api.users.remove(u.user_id), 'המשתמש נמחק');
+    if (await confirmBox(`למחוק את ${u.full_name || 'המשתמש'}? הוא לא יוכל להיכנס יותר${u.role === 'teacher' ? ', והשלט האישי שלו יפסיק לעבוד' : ''}.`)) run(() => api.users.remove(u.user_id), 'המשתמש נמחק');
   });
 }
-function userForm(u){
-  const mm = modal({title: u ? 'עריכת משתמש' : isSuper() ? 'משתמש חדש' : 'מורה חדש', okText: u ? 'שמור' : 'צור משתמש', body: `
-    <label class="f">שם מלא</label><input name="full_name" required value="${esc(u?.full_name || '')}">
-    ${isSuper() ? `<label class="f">תפקיד</label><select name="role">
-      <option value="school_admin" ${u?.role === 'school_admin' || !u ? 'selected' : ''}>מנהל בית ספר</option>
-      <option value="teacher" ${u?.role === 'teacher' ? 'selected' : ''}>מורה (רק המשקפות שלו)</option>
-      <option value="super_admin" ${u?.role === 'super_admin' ? 'selected' : ''}>מנהל-על (גישה לכל בתי הספר)</option>
-      ${u ? `<option value="pending" ${u.role === 'pending' ? 'selected' : ''}>ללא גישה</option>` : ''}</select>
-    <div data-sch><label class="f">בית ספר</label><select name="school_id">${schoolOpts(u?.school_id)}</select></div>` : '<input type="hidden" name="role" value="teacher">'}
+// What happened with the WhatsApp join message: sent, or not sent with the reason, the link and the code to pass on by hand
+function showInvite(name, inv, pin){
+  if (!inv) return toast('נשמר');
+  if (inv.sent) return toast(`✅ הודעת ההצטרפות נשלחה בוואטסאפ ל${name || 'מורה'}`);
+  modal({title: '⚠️ ההודעה לא נשלחה בוואטסאפ', body: `<p><b>${esc(inv.error || 'השליחה נכשלה')}</b></p>
+    <p class="muted">המשתמש נשמר. אפשר להעביר לו את הפרטים בעצמך, או לנסות שוב מ"📤 הודעת הצטרפות".</p>
+    ${inv.link ? `<label class="f">קישור לשלט האישי</label><div dir="ltr" style="font-size:12px;word-break:break-all">${esc(inv.link)}</div>
+      <button type="button" class="btn sm" data-cp>📋 העתקת קישור</button>` : ''}
+    ${pin ? `<label class="f">קוד כניסה</label><div dir="ltr" style="font-size:24px;letter-spacing:8px">${esc(pin)}</div>` : ''}`}).el
+    .querySelector('[data-cp]')?.addEventListener('click', () => navigator.clipboard?.writeText(inv.link).then(() => toast('הקישור הועתק')));
+}
+function userForm(u, preset){
+  const role0 = u?.role || preset || 'school_admin';
+  const mm = modal({title: u ? 'עריכת משתמש' : role0 === 'teacher' ? 'מורה חדש' : 'משתמש חדש', okText: u ? 'שמור' : role0 === 'teacher' ? 'צור מורה ושלח הודעה' : 'צור משתמש', wide: true, body: `
+    <label class="f">תפקיד</label><select name="role">
+      <option value="teacher" ${role0 === 'teacher' ? 'selected' : ''}>מורה (רק המשקפות שלו)</option>
+      <option value="school_admin" ${role0 === 'school_admin' ? 'selected' : ''}>מנהל בית ספר</option>
+      <option value="super_admin" ${role0 === 'super_admin' ? 'selected' : ''}>מנהל-על (גישה לכל בתי הספר)</option>
+      ${u ? `<option value="pending" ${role0 === 'pending' ? 'selected' : ''}>ללא גישה</option>` : ''}</select>
+    <div data-sch><label class="f">בית ספר</label><select name="school_id">${schoolOpts(u?.school_id)}</select></div>
+    <label class="f">שם מלא</label><input name="full_name" required maxlength="80" value="${esc(u?.full_name || '')}">
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+      <div><label class="f" data-phl>טלפון (וואטסאפ)</label><input name="phone" dir="ltr" inputmode="tel" placeholder="050-1234567" value="${esc((u?.phone || '').replace(/^972/, '0'))}"></div>
+      <div><label class="f">אימייל (לא חובה)</label><input name="contact_email" dir="ltr" type="email" inputmode="email" placeholder="name@school.org.il" value="${esc(u?.contact_email || '')}"></div></div>
     <div data-devs><label class="f">המשקפות של המורה</label>
       <div style="display:flex;gap:8px;margin-bottom:6px"><button type="button" class="btn sm" data-dall>סמן הכל</button><button type="button" class="btn sm" data-dnone>נקה</button></div>
       <div data-dlist style="display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:6px;max-height:260px;overflow:auto"></div>
       <p class="muted" style="font-size:13px;margin:6px 0 0">המורה רואה, שולט וצופה רק במשקפות שמסומנות כאן. אפשר לשנות בכל רגע.</p></div>
     ${u ? '' : `<label class="f">קוד כניסה (4 ספרות)</label><div style="display:flex;gap:8px"><input name="pin" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" required dir="ltr" value="${randPin()}" style="font-size:24px;letter-spacing:8px;text-align:center"><button type="button" class="btn" data-rand>🎲 אקראי</button></div>
-      <p class="muted" style="font-size:13px">רשום את הקוד ומסור אותו למשתמש. אחרי השמירה הוא לא יוצג שוב.</p>`}`,
+      <p class="muted" style="font-size:13px" data-pinnote></p>`}`,
     onOk: async f => {
-      const withSchool = ['school_admin', 'teacher'].includes(f.role), school = isSuper() ? f.school_id : st.me.school_id;
-      if (withSchool && !school) throw new Error('יש לבחור בית ספר');
+      const withSchool = ['school_admin', 'teacher'].includes(f.role);
+      if (!f.full_name.trim()) throw new Error('כתבו את השם המלא');
+      if (withSchool && !f.school_id) throw new Error('יש לבחור בית ספר');
+      const digits = (f.phone || '').replace(/\D/g, '');
+      if (f.phone.trim() && (digits.length < 9 || digits.length > 15)) throw new Error('מספר הטלפון לא תקין. כותבים למשל 050-1234567');
+      if (f.role === 'teacher' && !digits) throw new Error('יש להזין טלפון של המורה, כדי לשלוח לו את הודעת ההצטרפות בוואטסאפ');
+      if (f.contact_email.trim() && !/^[^\s@]+@[^\s@]+\.[a-z]{2,}$/i.test(f.contact_email.trim())) throw new Error('כתובת האימייל לא תקינה. כותבים למשל name@school.org.il, או משאירים ריק');
       const device_ids = f.role === 'teacher' ? [...mm.el.querySelectorAll('[data-dlist] input:checked')].map(x => x.value) : [];
-      if (f.role === 'teacher' && !device_ids.length && !await confirmBox('לא סימנת אף משקפת. המורה ייכנס אבל לא יראה משקפות עד שתסמנו לו. להמשיך?')) return false;
-      const data = {full_name: f.full_name, role: f.role, school_id: withSchool ? school : null, device_ids};
-      if (u) await api.users.update({user_id: u.user_id, ...data});
-      else { await api.users.create({...data, pin: f.pin}); toast(`המשתמש נוצר. קוד הכניסה: ${f.pin}`); }
+      if (f.role === 'teacher' && !device_ids.length && !await confirmBox('לא סימנת אף משקפת. המורה ייכנס אבל לא יראה משקפות עד שתסמן לו. להמשיך?')) return false;
+      const data = {full_name: f.full_name.trim(), role: f.role, school_id: withSchool ? f.school_id : null, device_ids, phone: f.phone.trim(), contact_email: f.contact_email.trim()};
+      if (u) { await api.users.update({user_id: u.user_id, ...data}); toast('השינויים נשמרו'); }
+      else { const r = await api.users.create({...data, pin: f.pin});
+        if (f.role === 'teacher') showInvite(f.full_name, r.invite, f.pin); else toast(`המשתמש נוצר. קוד הכניסה: ${f.pin}`); }
       renderMain();
     }});
   const E = mm.el, roleEl = E.querySelector('[name=role]'), schEl = E.querySelector('[name=school_id]');
   const chosen = new Set(u?.device_ids || []);
   const drawDevs = () => { E.querySelectorAll('[data-dlist] input').forEach(x => x.checked ? chosen.add(x.value) : chosen.delete(x.value));
-    const sid = isSuper() ? schEl.value : st.me.school_id, ds = st.data.devices.filter(d => d.school_id === sid);
+    const ds = st.data.devices.filter(d => d.school_id === schEl.value);
     E.querySelector('[data-dlist]').innerHTML = ds.length ? ds.map(d => `<label style="display:flex;gap:6px;align-items:center;padding:6px 8px;border:1px solid var(--line);border-radius:8px">
       <input type="checkbox" value="${d.id}" ${chosen.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)">
       <span>${esc(d.name)}${d.classroom ? ` <span class="muted" style="font-size:12px">${esc(d.classroom)}</span>` : ''}</span></label>`).join('')
       : '<p class="muted">אין משקפות בבית הספר הזה.</p>'; };
-  const sync = () => { const r = roleEl.value; const sch = E.querySelector('[data-sch]'); if (sch) sch.style.display = ['school_admin', 'teacher'].includes(r) ? '' : 'none';
-    E.querySelector('[data-devs]').style.display = r === 'teacher' ? '' : 'none'; drawDevs(); };
-  roleEl.onchange = sync; if (schEl) schEl.onchange = drawDevs; sync();
+  const sync = () => { const r = roleEl.value;
+    E.querySelector('[data-sch]').style.display = ['school_admin', 'teacher'].includes(r) ? '' : 'none';
+    E.querySelector('[data-devs]').style.display = r === 'teacher' ? '' : 'none';
+    E.querySelector('[data-phl]').textContent = r === 'teacher' ? 'טלפון (וואטסאפ) *' : 'טלפון (לא חובה)';
+    const pn = E.querySelector('[data-pinnote]'); if (pn) pn.textContent = r === 'teacher' ? 'הקוד נשלח למורה בהודעת ההצטרפות בוואטסאפ, יחד עם הקישור לשלט האישי שלו.' : 'רשום את הקוד ומסור אותו למשתמש. אחרי השמירה הוא לא יוצג שוב.';
+    const ok = E.querySelector('[data-ok]'); if (ok && !u) ok.textContent = r === 'teacher' ? 'צור מורה ושלח הודעה' : 'צור משתמש';
+    drawDevs(); };
+  roleEl.onchange = sync; schEl.onchange = drawDevs; sync();
   E.querySelector('[data-dall]').onclick = () => { E.querySelectorAll('[data-dlist] input').forEach(x => x.checked = true); };
   E.querySelector('[data-dnone]').onclick = () => { E.querySelectorAll('[data-dlist] input').forEach(x => x.checked = false); };
   const r = mm.el.querySelector('[data-rand]'); if (r) r.onclick = () => { mm.el.querySelector('[name=pin]').value = randPin(); };
