@@ -337,8 +337,8 @@
   .hhero h1{margin:0;font-size:38px;background:linear-gradient(90deg,#ffc53d,#ff7a1a,#f472b6);-webkit-background-clip:text;background-clip:text;color:transparent}
   .hhero p{margin:4px 0 0;font-size:19px;opacity:.8}
   .hsearch{font-size:22px;padding:14px 20px;border-radius:99px;min-width:280px;background:#0f1730;border:2px solid #34467c;color:var(--text)}
-  .hchips{display:flex;gap:10px;overflow-x:auto;padding:16px 30px 4px;scrollbar-width:none}
-  .hchip{flex:none;display:flex;align-items:center;gap:8px;font-size:20px;padding:12px 22px;border-radius:99px;border:2px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 14%,#121a33);color:var(--text);cursor:pointer;font-weight:600}
+  .hchips{display:flex;flex-wrap:wrap;gap:10px;padding:16px 30px 4px} /* all subjects visible in 2-3 rows, no sideways scrolling */
+  .hchip{flex:none;display:flex;align-items:center;gap:8px;font-size:19px;padding:11px 20px;border-radius:99px;border:2px solid color-mix(in srgb,var(--c) 55%,transparent);background:color-mix(in srgb,var(--c) 14%,#121a33);color:var(--text);cursor:pointer;font-weight:600}
   .hchip span{font-size:24px} .hchip.on{background:var(--c);border-color:var(--c);color:#0b1020;box-shadow:0 0 18px color-mix(in srgb,var(--c) 60%,transparent)}
   .hchips.small .hchip{font-size:17px;padding:9px 18px}
   .hsec{padding:6px 0} .hsec h2{display:flex;align-items:center;gap:10px;margin:22px 30px 0;font-size:26px;color:var(--c)} .hsec h2 small{font-size:16px;opacity:.7;color:var(--text);background:#ffffff14;padding:2px 10px;border-radius:99px}
@@ -1680,7 +1680,7 @@ async function buildArtStudio(el){
       return `<a-box position="${x.toFixed(2)} 1.6 ${z.toFixed(2)}" rotation="0 ${(a * 180 / Math.PI).toFixed(0)} 0" width="1.4" height="1" depth="0.05" material="color:${COLORS[i % COLORS.length]}; emissive:${COLORS[i % COLORS.length]}; emissiveIntensity:0.15"></a-box>`; }).join('')}
     <a-entity id="artRoot"></a-entity>
     <a-entity id="artTitle" position="0 2.7 -2.6" he-text="value:*🎨 סטודיו האמנות|מציירים, בונים וצובעים במרחב; width:2.6; height:0.62; size:54; bg:rgba(20,14,48,0.9); border:#ffc53d"></a-entity>
-    <a-entity id="artPanel" position="-1.15 1.35 -1.1" rotation="0 40 0">
+    <a-entity id="artPanel" position="-1.35 1.3 -1.0" rotation="0 50 0" scale="0.85 0.85 0.85">
       <a-plane width="1.15" height="1.75" position="0 -0.05 -0.01" material="color:#140e30; opacity:0.88; transparent:true"></a-plane>
       ${TOOLS.map(([id, l], k) => btn('tool:' + id, l, 0, 0.74 - k * 0.13, 1.0)).join('')}
       <a-entity position="0 0.1 0.01" he-text="value:צבע; width:0.4; height:0.08; size:50; bg:rgba(0,0,0,0); color:#ffc53d"></a-entity>
@@ -5772,6 +5772,7 @@ async function doAction(act){
 // Status of a paired headset. "needs" = probably the app was removed or reinstalled, and the headset must be paired again
 const OLD_APP_UA = /VRKeffQuest/;                 // the old Quest2Keff app (removed Dec 2026)
 const STALE_MS = 3 * 86400000;                    // not seen for 3 days = maybe the app was removed
+const devAppVer = d => { const a = (d.apps || []).find(x => x?.p === LAUNCHER_PKG && x.v); return a ? `<div class="muted" style="font-size:12px" title="גרסת אפליקציית VRKeff במשקפת. מתעדכנת לבד, ומתרעננת בכל פתיחה של VRKeff">📱 VRKeff ${esc(a.v)}</div>` : ''; };
 function devStatus(d){
   if (isOnline(d)) return {needs: false, html: `<span class="dot on"></span>מחוברת`};
   const seen = d.last_seen ? ago(d.last_seen) : '';
@@ -5804,7 +5805,7 @@ function renderDevices(m){
     ${devs.length ? `<table><thead><tr><th style="width:36px"><input type="checkbox" id="dall" style="width:18px;height:18px;accent-color:var(--brand)" ${devs.length && devs.every(d => st.dsel.has(d.id)) ? 'checked' : ''}></th><th>שם</th><th>מס׳ סידורי</th><th>כיתה</th>${isSuper() ? '<th>בית ספר</th>' : ''}<th>מצב</th><th>PIN מורה</th><th></th></tr></thead><tbody>
     ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><b>${esc(d.name)}</b>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}${d.session_minutes ? ` <span class="chip" title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.app_guard ? ' <span class="chip" title="נעילת אפליקציות פעילה">🛡️</span>' : ''}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
       <td>${!d.device_token ? `<span class="chip brand">קוד צימוד: ${esc(d.pairing_code)}</span>
-        <a class="btn sm" href="${playerTestHref(esc(d.pairing_code))}" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px" title="פותח את נגן המשקפת בלשונית חדשה ומתחבר עם הקוד">▶ בדיקת קוד</a>` : devStatus(d).html}</td>
+        <a class="btn sm" href="${playerTestHref(esc(d.pairing_code))}" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px" title="פותח את נגן המשקפת בלשונית חדשה ומתחבר עם הקוד">▶ בדיקת קוד</a>` : devStatus(d).html + devAppVer(d)}</td>
       <td dir="ltr" style="text-align:right">${esc(d.kiosk_pin)}</td>
       <td><div class="acts"><button class="btn sm" data-edit="${d.id}">עריכה</button><button class="btn sm" data-pair="${d.id}">צימוד מחדש</button><button class="btn sm danger" data-del="${d.id}">מחיקה</button></div></td></tr>`).join('')}
     </tbody></table>` : `<div class="empty">${st.data.schools.length ? 'עדיין אין משקפות. לחץ "הוספת משקפות".' : 'קודם צריך להוסיף בית ספר.'}</div>`}`;
@@ -5976,6 +5977,8 @@ function showHowTo(){
       <li><b>Windows חוסם את הקובץ:</b> More info ← Run anyway. אם האנטי-וירוס מוחק אותו, מורידים שוב ומאשרים.</li>
       <li><b>קוד הצימוד לא עובד:</b> בלשונית "משקפות" לוחצים "צימוד מחדש".</li>
       <li><b>כפתור Meta בבקר</b> יוצא למסך הבית של Meta. בהדלקה הבאה VRKeff נפתחת שוב.</li>
+      <li><b>VRKeff לא נפתחת לבד כשמדליקים את המשקפת:</b> חסרה לה הרשאה חד-פעמית. מחברים בכבל ומריצים: <code dir="ltr">adb shell appops set com.robokeff.launcher SYSTEM_ALERT_WINDOW allow</code></li>
+      <li><b>איפה VRKeff במשקפת:</b> בספריית האפליקציות, תחת "מקורות לא ידועים" (Unknown Sources). כך Meta מציגה כל אפליקציה שלא הגיעה מהחנות שלה. אפשר להצמיד אותה לסרגל של מסך הבית.</li>
     </ul>
     ${api.demo ? `<p style="margin-top:14px"><b>במצב הדגמה:</b> <a href="#device" target="_blank" style="color:var(--brand2)">נגן משקפת בלשונית חדשה</a>, קוד <b>DEMO42</b>.</p>` : ''}`,
   };
@@ -6175,7 +6178,7 @@ function contentForm(c){
     <label class="f">סוג</label><select name="type">${Object.entries(TYPES).filter(([k]) => k !== 'world').map(([k, v]) => `<option value="${k}" ${c?.type === k ? 'selected' : ''}>${v.ic} ${v.he}</option>`).join('')}</select>
     <label class="f">כתובת (URL) או קוד הטמעה</label><textarea name="url" required dir="ltr" rows="2" placeholder="https://...  או  <iframe src=...>">${esc(c?.url || '')}</textarea>
     <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:heart</code> הלב ומחזור הדם · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
-    ${(() => { const seen = new Map(); (st.data.devices || []).forEach(d => (d.apps || []).forEach(a => a?.p && !seen.has(a.p) && seen.set(a.p, a.l || a.p)));
+    ${(() => { const seen = new Map(); (st.data.devices || []).forEach(d => (d.apps || []).forEach(a => a?.p && !OUR_PKGS.includes(a.p) && !seen.has(a.p) && seen.set(a.p, a.l || a.p)));
       return `<div data-appbox style="display:none"><label class="f">📱 אפליקציה מהמשקפות</label>
         <select data-apppick><option value="">${seen.size ? 'בחרו אפליקציה שמותקנת במשקפות...' : 'עדיין אין רשימה: פתחו את אפליקציית VRKeff במשקפת מחוברת'}</option>
         ${[...seen].sort((a, b) => a[1].localeCompare(b[1])).map(([p, l]) => `<option value="${esc(p)}">${esc(l)} (${esc(p)})</option>`).join('')}</select>
@@ -6698,7 +6701,9 @@ async function startDevice(){
       if (!P.fgStarted && window.RoboKeffNative?.startReport && !DEMO) { P.fgStarted = true;
         try { window.RoboKeffNative.startReport(CFG.SUPABASE_URL, CFG.SUPABASE_ANON_KEY, P.token); } catch {} }
       if (!P.appsSent && window.RoboKeffNative?.listApps) { P.appsSent = true;
-        try { const apps = JSON.parse(window.RoboKeffNative.listApps() || '[]'); api.deviceApps(P.token, apps).catch(() => {}); } catch {} }
+        try { const apps = JSON.parse(window.RoboKeffNative.listApps() || '[]'); const v = window.RoboKeffNative.version?.() || '';
+          if (v) apps.push({p: LAUNCHER_PKG, l: 'VRKeff', v, at: new Date().toISOString()});
+          api.deviceApps(P.token, apps).catch(() => {}); } catch {} }
       // נעילת אפליקציות: רק האפליקציות שאושרו לבית הספר יכולות לרוץ במשקפת
       if (window.RoboKeffNative?.setGuard) {
         const pk = r.content.filter(c => c.type === 'app').map(c => String(c.url || '').replace(/^app:/, '').trim()).filter(Boolean);
