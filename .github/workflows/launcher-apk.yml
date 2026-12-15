@@ -47,7 +47,9 @@ jobs:
           name: RoboKeffLauncher
           path: launcher/RoboKeffLauncher.apk
 
+      # Only main updates the headsets (launcher-latest). Other branches never touch it.
       - name: Publish to release "launcher-latest"
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: launcher-latest
@@ -55,3 +57,19 @@ jobs:
           prerelease: true
           body: "גרסה 1.${{ github.run_number }}. הוראות התקנה: launcher/README.md"
           files: launcher/RoboKeffLauncher.apk
+
+      # Test build for one headset (screen sharing). Separate release: headsets never update to it by themselves.
+      - name: Test build file name
+        if: github.ref == 'refs/heads/cast-test'
+        run: cp RoboKeffLauncher.apk VRKeff-cast-test.apk
+
+      - name: Publish to release "launcher-cast-test"
+        if: github.ref == 'refs/heads/cast-test'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher-cast-test
+          target_commitish: ${{ github.sha }}
+          name: "VRKeff screen-sharing test 1.${{ github.run_number }}"
+          prerelease: true
+          body: "Test only: screen sharing to the live control. Install on one headset."
+          files: launcher/VRKeff-cast-test.apk
