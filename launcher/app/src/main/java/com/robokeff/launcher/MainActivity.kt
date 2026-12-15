@@ -18,6 +18,8 @@ import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.WindowManager
+import android.webkit.WebResourceError
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -53,6 +55,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // המסך לא נכבה בזמן שימוש
         Kiosk.applyPolicies(this)
         setContentView(buildUi())
         web.loadUrl(Config.START_URL)
@@ -208,6 +211,16 @@ class MainActivity : Activity() {
                     if (isAllowedHost(host)) return false
                     Toast.makeText(this@MainActivity, "האתר הזה לא מאושר", Toast.LENGTH_SHORT).show()
                     return true
+                }
+                // אין אינטרנט / האתר לא נטען: הודעה בעברית עם "נסו שוב" במקום מסך שגיאה של אנדרואיד
+                override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                    if (!request.isForMainFrame) return
+                    val html = "<html dir='rtl'><body style='background:#0b1020;color:#fff;font-family:sans-serif;text-align:center;padding-top:12vh'>" +
+                        "<div style='font-size:70px'>📡</div><h1>אין חיבור לאינטרנט</h1>" +
+                        "<p style='font-size:24px'>בודקים שה-Wi-Fi של המשקפת מחובר ולוחצים \"נסו שוב\".</p>" +
+                        "<a href='" + Config.START_URL + "' style='display:inline-block;margin-top:20px;background:#ffc53d;color:#1a0d00;padding:18px 48px;border-radius:99px;font-size:28px;font-weight:700;text-decoration:none'>נסו שוב</a>" +
+                        "</body></html>"
+                    view.loadDataWithBaseURL(Config.START_URL, html, "text/html", "UTF-8", null)
                 }
             }
         }
