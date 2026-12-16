@@ -1999,7 +1999,7 @@ function registerFace(){
   AFRAME.registerComponent('rk-face', {tick(){ const cam = this.el.sceneEl?.camera; if (!cam) return;
     const v = new THREE.Vector3(); cam.getWorldPosition(v); this.el.object3D.lookAt(v); }});
 }
-async function buildShowcase(el, cfg, key){
+async function buildShowcase(el, cfg, key, session){
   // שלטים בגובה העיניים: הכותרת ולוח ההסבר לא גבוהים מדי (לא צריך להרים את הראש)
   const lowY = (pos, max) => { const p = String(pos).split(' ').map(Number); if (p[1] > max) p[1] = max; return p.join(' '); };
   cfg = {...cfg, titlePos: lowY(cfg.titlePos, 2.6), infoPos: lowY(cfg.infoPos, 1.62)};
@@ -2007,7 +2007,7 @@ async function buildShowcase(el, cfg, key){
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
   // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
-  el.innerHTML = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: hand-tracking, local-floor" rk-xr ${cfg.envmap ? `rk-env="src: ${cfg.envmap}; intensity: ${cfg.envInt || 0.9}"` : ''} cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows rk-polish
+  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: hand-tracking, local-floor" rk-xr ${cfg.envmap ? `rk-env="src: ${cfg.envmap}; intensity: ${cfg.envInt || 0.9}"` : ''} cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows rk-polish
       renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" ${cfg.fog ? `fog="type: exponential; color: ${cfg.fog}; density: 0.028"` : ''}>
     ${cfg.env}
     <a-plane class="clickable rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
@@ -2048,6 +2048,8 @@ async function buildShowcase(el, cfg, key){
       <a-entity hand-tracking-controls="hand: left; modelColor: #f2c9a0"></a-entity><a-entity hand-tracking-controls="hand: right; modelColor: #f2c9a0"></a-entity>
     </a-entity>
   </a-scene>`;
+  const later=(fn,ms)=>setTimeout(()=>{if(!session?.signal.aborted)fn()},ms);
+  if(session){if(!session.mount(markup))return;}else el.innerHTML=markup;
   const info = el.querySelector('#sInfo');
   // ----- הלוח בצד: נפתח מול הכיוון שמסתכלים אליו (מימין), ומתקפל לבד אחרי חצי דקה כשאין משימה או שאלה פתוחה -----
   const pivot = el.querySelector('#rkPivot'), dBody = el.querySelector('#rkDockBody'), dMin = el.querySelector('#rkDockMin'), dHide = el.querySelector('#rkHide');
@@ -2062,7 +2064,7 @@ async function buildShowcase(el, cfg, key){
     el.querySelectorAll('.rk-opt').forEach((o, k) => o.classList.toggle('clickable', open && !!curOpts?.[k] && o.dataset.off !== '1'));
     if (open) faceDock(); };
   const busy = () => (typeof task !== 'undefined' && task) || (typeof quiz !== 'undefined' && quiz);
-  const autoFold = () => { clearTimeout(dockT); dockT = setTimeout(() => { if (el.isConnected && !busy()) setDock(false); }, 30000); };
+  const autoFold = () => { clearTimeout(dockT); dockT = later(() => { if (el.isConnected && !busy()) setDock(false); }, 30000); };
   dHide.addEventListener('click', () => { clearTimeout(dockT); setDock(false); });
   dMin.addEventListener('click', () => { setDock(true); faceDock(true); autoFold(); });
   const say = (v, border = '') => { info.setAttribute('he-text', 'value', v); info.setAttribute('he-text', 'border', border); if (!dockOpen) setDock(true); else faceDock(); autoFold(); };
@@ -2089,7 +2091,7 @@ async function buildShowcase(el, cfg, key){
     m.setAttribute('animation__big', `property: scale; to: ${big ? '3.5 3.5 3.5' : '1 1 1'}; dur: 900; easing: easeInOutCubic`);
     bigBtn?.setAttribute('he-text', 'value', big ? '↩ גודל רגיל' : '🔍 הגדלה'); RKX.fx('whoosh'); RKX.buzz(0.4, 80); };
   bigBtn?.addEventListener('click', toggleBig);
-  if (T) setTimeout(() => say(`*🎯 המשימה שלכם|בקרו בכל ${nItems} התחנות ופתרו את המשימה בכל אחת|כל תשובה נכונה = כוכב ⭐|✊ במשקפת: לחצו על כפתור האחיזה (או צבטו ביד) כדי לתפוס דגם`, '#ffc53d'), 50);
+  if (T) later(() => say(`*🎯 המשימה שלכם|בקרו בכל ${nItems} התחנות ופתרו את המשימה בכל אחת|כל תשובה נכונה = כוכב ⭐|✊ במשקפת: לחצו על כפתור האחיזה (או צבטו ביד) כדי לתפוס דגם`, '#ffc53d'), 50);
   // ----- חידון / אתגר סיום: קודם שאלות על התחנות שהיה בהן קושי, ושאלה שטעו בה חוזרת פעם אחת -----
   let quiz = null, score = 0, asked = 0, queue = [], QL = QUIZ_LEN;
   const shuffle = a => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
@@ -2108,8 +2110,8 @@ async function buildShowcase(el, cfg, key){
       else { const r = cfg.items.find(x => x.id === quiz[1]); RKX.fx('wrong'); say(`*לא בדיוק: זה ${d.he}|התשובה הנכונה: ${r.he}|${r.info[0] || ''}`, '#ff5a6a');
         if (T && !e.again && asked < QL) { const k = queue.findIndex((x, i) => i > asked && !x.again); if (k > 0) queue[k] = {q: quiz, again: true}; else if (asked + 1 < QL) queue[QL - 1] = {q: quiz, again: true}; } }
       document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: score, total: asked}}));
-      if (asked >= QL) { quiz = null; setTimeout(() => { say(`*${T ? 'אתגר הסיום' : 'החידון'} הסתיים!|עניתם נכון על ${score} מתוך ${asked}${T ? `|ואספתם ${stars.size} מתוך ${nItems} כוכבים` : ''}|לחצו שוב כדי לנסות שוב`, '#2fd27a'); worldCelebrate(el, WORLD_EXP[key], score, asked); }, 2200); }
-      else setTimeout(() => { if (quiz) nextQ(); }, 3000);
+      if (asked >= QL) { quiz = null; later(() => { say(`*${T ? 'אתגר הסיום' : 'החידון'} הסתיים!|עניתם נכון על ${score} מתוך ${asked}${T ? `|ואספתם ${stars.size} מתוך ${nItems} כוכבים` : ''}|לחצו שוב כדי לנסות שוב`, '#2fd27a'); worldCelebrate(el, WORLD_EXP[key], score, asked); }, 2200); }
+      else later(() => { if (quiz) nextQ(); }, 3000);
       return;
     }
     const t = T?.[d.id];
@@ -2136,18 +2138,18 @@ async function buildShowcase(el, cfg, key){
       say(`*🔒 אתגר הסיום|כדאי לאסוף קודם עוד ${nItems - stars.size} כוכבים|לחצו שוב כדי להתחיל בכל זאת`, '#ffc53d'); return; }
     startQuiz();
   });
-  ctrlButtons(el, cfg, {active: () => active, stars, T, nItems, say, wpos, quizOn: () => !!quiz, cur: () => quiz});
+  ctrlButtons(el, cfg, {session, later, active: () => active, stars, T, nItems, say, wpos, quizOn: () => !!quiz, cur: () => quiz});
 }
 // ----- כפתורי השלטים (מובנה בכל עולם, בלי הגדרה) -----
 // A/X: לשמוע שוב · B/Y: איפה אני (כוכבים ותחנה הבאה) · לחיצה על הג'ויסטיק: מעבר לתחנה הבאה · רטט כשמתקרבים לתחנה חדשה
-function ctrlButtons(el, cfg, s){
+function ctrlButtons(el, cfg, s){ const {session,later}=s;
   const items = () => [...el.querySelectorAll('.item')], seen = new Set(), buzzed = new Set();
   const name = id => cfg.items.find(x => x.id === id)?.he || '';
   const nextIt = () => { const done = id => s.T?.[id] ? s.stars.has(id) : seen.has(id);
     const list = items(), a = s.active(), i0 = a ? list.indexOf(a) : -1;
     for (let k = 1; k <= list.length; k++) { const it = list[(i0 + k + list.length) % list.length]; if (!done(it.dataset.id)) return it; }
     return list[(i0 + 1) % list.length]; };
-  el.addEventListener('click', e => { const it = e.target.closest?.('.item'); if (it) seen.add(it.dataset.id); }, true);
+  el.addEventListener('click', e => { const it = e.target.closest?.('.item'); if (it) seen.add(it.dataset.id); }, {capture:true,signal:session?.signal});
   const again = () => { const q = s.cur();
     if (q) { s.say(`*🔁 השאלה שוב|${q[0]}|כוונו ולחצו על התחנה שהיא התשובה`, '#ffc53d'); RKX.speak(q[0]); return; }
     const a = s.active(); if (!a) { RKX.speak(cfg.welcome || 'בחרו תחנה ולחצו עליה'); return; }
@@ -2160,19 +2162,19 @@ function ctrlButtons(el, cfg, s){
   const goNext = () => { const it = nextIt(), rig = el.querySelector('#rkRig')?.components['rk-move']; if (!it || !rig) return;
     const p = s.wpos(it), d = Math.hypot(p.x, p.z) || 1, k = Math.max(0, d - 1.5) / d;
     rig.teleport({x: p.x * k, z: p.z * k}); RKX.buzz(0.4, 60);
-    setTimeout(() => { s.say(`*➡️ ${name(it.dataset.id)}|כוונו ולחצו על התחנה כדי להתחיל`, '#4da3ff'); RKX.speak(name(it.dataset.id), p); }, 400); };
+    later(() => { s.say(`*➡️ ${name(it.dataset.id)}|כוונו ולחצו על התחנה כדי להתחיל`, '#4da3ff'); RKX.speak(name(it.dataset.id), p); }, 400); };
   el._rkNext = () => { const n = nextIt(), left = s.T ? s.nItems - s.stars.size : s.nItems - seen.size; return left > 0 ? n : null; };
   el._rkActive = () => s.active(); el._rkWhere = where;
   el.querySelectorAll('[laser-controls]').forEach(c => {
-    ['abuttondown', 'xbuttondown'].forEach(ev => c.addEventListener(ev, again));
-    ['bbuttondown', 'ybuttondown'].forEach(ev => c.addEventListener(ev, where));
-    c.addEventListener('thumbstickdown', goNext);
+    ['abuttondown', 'xbuttondown'].forEach(ev => c.addEventListener(ev, again,{signal:session?.signal}));
+    ['bbuttondown', 'ybuttondown'].forEach(ev => c.addEventListener(ev, where,{signal:session?.signal}));
+    c.addEventListener('thumbstickdown', goNext,{signal:session?.signal});
   });
   // רטט "חם": כשמתקרבים (פחות ממטר וחצי) לתחנה שעוד לא ביקרו בה
   const cam = () => el.sceneEl?.camera, cp = new THREE.Vector3();
-  const iv = setInterval(() => { if (!el.isConnected) { el.dispatchEvent(new Event('rk-guide-off')); return clearInterval(iv); } const c = cam(); if (!c || !el.sceneEl.is('vr-mode')) return;
+  const iv = setInterval(() => { if (session?.signal.aborted)return clearInterval(iv); if (!el.isConnected) { el.dispatchEvent(new Event('rk-guide-off')); return clearInterval(iv); } const c = cam(); if (!c || !el.sceneEl.is('vr-mode')) return;
     c.getWorldPosition(cp); for (const it of items()) { const id = it.dataset.id; if (seen.has(id) || buzzed.has(id)) continue;
-      const p = s.wpos(it); if (Math.hypot(p.x - cp.x, p.z - cp.z) < 1.5) { buzzed.add(id); RKX.buzz(0.25, 50); setTimeout(() => RKX.buzz(0.4, 70), 140); break; } } }, 500);
+      const p = s.wpos(it); if (Math.hypot(p.x - cp.x, p.z - cp.z) < 1.5) { buzzed.add(id); RKX.buzz(0.25, 50); later(() => RKX.buzz(0.4, 70), 140); break; } } }, 500);
   // מדריך: כפתור "🎮 מדריך" בעולם, וגם בפעם הראשונה במשקפת. במשקפת - מפת השלט, במסך - עכבר ומקלדת
   const guide = () => { const vr = el.sceneEl?.is('vr-mode') || el.sceneEl?.is('ar-mode');
     s.say(vr ? `*🎮 מדריך: הכפתורים בשלט|הדק: לחיצה ובחירה · כפתור צד: תפיסת דגם|A או X: לשמוע שוב · B או Y: איפה אני|ג'ויסטיק שמאלי: הליכה · ימני: סיבוב|לחיצה על הג'ויסטיק: לתחנה הבאה`
@@ -2181,10 +2183,10 @@ function ctrlButtons(el, cfg, s){
   el.querySelector('[data-btn=guide]')?.addEventListener('click', guide);
   // יציאה: יוצאים מ-VR וחוזרים לרשימת התכנים (במשקפת) או סוגרים את התצוגה
   el.querySelector('[data-btn=exit]')?.addEventListener('click', () => { const sc = el.querySelector('a-scene');
-    try { if (sc?.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
-  document.addEventListener('rk-guide', guide); el.addEventListener('rk-guide-off', () => document.removeEventListener('rk-guide', guide));
+    try { if (sc?.is('vr-mode')) sc.exitVR(); } catch {} later(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
+  document.addEventListener('rk-guide', guide,{signal:session?.signal}); if(!session)el.addEventListener('rk-guide-off', () => document.removeEventListener('rk-guide', guide));
   el.sceneEl?.addEventListener('enter-vr', () => { let shown = false; try { shown = localStorage.getItem('rk_ctrl_help') === '1'; localStorage.setItem('rk_ctrl_help', '1'); } catch {}
-    if (!shown) setTimeout(guide, 2500); });
+    if (!shown) later(guide, 2500); });
 }
 const QUIZ_LEN = 6;
 const hoverAnim = `animation__e="property: scale; to: 1.15 1.15 1.15; startEvents: mouseenter; dur: 150" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 150"`;
@@ -6681,7 +6683,7 @@ async function startDevice(){
     if (!P.token || !$('#stage')) return;
     if (onBreak()) { breakScreen(); return; }
     if (T.breakUntil) { T.breakUntil = 0; T.used = 0; T.warned = false; saveT(); document.querySelector('#brk')?.remove(); goHome(); }
-    if (P.current) { T.used += dt; T.homeSince = now; }
+    if (P.current || campus) { T.used += dt; T.homeSince = now; }
     else if (now - T.homeSince >= BREAK_MS) T.used = 0, T.warned = false;   // מנוחה במסך הבית נחשבת הפסקה
     const lim = limitMs();
     if (lim && P.current && !T.warned && lim - T.used <= 60e3) { T.warned = true; toast('⏱ עוד דקה ההפסקה מתחילה'); }
@@ -6774,7 +6776,137 @@ async function startDevice(){
       <div class="hc-body"><b>${esc(c.title)}</b>
         <span class="hc-sub">${esc(w.subtitle || c.description || '')}</span>
         <span class="hc-meta">${sIc(k)} ${esc(k)}${g ? ' · ' + esc(g) : ''}${(w.items || []).length ? ` · ${w.items.length} תחנות ⭐` : ''}</span></div></button>`; }
-  function goHome(){
+  // One XR session per visit. Keep the camera, renderer and tracked inputs mounted.
+  let campus = null;
+  function dismissCampus(){
+    const old = campus; campus = null;
+    if(old){ old.dispose?.(); old.overlay?.remove(); }
+  }
+  async function startCampus(){
+    if (campus || isLocked() || onBreak() || !P.content.length) return;
+    if(window.RoboKeffNative?.openBrowser && !navigator.xr) return openInBrowser({id:'__campus'});
+    clearTimeout(P.qT); P.welcomed=true; document.querySelector('.vrk-welcome')?.remove();
+    const el=$('#stage'), state=campus={};
+    el.innerHTML='<div class="empty">מכינים את מרחב בית הספר…</div>';
+    try {
+      try { RKX.init() } catch {}
+      await loadAframe(); if(campus!==state) return;
+      registerHebrewText(); registerXR(); registerWorldMove(); registerGfx();
+      el.innerHTML=`<a-scene embedded loading-screen="enabled:false" xr-mode-ui="enabled:false" device-orientation-permission-ui="enabled:false" webxr="optionalFeatures: hand-tracking, local-floor" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic" rk-xr>
+      <a-entity id="campusSet"></a-entity>
+      <a-plane class="rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
+      <a-ring id="rkReticle" rotation="-90 0 0" radius-inner=".18" radius-outer=".26" visible="false"></a-ring>
+      <a-entity id="rkRig" rk-move><a-entity id="campusTools"></a-entity>
+      <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0">
+        <a-sphere id="rkFade" radius="0.25" material="color:#000; side:back; opacity:0; transparent:true; depthTest:false; shader:flat" render-order="999"></a-sphere>
+        <a-ring id="rkGaze" position="0 0 -1.4" radius-inner="0.012" radius-outer="0.022" visible="false" material="shader:flat; color:#ffffff; depthTest:false; transparent:true; opacity:0.9" render-order="998"></a-ring></a-entity>
+      <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 20"></a-entity>
+      <a-entity laser-controls="hand: left" raycaster="objects: .clickable; far: 20"></a-entity>
+      <a-entity hand-tracking-controls="hand: left; modelColor: #f2c9a0"></a-entity><a-entity hand-tracking-controls="hand: right; modelColor: #f2c9a0"></a-entity>
+      </a-entity></a-scene>`;
+      const sc=el.querySelector('a-scene'), rig=sc.querySelector('#rkRig'), set=sc.querySelector('#campusSet'), tools=sc.querySelector('#campusTools');
+      await new Promise(ok=>sc.hasLoaded?ok():sc.addEventListener('loaded',ok,{once:true}));
+      if(campus!==state)return;
+      let grade='',subject='',mode='home',page=0,revision=0;
+      const builtins={'builtin:solar':SOLAR,'builtin:heart':HEART,'builtin:digestion':DIGEST,'builtin:robot-parts':PARTS};
+      const supported=c=>c.type==='world' && c.world?.layout!=='code' && c.world?.items?.length || c.type==='webxr' && Object.hasOwn(builtins,c.url);
+      const available=()=>P.content.filter(supported);
+      const clear=()=>{
+        revision++; state.dispose?.(); state.dispose=null; RKX.stop();
+        const xr=sc.components['rk-xr'];if(xr?.held)xr.drop(xr.held.hand); set.replaceChildren(); tools.replaceChildren(); sc.removeAttribute('fog');
+        const move=rig.components['rk-move']; if(move){move.stick={x:0,y:0};move.keys={};move.pause();}
+        rig.object3D.position.set(0,0,0);rig.object3D.rotation.set(0,0,0);
+        sc.querySelector('.rk-floor').classList.remove('clickable');
+      };
+      function mount(markup,back){
+        const t=document.createElement('template'); t.innerHTML=markup;
+        const src=t.content.querySelector('a-scene'), actor=src.querySelector('#rkRig');
+        if(src.hasAttribute('fog'))sc.setAttribute('fog',src.getAttribute('fog'));
+        actor.querySelectorAll('[camera],[laser-controls],[hand-tracking-controls]').forEach(n=>n.remove());
+        tools.append(...actor.children);actor.remove();
+        src.querySelectorAll('.rk-floor,#rkReticle').forEach(n=>n.remove());
+        set.append(...src.children);sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
+        const leave=tools.querySelector('[data-btn=exit]');
+        leave.setAttribute('he-text','value','⌂ ללובי');
+        leave.addEventListener('click',e=>{e.stopImmediatePropagation();back()},{capture:true});
+      }
+      async function visit(c){
+        if(isLocked()||onBreak()||!available().includes(c)||campus!==state)return;
+        clear(); const v=revision; P.current=c;header();
+        try{
+          let key=c.url, cfg=builtins[key];
+          if(c.type==='world'){key='world:'+c.id;registerWorld(key,c.world);cfg=WORLD_CFG[key];}
+          else registerAnatomy();
+          const abort=new AbortController();state.dispose=()=>abort.abort();
+          const session={signal:abort.signal, mount:html=>{if(v!==revision||campus!==state)return false;mount(html,menu);return true}};
+          await buildShowcase(el,cfg,key,session);
+          if(v!==revision||campus!==state)return;
+          const x=WORLD_EXP[key]; if(x){RKX.playMusic(x.music||x.theme);if(x.welcome)RKX.speak(x.welcome);}
+        }catch(e){console.error(e);if(v===revision&&campus===state)menu('העולם לא נטען. נסו עולם אחר');}
+      }
+      function menu(note=''){
+        if(campus!==state)return;
+        if(isLocked()||onBreak())return goHome();
+        clear();P.current=null;header();
+        const all=P.content, grades=[...new Set(all.flatMap(c=>c.world?.grades||[]))].sort((a,b)=>a.localeCompare(b,'he'));
+        if(!grades.includes(grade))grade='';
+        const byGrade=all.filter(c=>!grade||c.world?.grades?.includes(grade));
+        const subjects=[...new Set(byGrade.flatMap(c=>[subjOf(c),...(c.world?.subjects||[])]))];
+        if(!subjects.includes(subject))subject='';
+        const worlds=byGrade.filter(c=>!subject||subjOf(c)===subject||c.world?.subjects?.includes(subject));
+        const go=m=>{mode=m;page=0;menu()};
+        const rows=mode==='grades'?['',...grades].map(g=>[g?'כיתה '+g:'כל הכיתות',()=>{grade=g;subject='';go('subjects')}]):
+          mode==='subjects'?['',...subjects].map(k=>[k?sIc(k)+' '+k:'כל המקצועות',()=>{subject=k;go('worlds')}]):
+          mode==='worlds'?worlds.map(c=>[supported(c)?(c.world?.icon||sIc(subjOf(c)))+' '+c.title:'↗ '+c.title+' |פתיחה מחוץ ללובי',()=>{
+            if(supported(c))return visit(c);
+            if(isLocked()||onBreak()||!P.content.includes(c))return;
+            const resume=()=>{if(campus!==state||isLocked()||onBreak()||!P.content.includes(c))return;dismissCampus();open(c,true)};
+            if(sc.is('vr-mode')){sc.addEventListener('exit-vr',resume,{once:true,capture:true});sc.exitVR()}else resume();
+          }]):
+          [['כיתות',()=>go('grades')],['מקצועות',()=>go('subjects')],['כל העולמות',()=>{grade=subject='';go('worlds')}]];
+        const pages=Math.max(1,Math.ceil(rows.length/6));page=Math.min(page,pages-1);
+        set.innerHTML=`<a-sky color="#9adbf5"></a-sky><a-plane width="13" height="13" rotation="-90 0 0" position="0 -.025 0" color="#c2ac92"></a-plane>
+        <a-light type="ambient" intensity="1.3"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
+        <a-ring radius-inner="1.9" radius-outer="2" rotation="-90 0 0" color="#238d98"></a-ring>
+        <a-torus position="0 4 0" rotation="90 0 0" radius="4.9" radius-tubular=".25" color="#18637b"></a-torus>
+        ${Array.from({length:16},(_,i)=>`<a-entity rotation="0 ${i*22.5} 0"><a-cylinder position="0 2 -5" height="4" radius=".14" color="#fff8e6"></a-cylinder><a-box width="2" height="1" depth=".14" position="0 .5 -5.1" color="#45959e"></a-box><a-sphere position="0 -.25 -8" radius="2.2" color="${i%2?'#549b83':'#78b798'}"></a-sphere></a-entity>`).join('')}
+        <a-sphere position="0 3.65 -3.8" radius=".32" color="#1484bd" animation="property:rotation;to:0 360 0;loop:true;dur:30000;easing:linear"><a-torus radius=".43" radius-tubular=".028" rotation="65 0 20" color="#ffce58"></a-torus></a-sphere>`;
+        function sign(label,x,y,w,h,action,color='#113456',z=-2.7){
+          const n=document.createElement('a-entity');n.setAttribute('position',[x,y,z].join(' '));n.setAttribute('rotation','0 '+(-Math.atan2(x,-z)*180/Math.PI)+' 0');
+          n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:Math.min(100,Math.floor((label.includes('|')?300:580)*h/w)),bg:color,border:'#fff6db'});
+          if(action){n.classList.add('clickable');n.addEventListener('click',()=>{if(n.isConnected&&campus===state)action()});n.setAttribute('animation__focus','property:scale;to:1.06 1.06 1;startEvents:mouseenter;dur:130');n.setAttribute('animation__blur','property:scale;to:1 1 1;startEvents:mouseleave;dur:130')}
+          set.append(n);
+        }
+        sign(mode==='home'?(P.school?.name||'בית הספר שלי')+' · VRKeff':({grades:'בחירת כיתה',subjects:'בחירת מקצוע',worlds:'בחירת עולם'})[mode],0,2.55,3.2,.38);
+        sign(note||[grade?'כיתה '+grade:'כל הכיתות',subject||'כל המקצועות',worlds.length+' תכנים בלובי'].join('  ·  '),0,2.16,2.95,.27,null,'#175974');
+        rows.slice(page*6,page*6+6).forEach(([label,fn],i)=>{
+          const x=(1-i%3)*1.47,y=mode==='home'?1.47:1.73-Math.floor(i/3)*.57,z=x?-2.35:-2.64,color=['#046d74','#6942a0','#ae491c'][i%3];
+          if(mode==='home'){
+            const frame=document.createElement('a-entity');frame.setAttribute('position',x+' 0 '+(z-.12));
+            frame.innerHTML='<a-box width="1.19" height="1.91" depth=".12" color="'+color+'" position="0 .96 0"></a-box><a-box width="1.04" height="1.74" depth=".1" color="#163858" position="0 .88 .05"></a-box>';
+            frame.setAttribute('rotation','0 '+(-Math.atan2(x,-z)*180/Math.PI)+' 0');set.append(frame);
+          }
+          sign(label,x,y,1.23,mode==='home'?.66:.44,fn,color,z);
+        });
+        if(!rows.length)sign('אין עולמות זמינים בבחירה זו',0,1.45,2.6,.38);
+        if(pages>1){
+          if(page>0)sign('הקודם',1.35,.75,.78,.28,()=>{page--;menu()});
+          if(page+1<pages)sign('הבא',-1.35,.75,.78,.28,()=>{page++;menu()});
+          sign((page+1)+' / '+pages,0,.82,.56,.21);
+        }
+        if(mode!=='home')sign('חזרה',.57,.54,.88,.27,()=>go(mode==='worlds'?'subjects':mode==='subjects'?'grades':'home'),'#19516f',-1.98);
+        sign(mode==='home'?'יציאה מהלובי':'⌂ לובי',mode==='home'?0:-.57,.54,.94,.27,()=>mode==='home'?goHome():go('home'),'#193555',-1.98);
+      }
+      state.refresh=menu;menu();
+      sc.addEventListener('exit-vr',()=>{if(campus===state)goHome()},{once:true});
+      if(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false) && campus===state){
+        const b=state.overlay=document.createElement('button');b.className='btn primary bigbtn';b.style.cssText='position:absolute;inset:8px auto auto 50%;transform:translateX(-50%);z-index:10';b.textContent='כניסה ללובי ב־VR';
+        b.onclick=()=>sc.enterVR().catch(()=>toast('נא לאשר כניסה ל־VR',true));el.append(b);sc.addEventListener('enter-vr',()=>b.remove(),{once:true});
+        try{await sc.enterVR()}catch{}
+      }
+    }catch(e){console.error(e);if(campus===state){goHome();toast('לא ניתן לטעון את הלובי',true)}}
+  }
+  function goHome(){ dismissCampus();
     closeWin(); P.current = null; const el = $('#stage'); exitVR(el);
     const cats = [...new Set(P.content.map(subjOf))];
     if (P.cat && !cats.includes(P.cat)) P.cat = null;
@@ -6823,6 +6955,7 @@ async function startDevice(){
       <div class="hhero"><div class="hh-l">
           ${P.school?.name ? `<div class="hh-school">🏫 ${esc(P.school.name)}${P.device?.classroom ? ` · ${esc(P.device.classroom)}` : ''}</div>` : ''}
           <h1>מה לומדים היום? 🚀</h1>
+          ${!isLocked() && P.content.length ? '<button class="btn primary bigbtn" data-campus>🏫 כניסה ללובי בית הספר ב־VR</button>' : ''}
           <div class="hh-stats"><span>🥽 ${P.content.length} עולמות ותכנים</span><span>📚 ${cats.length} מקצועות</span>${P.device?.name ? `<span>👓 ${esc(P.device.name)}</span>` : ''}</div></div>
         <input class="hsearch" type="search" placeholder="🔎 חיפוש עולם" value="${esc(P.q || '')}"></div>
       ${main}`;
@@ -6837,12 +6970,14 @@ async function startDevice(){
       w.querySelector('.next').onclick = () => row.scrollBy({left: step(), behavior: 'smooth'});
       w.querySelector('.prev').onclick = () => row.scrollBy({left: -step(), behavior: 'smooth'});
       row.addEventListener('scroll', upd, {passive: true}); setTimeout(upd, 50); });
+    const gate=el.querySelector('[data-campus]'); if(gate)gate.onclick=startCampus;
+    if(gate && (URL_OPEN==='__campus'||(!URL_OPEN && navigator.xr && /Quest|OculusBrowser/i.test(navigator.userAgent))) && !P.welcomed && !onBreak()){startCampus();return;}
     welcomeOnce();
     header();
   }
   // a single opening page for VRKeff, once each time the headset starts
   function welcomeOnce(){
-    if (P.welcomed || P.current || isLocked()) return; P.welcomed = true;
+    if (!P.content.length || P.welcomed || P.current || isLocked()) return; P.welcomed = true;
     const o = document.createElement('div'); o.className = 'vrk-welcome';
     o.innerHTML = `<div class="vw-box"><div class="vw-logo">VR<b>Keff</b></div>${P.school?.name ? `<div class="vw-school">🏫 ${esc(P.school.name)}</div>` : ''}<h1>ברוכים הבאים! 👋</h1>
       <div class="vw-steps">
@@ -6915,7 +7050,7 @@ async function startDevice(){
     const url = location.origin + location.pathname + '?mode=device&tok=' + encodeURIComponent(P.token) + '&open=' + encodeURIComponent(c.id);
     try { return !!window.RoboKeffNative.openBrowser(url); } catch { return false; }
   }
-  function open(c, gesture = false){ if (!c) return;
+  function open(c, gesture = false){ if (!c) return; dismissCampus();
     // בתוך תוכנת RoboKeff (WebView אין בו VR מלא): עולמות ותוכן 360 נפתחים בדפדפן של Meta Quest
     if (window.RoboKeffNative?.openBrowser && IMMERSIVE(c) && !onBreak()) {
       closeWin(); P.current = c; header();
@@ -6975,7 +7110,7 @@ async function startDevice(){
     };
   }
 
-  function pairScreen(){
+  function pairScreen(){ dismissCampus();
     app.innerHTML = `<div class="pl" style="overflow:auto"><div class="pair">
       <div class="plogo" style="font-size:32px">Robo<b>Keff</b> VR</div>
       <p style="font-size:20px">הקלד את קוד הצימוד שקיבלת מלוח הניהול</p>
@@ -7034,7 +7169,7 @@ async function startDevice(){
       }
       if (ids.length) await api.ack(P.token, ids);
       if (reload) return location.reload();
-      if (!P.current && (contentChanged || wasLocked !== isLocked())) goHome(); else header();
+      if(campus && isLocked())goHome(); else if(campus && !P.current && contentChanged)campus.refresh?.(); else       if (!P.current && (contentChanged || wasLocked !== isLocked())) goHome(); else header();
     } catch (e) {
       if (/unpaired/.test(e.message)) { TS.del('rk_dev_token'); P.token = null; pairScreen(); }
       else { P.online = false; header(); }
