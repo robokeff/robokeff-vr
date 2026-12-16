@@ -2171,12 +2171,12 @@ function ctrlButtons(el, cfg, s){ const {session,later}=s;
     c.addEventListener('thumbstickdown', goNext,{signal:session?.signal});
   });
   // רטט "חם": כשמתקרבים (פחות ממטר וחצי) לתחנה שעוד לא ביקרו בה
-  const cam = () => el.sceneEl?.camera, cp = new THREE.Vector3();
-  const iv = setInterval(() => { if (session?.signal.aborted)return clearInterval(iv); if (!el.isConnected) { el.dispatchEvent(new Event('rk-guide-off')); return clearInterval(iv); } const c = cam(); if (!c || !el.sceneEl.is('vr-mode')) return;
+  const scene=()=>el.sceneEl||el.querySelector('a-scene'), cam = () => scene()?.camera, cp = new THREE.Vector3();
+  const iv = setInterval(() => { if (session?.signal.aborted)return clearInterval(iv); if (!el.isConnected) { el.dispatchEvent(new Event('rk-guide-off')); return clearInterval(iv); } const c = cam(); if (!c || !scene()?.is('vr-mode')) return;
     c.getWorldPosition(cp); for (const it of items()) { const id = it.dataset.id; if (seen.has(id) || buzzed.has(id)) continue;
       const p = s.wpos(it); if (Math.hypot(p.x - cp.x, p.z - cp.z) < 1.5) { buzzed.add(id); RKX.buzz(0.25, 50); later(() => RKX.buzz(0.4, 70), 140); break; } } }, 500);
   // מדריך: כפתור "🎮 מדריך" בעולם, וגם בפעם הראשונה במשקפת. במשקפת - מפת השלט, במסך - עכבר ומקלדת
-  const guide = () => { const vr = el.sceneEl?.is('vr-mode') || el.sceneEl?.is('ar-mode');
+  const guide = () => { const vr = scene()?.is('vr-mode') || scene()?.is('ar-mode');
     s.say(vr ? `*🎮 מדריך: הכפתורים בשלט|הדק: לחיצה ובחירה · כפתור צד: תפיסת דגם|A או X: לשמוע שוב · B או Y: איפה אני|ג'ויסטיק שמאלי: הליכה · ימני: סיבוב|לחיצה על הג'ויסטיק: לתחנה הבאה`
              : `*🎮 מדריך|לחיצה על תחנה: הסבר ומשימה|גרירה על דגם: סיבוב והגדלה|חצים או WASD: הליכה · גרירה ברקע: להסתכל מסביב|במשקפת: A/X לשמוע שוב, B/Y איפה אני`, '#a78bfa');
     RKX.speak(vr ? 'הדק לבחירה. כפתור הצד לתפיסה. A לשמוע שוב. B כדי לדעת איפה אתם. לחיצה על הג\'ויסטיק לתחנה הבאה.' : 'לחצו על תחנה כדי לשמוע הסבר ולפתור משימה. גררו דגם כדי לסובב אותו.'); };
@@ -2185,7 +2185,7 @@ function ctrlButtons(el, cfg, s){ const {session,later}=s;
   el.querySelector('[data-btn=exit]')?.addEventListener('click', () => { const sc = el.querySelector('a-scene');
     try { if (sc?.is('vr-mode')) sc.exitVR(); } catch {} later(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
   document.addEventListener('rk-guide', guide,{signal:session?.signal}); if(!session)el.addEventListener('rk-guide-off', () => document.removeEventListener('rk-guide', guide));
-  el.sceneEl?.addEventListener('enter-vr', () => { let shown = false; try { shown = localStorage.getItem('rk_ctrl_help') === '1'; localStorage.setItem('rk_ctrl_help', '1'); } catch {}
+  scene()?.addEventListener('enter-vr', () => { let shown = false; try { shown = localStorage.getItem('rk_ctrl_help') === '1'; localStorage.setItem('rk_ctrl_help', '1'); } catch {}
     if (!shown) later(guide, 2500); });
 }
 const QUIZ_LEN = 6;
@@ -4651,6 +4651,8 @@ async function renderContent(c, el, opts = {}){
       await loadAframe(); el.innerHTML = ROBOT_LAB;
       el.querySelectorAll('.clickable').forEach(b => b.addEventListener('click', () =>
         el.querySelectorAll('.rb').forEach(p => p.setAttribute('color', b.dataset.c))));
+    } else if (c.type === 'world' || (c.type==='webxr'&&u.startsWith('builtin:'))) {
+      throw new Error('נתוני העולם אינם תקינים או שמזהה העולם אינו מוכר');
     } else if (c.type === 'app') {
       // אפליקציה שמותקנת במשקפת: נפתחת דרך תוכנת RoboKeff (RoboKeffNative)
       const pkg = (c.url || '').replace(/^app:/, '').trim(), N = window.RoboKeffNative;
@@ -6324,6 +6326,24 @@ const originOf = c => c.made_with === 'unity' || c.world?.engine === 'unity' || 
   : /^world:agent-/.test(c.url || '') ? 'agent' : /^builtin:/.test(c.url || '') ? 'builtin' : c.type === 'world' ? 'editor' : 'link';
 const ACOL = {'מתמטיקה': '#f97316', 'מדע וטכנולוגיה': '#22c55e', 'מדע': '#22c55e', 'גאוגרפיה ומולדת': '#0ea5e9', 'היסטוריה': '#a16207', 'תנ"ך ומורשת': '#d97706', 'אמנות': '#ec4899',
   'מוזיקה': '#8b5cf6', 'אנגלית': '#3b82f6', 'עברית ולשון': '#14b8a6', 'ספרות': '#6366f1', 'רובוטיקה': '#ff7a1a', 'רובוטיקה ותכנות': '#ff7a1a', 'זהירות בדרכים': '#22c55e', 'סיורים': '#10b981'};
+function worldRouteAudit(c){
+  const builtin=['builtin:geometry','builtin:ride-safe','builtin:art-studio','builtin:solar','builtin:digestion','builtin:heart','builtin:robot-parts','builtin:robot-lab'];
+  if(c.type==='webxr'&&String(c.url||'').startsWith('builtin:'))return builtin.includes(c.url)?['מסלול קיים','עולם מובנה']:['בעיה','מזהה עולם מובנה לא מוכר'];
+  if(c.type==='world'){
+    const w=c.world;if(!w||typeof w!=='object')return ['בעיה','חסרים נתוני עולם'];
+    if(w.layout==='code')return Array.isArray(w.levels)&&w.levels.some(l=>Array.isArray(l?.map)&&l.map.length)?['מסלול קיים','עולם תכנות']:['בעיה','חסרים שלבי תכנות'];
+    if(!Array.isArray(w.items)||!w.items.length)return ['בעיה','אין תחנות'];
+    const ids=w.items.map(i=>i?.id);if(ids.some(i=>!i)||new Set(ids).size!==ids.length)return ['בעיה','מזהי תחנות חסרים או כפולים'];
+    try{const key='audit:'+c.id;registerWorld(key,w);delete WORLD_CFG[key];delete WORLD_EXP[key];return ['מסלול קיים','בניית נתוני תלת־ממד הצליחה'];}catch(e){return ['בעיה',String(e.message||e)];}
+  }
+  if(!c.url)return ['בעיה','חסרה כתובת תוכן'];
+  return ['דורש בדיקה במשקפת','תוכן חיצוני או 360'];
+}
+function showWorldAudit(list){
+  const worlds=list.filter(c=>['world','webxr','image360','video360'].includes(c.type));
+  const results=worlds.map(c=>({c,result:worldRouteAudit(c)}));
+  modal({title:'בדיקת כל העולמות · '+worlds.length,wide:true,body:`<p>בדיקת נתונים ומסלולי טעינה לכל העולמות בספרייה, כולל כל הכיתות והמקצועות. זו אינה בדיקת כניסה פיזית במשקפת.</p><p>בעיות: ${results.filter(x=>x.result[0]==='בעיה').length} · נבדקו: ${results.length}</p><div style="max-height:55vh;overflow:auto"><table><thead><tr><th>עולם</th><th>מקצוע</th><th>מצב</th><th>פירוט</th></tr></thead><tbody>${results.map(({c,result})=>`<tr><td>${esc(c.title)}</td><td>${esc(c.category||c.world?.subjects?.[0]||'כללי')}</td><td>${esc(result[0])}</td><td>${esc(result[1])}</td></tr>`).join('')}</tbody></table></div>`});
+}
 function renderContentTab(m){
   const list = st.data.content;
   m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : isTeacher() ? 'כל התכנים של בית הספר. שולחים תוכן למשקפות מהבקרה החיה, בכפתור "שלח תוכן".' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
@@ -6349,6 +6369,7 @@ function renderContentTab(m){
         <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
         ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="תמונת שער ב-AI שמתאימה לשיעור">🎨 ${c.thumbnail ? 'תמונת שער' : 'צור תמונת שער'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
+  const auditButton=document.createElement('button');auditButton.className='btn';auditButton.textContent='בדיקת כל העולמות';m.querySelector('.bar')?.append(auditButton);auditButton.onclick=()=>showWorldAudit(list);
   const ad = $('#add', m); if (ad) ad.onclick = () => contentForm();
   const aw = $('#addw', m); if (aw) aw.onclick = () => worldEditor();
   let cqT; $('#cq', m).oninput = e => { clearTimeout(cqT); cqT = setTimeout(() => { st.cq = e.target.value.trim(); renderContentTab(m); const q = $('#cq', m); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); };
@@ -6901,12 +6922,12 @@ async function startDevice(){
         direction.y=0;if(direction.lengthSq()<.001)direction.set(0,0,-1);direction.normalize();
         if(!anchor)anchor={x:pos.x,z:pos.z,yaw:Math.atan2(-direction.x,-direction.z)*180/Math.PI};
         gallery.setAttribute('position',{x:anchor.x,y:0,z:anchor.z});gallery.setAttribute('rotation',{x:0,y:anchor.yaw,z:0});set.append(gallery);
-        const representative=list=>list.filter(c=>imgOf(c)).slice(0,3);
+        const representative=list=>list.filter(c=>c.thumbnail).slice(0,3);
         const artFor=(index)=>{
-          if(mode==='worlds')return representative([worlds[index]].filter(Boolean));
-          if(mode==='subjects'){const k=['',...subjects][index];return representative(byGrade.filter(c=>!k||subjOf(c)===k||c.world?.subjects?.includes(k)));}
-          if(mode==='grades'){const g=['',...grades][index];return representative(all.filter(c=>!g||c.world?.grades?.includes(g)));}
-          return representative(all.filter((c,i)=>i%3===index));
+          if(mode==='worlds')return [worlds[index]].filter(c=>c&&imgOf(c));
+          if(mode==='subjects'){const k=['',...subjects][index];return k?representative(byGrade.filter(c=>subjOf(c)===k)):[];}
+          if(mode==='grades')return []; // grade cards are explicitly labeled, not illustrated by arbitrary subject photos
+          return [];
         };
         function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=gallery){
           const n=document.createElement('a-entity');n.setAttribute('position',{x,y,z});
@@ -6930,7 +6951,7 @@ async function startDevice(){
           const bg=document.createElement('a-box');bg.setAttribute('width',1.72);bg.setAttribute('height',1.09);bg.setAttribute('depth',.055);bg.setAttribute('material',{color,metalness:.12,roughness:.4});frame.append(bg);
           const arts=mode==='room'?[]:artFor(page*6+i);const images=mode==='worlds'?arts.slice(0,1):arts;
           images.forEach((c,j)=>{const w=1.6/images.length;photo(c,(j-(images.length-1)/2)*w,.15,w-.025,.66,frame)});
-          if(!images.length)sign(label.split('|')[0],0,.13,1.59,.55,null,color,.04,frame);
+          if(!images.length){const k=mode==='subjects'?['',...subjects][page*6+i]:'';const g=mode==='grades'?['',...grades][page*6+i]:'';const visual=mode==='grades'?(g?'כיתה '+g:'כל הכיתות'):mode==='subjects'?(k?sIc(k)+' '+k:'כל המקצועות'):label.split('|')[0];sign(visual,0,.13,1.59,.55,null,k?sCol(k):color,.04,frame);}
           sign(label.split('|')[0],0,-.38,1.61,.28,null,'#102643',.065,frame);
           const hit=document.createElement('a-plane');hit.setAttribute('position','0 0 .09');hit.setAttribute('width',1.72);hit.setAttribute('height',1.09);hit.setAttribute('material',{opacity:0,transparent:true,depthWrite:false});hit.classList.add('clickable');hit.addEventListener('click',fn);frame.append(hit);
           hit.addEventListener('mouseenter',()=>frame.setAttribute('scale','1.04 1.04 1.04'));hit.addEventListener('mouseleave',()=>frame.setAttribute('scale','1 1 1'));
