@@ -6846,13 +6846,13 @@ async function startDevice(){
       if(campus!==state)return;
       let grade='',subject='',mode='home',page=0,revision=0,leaving=false;
       const camera=rig.querySelector('[camera]'), nav=document.createElement('a-entity');set.append(nav);
-      let anchor=null, roomReady=false, roomNote='';
+      let anchor=null, roomReady=false, roomNote='', opening=false;
       const builtins={'builtin:solar':SOLAR,'builtin:heart':HEART,'builtin:digestion':DIGEST,'builtin:robot-parts':PARTS};
       const supported=c=>c.type==='world' && c.world?.layout!=='code' && c.world?.items?.length || c.type==='webxr' && Object.hasOwn(builtins,c.url);
       const available=()=>P.content.filter(supported);
       function roomStatus(){const session=sc.xrSession||sc.renderer?.xr?.getSession?.();const space=sc.renderer?.xr?.getReferenceSpace?.();return {active:!!session,bounds:space?.boundsGeometry?.length||0};}
-      function confirmRoom(){roomReady=true;mode='home';page=0;menu();}
-      function openWorld(c){if(!roomReady){mode='room';menu();return;}if(supported(c))return visit(c);return externalVisit(c);}
+      function confirmRoom(){roomReady=true;P.roomConfirmed=true;mode='home';page=0;menu();}
+      function openWorld(c){if(opening||leaving)return;if(!roomReady){mode='room';menu();return;} opening=true;return externalVisit(c);}
       state.cleanup=()=>nav.remove();
       const clear=()=>{
         revision++; state.dispose?.(); state.dispose=null; RKX.stop();
@@ -6887,15 +6887,15 @@ async function startDevice(){
         }catch(e){console.error(e);if(v===revision&&campus===state){errLog('vr','campus world fallback',{title:c.title,id:c.id,message:String(e.message||e)});externalVisit(c);}}
       }
       function externalVisit(c){
-        if(leaving||isLocked()||onBreak()||!P.content.some(x=>x.id===c.id))return;
+        if(leaving||isLocked()||onBreak()||!P.content.some(x=>x.id===c.id)){opening=false;return;}
         const resume=()=>{if(campus!==state)return;if(isLocked()||onBreak()||!P.content.some(x=>x.id===c.id)){leaving=false;return goHome();}dismissCampus();P.returnCampus=true;open(c,true);};
-        if(sc.is('vr-mode')){leaving=true;let done=false;const finish=()=>{if(done)return;done=true;resume()};sc.addEventListener('exit-vr',finish,{once:true});try{Promise.resolve(sc.exitVR()).catch(()=>{if(!done){sc.removeEventListener('exit-vr',finish);leaving=false;menu('לא ניתן לפתוח כרגע, נסו שוב');}})}catch{sc.removeEventListener('exit-vr',finish);leaving=false;menu('לא ניתן לפתוח כרגע, נסו שוב');}}else resume();
+        if(sc.is('vr-mode')){leaving=true;let done=false;const finish=()=>{if(done)return;done=true;resume()};sc.addEventListener('exit-vr',finish,{once:true});try{Promise.resolve(sc.exitVR()).catch(()=>{if(!done){sc.removeEventListener('exit-vr',finish);leaving=false;opening=false;menu('לא ניתן לפתוח כרגע, נסו שוב');}})}catch{sc.removeEventListener('exit-vr',finish);leaving=false;opening=false;menu('לא ניתן לפתוח כרגע, נסו שוב');}}else resume();
       }
       function menu(note=''){
         if(campus!==state)return;
         if(isLocked()||onBreak())return goHome();
         clear();P.current=null;header();
-        const all=P.content, grades=[...new Set(all.flatMap(c=>c.world?.grades||[]))].sort((a,b)=>a.localeCompare(b,'he'));
+        const all=P.content.filter(c=>['world','webxr','image360','video360'].includes(c.type)), grades=[...new Set(all.flatMap(c=>c.world?.grades||[]))].sort((a,b)=>a.localeCompare(b,'he'));
         if(!grades.includes(grade))grade='';
         const byGrade=all.filter(c=>!grade||c.world?.grades?.includes(grade));
         const subjects=[...new Set(byGrade.flatMap(c=>[subjOf(c),...(c.world?.subjects||[])]))];
@@ -6905,9 +6905,9 @@ async function startDevice(){
         const rows=mode==='grades'?['',...grades].map(g=>[g?'כיתה '+g:'כל הכיתות',()=>{grade=g;subject='';go('subjects')}]):
           mode==='subjects'?['',...subjects].map(k=>[k?sIc(k)+' '+k:'כל המקצועות',()=>{subject=k;go('worlds')}]):
           mode==='worlds'?worlds.map(c=>[(c.world?.icon||sIc(subjOf(c)))+' '+c.title,()=>openWorld(c)]):
-          mode==='room'?[['אישור · אזור פנוי ובטוח',confirmRoom],['בדיקת גבולות Quest',()=>{const q=roomStatus();roomNote=q.bounds?'הדפדפן מדווח על גבול משחק':'אין גישה לגבול הפיזי מהאתר. בדקו את הגבול בהגדרות Quest.';menu()}],['חזרה',()=>go('home')]]:
+          mode==='room'?[['אישור · אזור פנוי ובטוח',confirmRoom],['הוראות הגדרת גבולות',()=>{roomNote='לחצו על כפתור Meta בשלט הימני, פתחו הגדרות מהירות ובחרו גבולות.|הגדירו שטח בטוח במערכת Quest וחזרו לדפדפן.|האתר אינו יכול לפתוח את הגדרות המערכת בעצמו.';menu()}],['חזרה',()=>go('home')]]:
           [['כיתות',()=>roomReady?go('grades'):go('room')],['מקצועות',()=>roomReady?go('subjects'):go('room')],['כל העולמות',()=>{grade=subject='';go(roomReady?'worlds':'room')}],['הגדרת אזור החדר',()=>go('room')]];
-        const pages=Math.max(1,Math.ceil(rows.length/6));page=Math.min(page,pages-1);
+        const pages=Math.max(1,Math.ceil(rows.length/6));page=Math.max(0,Math.min(page,pages-1));
         set.innerHTML=`<a-sky color="#9adbf5"></a-sky><a-plane width="13" height="13" rotation="-90 0 0" position="0 -.025 0" color="#c2ac92"></a-plane>
         <a-light type="ambient" intensity="1.3"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
         <a-ring radius-inner="1.9" radius-outer="2" rotation="-90 0 0" color="#238d98"></a-ring>
@@ -6922,6 +6922,8 @@ async function startDevice(){
         direction.y=0;if(direction.lengthSq()<.001)direction.set(0,0,-1);direction.normalize();
         if(!anchor)anchor={x:pos.x,z:pos.z,yaw:Math.atan2(-direction.x,-direction.z)*180/Math.PI};
         gallery.setAttribute('position',{x:anchor.x,y:0,z:anchor.z});gallery.setAttribute('rotation',{x:0,y:anchor.yaw,z:0});set.append(gallery);
+        gallery.setAttribute('scale','0.72 0.72 0.72');gallery.setAttribute('position',{x:anchor.x,y:0.45,z:anchor.z});
+        const backdrop=document.createElement('a-plane');backdrop.setAttribute('position','0 1.75 -4.62');backdrop.setAttribute('width',5.95);backdrop.setAttribute('height',3.45);backdrop.setAttribute('material',{shader:'flat',color:'#071525',opacity:1,side:'double'});gallery.append(backdrop);
         const representative=list=>list.filter(c=>c.thumbnail).slice(0,3);
         const artFor=(index)=>{
           if(mode==='worlds')return [worlds[index]].filter(c=>c&&imgOf(c));
@@ -6953,7 +6955,7 @@ async function startDevice(){
           images.forEach((c,j)=>{const w=1.6/images.length;photo(c,(j-(images.length-1)/2)*w,.15,w-.025,.66,frame)});
           if(!images.length){const k=mode==='subjects'?['',...subjects][page*6+i]:'';const g=mode==='grades'?['',...grades][page*6+i]:'';const visual=mode==='grades'?(g?'כיתה '+g:'כל הכיתות'):mode==='subjects'?(k?sIc(k)+' '+k:'כל המקצועות'):label.split('|')[0];sign(visual,0,.13,1.59,.55,null,k?sCol(k):color,.04,frame);}
           sign(label.split('|')[0],0,-.38,1.61,.28,null,'#102643',.065,frame);
-          const hit=document.createElement('a-plane');hit.setAttribute('position','0 0 .09');hit.setAttribute('width',1.72);hit.setAttribute('height',1.09);hit.setAttribute('material',{opacity:0,transparent:true,depthWrite:false});hit.classList.add('clickable');hit.addEventListener('click',fn);frame.append(hit);
+          const hit=document.createElement('a-plane');hit.setAttribute('position','0 0 .09');hit.setAttribute('width',1.72);hit.setAttribute('height',1.09);hit.setAttribute('material',{opacity:0.01,transparent:true,depthWrite:false,side:'double'});hit.classList.add('clickable');hit.addEventListener('click',e=>{e.stopPropagation();if(hit.isConnected&&campus===state&&!leaving)fn()});frame.append(hit);
           hit.addEventListener('mouseenter',()=>frame.setAttribute('scale','1.04 1.04 1.04'));hit.addEventListener('mouseleave',()=>frame.setAttribute('scale','1 1 1'));
         });
         if(!rows.length)sign('אין עולמות זמינים בבחירה זו',0,1.45,3.2,.38);
@@ -6969,8 +6971,9 @@ async function startDevice(){
         sign('יציאה',-1.5,.28,.93,.3,()=>goHome(),'#7f1d1d',-4.1);
         if(pages>1){/* pagination remains anchored with the gallery */}
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
+        sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
       }
-      state.refresh=()=>{if(!leaving&&!P.current)menu()};mode='room';menu();
+      state.refresh=()=>{if(!leaving&&!opening&&!P.current)menu()};mode='home';roomReady=!!P.roomConfirmed;menu();
       sc.addEventListener('exit-vr',()=>{if(campus===state&&!leaving)goHome()},{once:true});
       if(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false) && campus===state){
         const b=state.overlay=document.createElement('button');b.className='btn primary bigbtn';b.style.cssText='position:absolute;inset:8px auto auto 50%;transform:translateX(-50%);z-index:10';b.textContent='כניסה ללובי ב־VR';
@@ -6979,7 +6982,7 @@ async function startDevice(){
       }
     }catch(e){console.error(e);if(campus===state){goHome();toast('לא ניתן לטעון את הלובי',true)}}
   }
-  function goHome(){ dismissCampus();
+  function goHome(){ dismissCampus(); $('#rkEnterVR')?.remove(); $('#rkNoVR')?.remove();
     closeWin(); P.current = null; const el = $('#stage'); exitVR(el);
     const cats = [...new Set(P.content.map(subjOf))];
     if (P.cat && !cats.includes(P.cat)) P.cat = null;
@@ -7086,16 +7089,16 @@ async function startDevice(){
     const sc = document.querySelector('#stage a-scene'); if (!sc) return;
     // בלי WebXR (למשל אפליקציה שמציגה את האתר בתוך WebView): אי אפשר להיכנס ל-VR. מסבירים במקום להציג רק מסך שטוח בשקט
     if (!navigator.xr) return noVRNotice(c);
-    const go = async () => { if (!sc.hasLoaded) await new Promise(r => sc.addEventListener('loaded', r, {once: true})); await sc.enterVR(); };
+    const go = async () => { if (!sc.isConnected||P.current!==c)throw new Error('התוכן כבר נסגר');if (!sc.hasLoaded) await new Promise((r,j)=>{const t=setTimeout(()=>j(new Error('הסצנה עדיין נטענת')),12000);sc.addEventListener('loaded',()=>{clearTimeout(t);r()},{once:true})}); if(!sc.isConnected||P.current!==c)throw new Error('התוכן כבר נסגר');await sc.enterVR();if(!sc.is('vr-mode'))throw new Error('לא התקבל אישור כניסה ל-VR'); };
     // אחרי לחיצה: נכנסים ל-VR מיד (בלי בדיקה לפני, כדי לא לאבד את הלחיצה)
     if (gesture) { try { await Promise.race([go(), new Promise((_, no) => setTimeout(() => no(new Error('t')), 4500))]); if (sc.is('vr-mode')) return; } catch {} }
     let vrOk = true; try { vrOk = await navigator.xr.isSessionSupported('immersive-vr'); } catch { vrOk = false; }
     if (!vrOk) return noVRNotice(c);
     $('#rkEnterVR')?.remove();
     const b = document.createElement('button'); b.id = 'rkEnterVR';
-    b.innerHTML = `<span style="font-size:90px">🥽</span><b style="font-size:44px">${esc(c.title)}</b><span style="font-size:28px;background:#ffc53d;color:#1a0d00;padding:14px 38px;border-radius:99px;font-weight:800">לחצו בכל מקום כדי להיכנס ל-VR</span>`;
+    b.innerHTML = `<span style="font-size:48px">🥽</span><b style="font-size:28px">${esc(c.title)}</b><span style="font-size:18px;background:#ffc53d;color:#1a0d00;padding:12px 24px;border-radius:12px;font-weight:800">כניסה ל-VR מלא</span>`;
     b.style.cssText = 'position:fixed;inset:0;z-index:9999;display:flex;flex-direction:column;gap:22px;align-items:center;justify-content:center;border:0;color:#fff;cursor:pointer;background:radial-gradient(circle at 50% 45%,rgba(40,30,90,.82),rgba(5,8,20,.95))';
-    b.onclick = async () => { try { RKX.init(); } catch {} try { await go(); b.remove(); } catch (e) { toast('לא הצלחתי להיכנס ל-VR: ' + (e.message || e), true); } };
+    b.onclick = async () => { if(b.disabled)return;b.disabled=true;try { RKX.init(); } catch {} try { await go(); b.remove(); } catch (e) { b.disabled=false;toast('לא הצלחתי להיכנס ל-VR: ' + (e.message || e), true); } };
     document.body.append(b);
     new MutationObserver((_, o) => { if (!document.querySelector('#stage a-scene')) { b.remove(); o.disconnect(); } }).observe($('#stage'), {childList: true}); }
   // הודעה ברורה כשהדפדפן/האפליקציה שבה האתר פתוח לא תומכים במצב VR מלא
