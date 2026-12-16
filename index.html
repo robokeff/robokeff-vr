@@ -5961,7 +5961,22 @@ async function doAction(act){
 // Status of a paired headset. "needs" = probably the app was removed or reinstalled, and the headset must be paired again
 const OLD_APP_UA = /VRKeffQuest/;                 // the old Quest2Keff app (removed Dec 2026)
 const STALE_MS = 3 * 86400000;                    // not seen for 3 days = maybe the app was removed
-const devAppVer = d => { const a = (d.apps || []).find(x => x?.p === LAUNCHER_PKG && x.v); return a ? `<div class="muted" style="font-size:12px" title="גרסת אפליקציית VRKeff במשקפת. מתעדכנת לבד, ומתרעננת בכל פתיחה של VRKeff">📱 VRKeff ${esc(a.v)}</div>` : ''; };
+const reportedLauncher = d => (Array.isArray(d.apps) ? d.apps : []).filter(x => x?.p === LAUNCHER_PKG && x.v).sort((a,b)=>String(b.at||'').localeCompare(String(a.at||'')))[0];
+const devAppVer = d => { const a = reportedLauncher(d); return `<div class="muted" style="font-size:12px">📱 Launcher: ${a ? esc(a.v) : 'טרם דווחה גרסה'}</div>`; };
+function showDeviceDetails(id){
+  const d=st.data.devices.find(x=>x.id===id); if(!d)return;
+  const a=reportedLauncher(d), date=v=>v&&Number.isFinite(new Date(v).getTime())?new Date(v).toLocaleString('he-IL',{timeZone:'Asia/Jerusalem'}):'לא ידוע';
+  modal({title:'פרטי משקפת · '+d.name,body:`<table><tbody>
+  <tr><th>גרסת Launcher שדווחה</th><td>${a?esc(a.v):'טרם דווחה'}</td></tr>
+  <tr><th>מועד דיווח הגרסה</th><td>${esc(date(a?.at))}</td></tr>
+  <tr><th>גרסת אתר במחשב הניהול</th><td>${esc(fmtVer(APP_VERSION))} (לא גרסת המשקפת)</td></tr>
+  <tr><th>גרסת אתר במשקפת</th><td>לא מדווחת כרגע</td></tr>
+  <tr><th>מצב חיבור</th><td>${isOnline(d)?'מחוברת':'לא מחוברת'}</td></tr>
+  <tr><th>חיבור אחרון</th><td>${esc(date(d.last_seen))}</td></tr>
+  <tr><th>מספר סידורי</th><td>${esc(d.serial||'לא ידוע')}</td></tr>
+  <tr><th>סוללה</th><td>${d.battery==null?'לא ידוע':esc(String(d.battery))+'%'}</td></tr>
+  </tbody></table><p class="muted">הגרסה מוצגת לפי הדיווח האחרון מהמשקפת, ולא לפי גרסת ההורדה. לפתיחת דיווח חדש יש לפתוח מחדש את VRKeff במשקפת ולרענן את לוח הניהול. אין צורך בצימוד מחדש.</p>`});
+}
 function devStatus(d){
   if (isOnline(d)) return {needs: false, html: `<span class="dot on"></span>מחוברת`};
   const seen = d.last_seen ? ago(d.last_seen) : '';
@@ -5992,7 +6007,7 @@ function renderDevices(m){
       <div style="margin:6px 0;line-height:1.8">${bad.map(d => `${esc(d.name)} <span class="muted" style="font-size:12px">(${esc(devStatus(d).why)})</span>`).join(' · ')}</div>
       <div class="muted" style="font-size:13px">כשמסירים את האפליקציה או מתקינים אותה מחדש, המשקפת שוכחת את הצימוד. מתקינים את VRKeff (כפתור "📲 התקנה וחיבור משקפת"), לוחצים בשורה שלה "צימוד מחדש", ומקלידים את הקוד החדש במשקפת.</div></div>` : ''; })()}
     ${devs.length ? `<table><thead><tr><th style="width:36px"><input type="checkbox" id="dall" style="width:18px;height:18px;accent-color:var(--brand)" ${devs.length && devs.every(d => st.dsel.has(d.id)) ? 'checked' : ''}></th><th>שם</th><th>מס׳ סידורי</th><th>כיתה</th>${isSuper() ? '<th>בית ספר</th>' : ''}<th>מצב</th><th>PIN מורה</th><th></th></tr></thead><tbody>
-    ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><b>${esc(d.name)}</b>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}${d.session_minutes ? ` <span class="chip" title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.app_guard ? ' <span class="chip" title="נעילת אפליקציות פעילה">🛡️</span>' : ''}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
+    ${devs.map(d => `<tr><td><input type="checkbox" data-ds="${d.id}" ${st.dsel.has(d.id) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--brand)"></td><td><button type="button" class="btn sm" data-details="${d.id}" title="פרטי משקפת וגרסה"><b>${esc(d.name)}</b> · פרטים</button>${d.classroom === 'בדיקה' && /דמה/.test(d.name) ? ' <span class="chip">🧪 דמה</span>' : ''}</td><td dir="ltr" style="text-align:right;font-size:13px">${esc(d.serial || '—')}</td><td>${esc(d.classroom || '')}${d.session_minutes ? ` <span class="chip" title="הגבלת זמן רצוף">⏱ ${d.session_minutes} ד'</span>` : ''}${d.app_guard ? ' <span class="chip" title="נעילת אפליקציות פעילה">🛡️</span>' : ''}</td>${isSuper() ? `<td>${esc(schoolName(d.school_id))}</td>` : ''}
       <td>${!d.device_token ? `<span class="chip brand">קוד צימוד: ${esc(d.pairing_code)}</span>
         <a class="btn sm" href="${playerTestHref(esc(d.pairing_code))}" target="_blank" rel="noopener" style="text-decoration:none;margin-right:6px" title="פותח את נגן המשקפת בלשונית חדשה ומתחבר עם הקוד">▶ בדיקת קוד</a>` : devStatus(d).html + devAppVer(d)}</td>
       <td dir="ltr" style="text-align:right">${esc(d.kiosk_pin)}</td>
@@ -6033,6 +6048,7 @@ function renderDevices(m){
     } catch (e) { toast(e.message, true); }
   };
   $('#add', m).onclick = () => deviceForm();
+  m.querySelectorAll('[data-details]').forEach(b => b.onclick = () => showDeviceDetails(b.dataset.details));
   m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => deviceForm(st.data.devices.find(d => d.id === b.dataset.edit)));
   m.querySelectorAll('[data-pair]').forEach(b => b.onclick = async () => {
     if (!await confirmBox('המשקפת הנוכחית תנותק ותצטרך קוד חדש. להמשיך?')) return;
