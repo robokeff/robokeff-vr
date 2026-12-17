@@ -4208,7 +4208,10 @@ function registerWorldMove(){
     clickable(root, on){ root.querySelectorAll('[data-k]').forEach(b => b.classList.toggle('clickable', on)); },
     fx(){ try { RKX.fx('select'); } catch {} },
     press(h){
-      if (h.down || !h.on) return; h.down = true; h.t0 = performance.now();
+      if (h.down || !h.on) return;
+      // צביטה ביד שמאל כשכף היד פונה לפנים היא המחווה של Meta (כפתור התפריט של המערכת): לא תופסים אותה (17.12)
+      if (h.side === 'left' && this.palmFacing) return;
+      h.down = true; h.t0 = performance.now();
       const xr = this.el.sceneEl.components['rk-xr'], p = this.pinchWorld(h, this.v[0]);
       // ג'ויסטיק פנימי: צביטה על הכדור
       if (this.stick.object3D.visible && this.knob.object3D.getWorldPosition(this.v[1]).distanceTo(p) < 0.07) { h.mode = 'stick'; this.dragging = {hand: h, t0: performance.now(), max: 0}; this.fx(); return; }
@@ -4269,13 +4272,16 @@ function registerWorldMove(){
       const h = this.H.left, g = this.palm, cam = this.el.sceneEl.camera?.el?.object3D; let show = false;
       if (h?.on && !h.down && cam && performance.now() > (this.palmHideUntil || 0)) {
         const w = this.joint(h, 0, this.v[0]), a = this.joint(h, 6, this.v[1]), b = this.joint(h, 21, this.v[2]), c = this.joint(h, 11, this.v[3]).add(w).multiplyScalar(0.5);
-        a.sub(w); b.sub(w); const n = a.cross(b).normalize(), toHead = this.v[4].subVectors(cam.position, c); const dist = toHead.length(); toHead.normalize();
-        // כף היד (או גב היד) פונה לפנים, והיד קרובה: מראים את התפריט
+        a.sub(w); b.sub(w); const side = this.v[5].copy(b).sub(a); side.y = 0; if (side.lengthSq() < 1e-6) side.set(-1, 0, 0); side.normalize();
+        const n = a.cross(b).normalize(), toHead = this.v[4].subVectors(cam.position, c); const dist = toHead.length(); toHead.normalize();
+        // כף היד (או גב היד) פונה לפנים, והיד קרובה: מראים את התפריט.
+        // 17.12 (בקשת ברוך): התפריט בצד הזרת ומעל, ולא על כף היד, כדי שלא יסתיר את כפתור המערכת של Meta שמופיע ליד האגודל
         if (Math.abs(n.dot(toHead)) > 0.72 && dist < 0.7) { show = true;
-          g.object3D.position.copy(c).addScaledVector(toHead, 0.06); g.object3D.position.y += 0.11;
+          g.object3D.position.copy(c).addScaledVector(toHead, 0.05).addScaledVector(side, 0.13); g.object3D.position.y += 0.1;
           this.m.lookAt(cam.position, g.object3D.position, this.UP); g.object3D.quaternion.setFromRotationMatrix(this.m); }
       }
       // רגע קטן לפני שמופיע, כדי שלא יהבהב כשהיד רק עוברת
+      this.palmFacing = show;
       if (!show) this.palmSince = 0; else if (!g.object3D.visible) { this.palmSince = this.palmSince || t; if (t - this.palmSince < 220) show = false; }
       if (show !== g.object3D.visible) { g.object3D.visible = show; this.clickable(g, show); }
     },
