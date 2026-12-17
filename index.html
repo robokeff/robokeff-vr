@@ -6819,6 +6819,96 @@ async function startDevice(){
     const old = campus; campus = null;
     if(old){ old.dispose?.(); old.cleanup?.(); old.overlay?.remove(); }
   }
+  // Campus resources use local assets and shared primitives, including offline visits.
+  function campusIndex(content, selectedGrade='', selectedSubject=''){
+    const tags=value=>[...new Set((Array.isArray(value)?value:[value]).map(v=>String(v??'').trim()).filter(Boolean))];
+    const all=content.filter(c=>Object.hasOwn(TYPES,c.type));
+    const classes=c=>tags(c.world?.grades ?? c.grades);
+    const topics=c=>{
+      const names=tags([c.category,...tags(c.world?.subjects),...tags(c.subjects)]);
+      return names.length?names:['כללי'];
+    };
+    const keys=(items,fn)=>tags(items.flatMap(fn)).sort((a,b)=>a.localeCompare(b,'he',{numeric:true}));
+    const grades=keys(all,classes), grade=grades.includes(selectedGrade)?selectedGrade:'';
+    const byGrade=all.filter(c=>!grade||classes(c).includes(grade));
+    const subjects=keys(byGrade,topics), subject=subjects.includes(selectedSubject)?selectedSubject:'';
+    const worlds=byGrade.filter(c=>!subject||topics(c).includes(subject));
+    return {all,grades,grade,byGrade,subjects,subject,worlds,topics,classes};
+  }
+
+  function campusAtrium(){
+    const radial=(count,fn)=>Array.from({length:count},(_,i)=>'<a-entity rotation="0 '+i*360/count+' 0">'+fn(i)+'</a-entity>').join('');
+    return `<a-sky color="#10274d"></a-sky>
+      <a-light type="ambient" intensity=".85"></a-light><a-light type="directional" position="-3 6 4" intensity="1.1"></a-light>
+      <a-plane width="19" height="19" segments-width="32" segments-height="32" rotation="-90 0 0" position="0 -.02 0" material="shader:flat;color:#142d4c"></a-plane>
+      ${[1.65,1.73,4.6,6.6].map((r,i)=>`<a-ring rotation="-90 0 0" radius-inner="${r}" radius-outer="${r+.025}" material="shader:flat;color:${i===1?'#ffc773':'#39b4d4'}"></a-ring>`).join('')}
+      ${radial(12,i=>`<a-cylinder position="0 2.6 -6.7" radius=".12" height="5.2" color="#275178"></a-cylinder>
+        <a-cylinder position="0 2.6 -6.57" radius=".023" height="5.2" material="shader:flat;color:#69eee8"></a-cylinder>
+        <a-box rotation="0 15 0" position="-1.76 .28 -6.58" width="3.44" height=".56" depth=".18" color="#32628c"></a-box>
+        <a-cone position="0 0 -12" radius-bottom="4.2" radius-top=".02" height="${3+(i*7)%6}" segments-radial="5" color="${i%2?'#375282':'#263965'}"></a-cone>`)}
+      <a-torus position="0 5.15 0" rotation="90 0 0" radius="6.7" radius-tubular=".13" color="#48bbdf"></a-torus>
+      ${radial(32,i=>`<a-sphere radius="${.025+i%4*.014}" segments-height="5" segments-width="6" position="0 ${2+(i*17)%9} -11" material="shader:flat;color:#ffedc2"></a-sphere>`)}
+      <a-entity position="-3.95 3.1 -5"><a-sphere radius=".56" color="#ff9760"></a-sphere><a-torus radius=".81" radius-tubular=".045" scale="1 .38 1" rotation="25 0 24" color="#ffe692"></a-torus></a-entity>`;
+  }
+
+  // One texture per tile. The illustration stays visible if a remote thumbnail fails.
+  function campusArtwork(parent,item,theme,symbol){
+    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=250;
+    const g=canvas.getContext('2d');
+    const [top,horizon,far,near]=[
+      ['#064065','#51e5ce','#196581','#083458'],['#382678','#fb9bdc','#74499c','#321855'],
+      ['#9c3657','#ffbc58','#c25341','#611d44'],['#123688','#79dcfa','#5164b6','#203575'],
+      ['#482863','#f88a9b','#983963','#501e4d'],['#125161','#bfe67b','#249e87','#095468']
+    ][theme];
+    const gradient=g.createLinearGradient(0,0,0,225);
+    gradient.addColorStop(0,top);gradient.addColorStop(1,horizon);
+    g.fillStyle=gradient;g.fillRect(0,0,640,250);
+    for(let j=1;j<=28;j++){
+      g.fillStyle='#ffffff99';g.fillRect(j*137%630,j*j*37%140,2+j%3,2+j%3);
+    }
+    g.fillStyle='#fff1ae';g.beginPath();g.arc(472,108,58,0,2*Math.PI);g.fill();
+    for(const [h,c,offset] of [[148,far,0],[201,near,43]]){
+      g.fillStyle=c;g.beginPath();g.moveTo(0,250);
+      for(let j=0;j<=12;j++)g.lineTo(j*60,h-((j*53+offset+theme*9)%93));
+      g.lineTo(640,250);g.fill();
+    }
+    g.font='bold 100px Rubik, Arial, sans-serif';g.textAlign='center';g.textBaseline='middle';
+    g.fillStyle='white';g.fillText(symbol,164,108,224);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.67,.655),new THREE.MeshBasicMaterial({map:texture,toneMapped:false}));
+    mesh.position.set(0,.138,.043);parent.setObject3D('illustration',mesh);
+    const sources=item?[...new Set([imgOf(item),item.thumbnail])].filter(Boolean):[];
+    if(!sources.length)return;
+    const image=new Image();image.crossOrigin='anonymous';
+    image.onerror=()=>{if(parent.isConnected&&sources.length)image.src=sources.shift()};
+    image.onload=()=>{
+      if(!parent.isConnected||!image.naturalWidth||!image.naturalHeight)return;
+      const scale=Math.max(640/image.naturalWidth,250/image.naturalHeight);
+      const w=image.naturalWidth*scale,h=image.naturalHeight*scale;
+      g.drawImage(image,(640-w)/2,(250-h)/2,w,h);texture.needsUpdate=true;
+    };
+    image.src=sources.shift();
+  }
+
+  function campusModel(i){
+    const gold='#ffb547', ice='#adf9ff';
+    const ring=(rotation,color)=>`<a-torus radius=".38" rotation="${rotation}" radius-tubular=".021" color="${color}"></a-torus>`;
+    const body=[
+      `<a-box width=".81" height=".46" depth=".42" color="#fff2cb"></a-box>
+       <a-cone segments-radial="4" radius-bottom=".71" radius-top="0" height=".32" position="0 .38 0" rotation="0 45 0" color="#ff6c53"></a-cone>
+       <a-box width=".17" height=".3" depth=".03" position="0 -.08 .22" color="#146681"></a-box>
+       ${[-.25,.25].map(x=>`<a-box width=".16" height=".16" depth=".03" position="${x} .04 .22" color="#19b5cf"></a-box>`).join('')}`,
+      `<a-sphere radius=".15" color="${gold}"></a-sphere>${ring('0 60 0',ice)}${ring('60 0 0',ice)}${ring('35 -40 0',ice)}
+       <a-sphere position=".38 0 0" radius=".065" color="#ff756c"></a-sphere>`,
+      `<a-cylinder height=".55" radius=".19" color="#ecfbff"></a-cylinder>
+       <a-cone position="0 .42 0" height=".3" radius-bottom=".19" radius-top=".01" color="#ff6c53"></a-cone>
+       <a-sphere position="0 .08 .17" radius=".095" color="#165990"></a-sphere>
+       <a-cone position="0 -.38 0" height=".28" radius-bottom="0" radius-top=".13" color="${gold}"></a-cone>
+       ${[-1,1].map(d=>`<a-box position="${d*.18} -.19 0" rotation="0 0 ${d*25}" width=".15" height=".29" depth=".06" color="#ff705f"></a-box>`).join('')}`
+    ][i];
+    return `<a-entity position="0 .15 .1" rotation="10 -18 ${i===2?-24:0}">${body}</a-entity>`;
+  }
+
   async function startCampus(){
     if (campus || isLocked() || onBreak() || !P.content.length) return;
     if(window.RoboKeffNative?.openBrowser && !navigator.xr) return openInBrowser({id:'__campus'});
@@ -6834,7 +6924,7 @@ async function startDevice(){
       <a-plane class="rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
       <a-ring id="rkReticle" rotation="-90 0 0" radius-inner=".18" radius-outer=".26" visible="false"></a-ring>
       <a-entity id="rkRig" rk-move><a-entity id="campusTools"></a-entity>
-      <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0">
+      <a-entity camera="near:0.055;far:1000" look-controls="reverseMouseDrag: true" position="0 1.6 0">
         <a-sphere id="rkFade" radius="0.25" material="color:#000; side:back; opacity:0; transparent:true; depthTest:false; shader:flat" render-order="999"></a-sphere>
         <a-ring id="rkGaze" position="0 0 -1.4" radius-inner="0.012" radius-outer="0.022" visible="false" material="shader:flat; color:#ffffff; depthTest:false; transparent:true; opacity:0.9" render-order="998"></a-ring></a-entity>
       <a-entity laser-controls="hand: right" raycaster="objects: .clickable; far: 20"></a-entity>
@@ -6845,18 +6935,26 @@ async function startDevice(){
       await new Promise(ok=>sc.hasLoaded?ok():sc.addEventListener('loaded',ok,{once:true}));
       if(campus!==state)return;
       let grade='',subject='',mode='home',page=0,revision=0,leaving=false;
-      const camera=rig.querySelector('[camera]'), nav=document.createElement('a-entity');set.append(nav);
+      const camera=rig.querySelector('[camera]');
+      let trail=[], pending='home';
       let anchor=null, roomReady=false, roomNote='', opening=false;
       const builtins={'builtin:solar':SOLAR,'builtin:heart':HEART,'builtin:digestion':DIGEST,'builtin:robot-parts':PARTS};
       const supported=c=>c.type==='world' && c.world?.layout!=='code' && c.world?.items?.length || c.type==='webxr' && Object.hasOwn(builtins,c.url);
       const available=()=>P.content.filter(supported);
       function roomStatus(){const session=sc.xrSession||sc.renderer?.xr?.getSession?.();const space=sc.renderer?.xr?.getReferenceSpace?.();return {active:!!session,bounds:space?.boundsGeometry?.length||0};}
-      function confirmRoom(){roomReady=true;P.roomConfirmed=true;mode='home';page=0;menu();}
+      function confirmRoom(){roomReady=true;P.roomConfirmed=true;mode=pending;page=0;menu();}
       function openWorld(c){if(opening||leaving)return;if(!roomReady){mode='room';menu();return;} opening=true;return externalVisit(c);}
-      state.cleanup=()=>nav.remove();
+      const art=[];
+      function releaseArt(){
+        for(const mesh of art.splice(0)){
+          mesh.material.map.dispose();mesh.material.dispose();mesh.geometry.dispose();
+        }
+      }
+      state.cleanup=releaseArt;
       const clear=()=>{
+        releaseArt();
         revision++; state.dispose?.(); state.dispose=null; RKX.stop();
-        const xr=sc.components['rk-xr'];if(xr?.held)xr.drop(xr.held.hand); set.replaceChildren(); tools.replaceChildren(); nav.replaceChildren(); sc.removeAttribute('fog');
+        const xr=sc.components['rk-xr'];if(xr?.held)xr.drop(xr.held.hand); set.replaceChildren(); tools.replaceChildren(); sc.removeAttribute('fog');
         const move=rig.components['rk-move']; if(move){move.stick={x:0,y:0};move.keys={};move.pause();}
         rig.object3D.position.set(0,0,0);rig.object3D.rotation.set(0,0,0);
         sc.querySelector('.rk-floor').classList.remove('clickable');
@@ -6895,25 +6993,27 @@ async function startDevice(){
         if(campus!==state)return;
         if(isLocked()||onBreak())return goHome();
         clear();P.current=null;header();
-        const all=P.content.filter(c=>['world','webxr','image360','video360'].includes(c.type)), grades=[...new Set(all.flatMap(c=>c.world?.grades||[]))].sort((a,b)=>a.localeCompare(b,'he'));
-        if(!grades.includes(grade))grade='';
-        const byGrade=all.filter(c=>!grade||c.world?.grades?.includes(grade));
-        const subjects=[...new Set(byGrade.flatMap(c=>[subjOf(c),...(c.world?.subjects||[])]))];
-        if(!subjects.includes(subject))subject='';
-        const worlds=byGrade.filter(c=>!subject||subjOf(c)===subject||c.world?.subjects?.includes(subject));
+        const index=campusIndex(P.content,grade,subject);
+        ({grade,subject}=index);
+        const {all,grades,subjects,byGrade,worlds,topics,classes}=index;
         const go=m=>{mode=m;page=0;menu()};
-        const rows=mode==='grades'?['',...grades].map(g=>[g?'כיתה '+g:'כל הכיתות',()=>{grade=g;subject='';go('subjects')}]):
-          mode==='subjects'?['',...subjects].map(k=>[k?sIc(k)+' '+k:'כל המקצועות',()=>{subject=k;go('worlds')}]):
-          mode==='worlds'?worlds.map(c=>[(c.world?.icon||sIc(subjOf(c)))+' '+c.title,()=>openWorld(c)]):
-          mode==='room'?[['אישור · אזור פנוי ובטוח',confirmRoom],['הוראות הגדרת גבולות',()=>{roomNote='לחצו על כפתור Meta בשלט הימני, פתחו הגדרות מהירות ובחרו גבולות.|הגדירו שטח בטוח במערכת Quest וחזרו לדפדפן.|האתר אינו יכול לפתוח את הגדרות המערכת בעצמו.';menu()}],['חזרה',()=>go('home')]]:
-          [['כיתות',()=>roomReady?go('grades'):go('room')],['מקצועות',()=>roomReady?go('subjects'):go('room')],['כל העולמות',()=>{grade=subject='';go(roomReady?'worlds':'room')}],['הגדרת אזור החדר',()=>go('room')]];
+        const root=m=>{
+          grade=subject='';trail=[];
+          pending=m;
+          go(roomReady?m:'room');
+        };
+        const back=()=>{
+          const last=trail.pop();
+          if(!last)return root('home');
+          ({mode,page,grade,subject}=last);menu();
+        };
+        const rows=mode==='grades'?[['כל הכיתות',()=>root('subjects'),all],...grades.map(g=>['כיתה '+g,()=>{trail.push({mode,page,grade,subject});grade=g;subject='';go('subjects')},all.filter(c=>classes(c).includes(g))])]:
+          mode==='subjects'?subjects.map(k=>[sIc(k)+' '+k,()=>{trail.push({mode,page,grade,subject});subject=k;go('worlds')},byGrade.filter(c=>topics(c).includes(k))]):
+          mode==='worlds'?worlds.map(c=>[(c.world?.icon||sIc(subjOf(c)))+' '+c.title,()=>openWorld(c),[c]]):
+          mode==='room'?[['אישור · אזור פנוי ובטוח',confirmRoom],['הוראות הגדרת גבולות',()=>{roomNote='לחצו על כפתור Meta בשלט הימני ופתחו הגדרות מהירות וגבולות.|הגדירו שטח בטוח במערכת Quest וחזרו לדפדפן.';menu()}],['חזרה',()=>go('home')]]:
+          [['לפי כיתה',()=>root('grades'),grades],['כל המקצועות',()=>root('subjects'),subjects],['כל העולמות',()=>root('worlds'),all]];
         const pages=Math.max(1,Math.ceil(rows.length/6));page=Math.max(0,Math.min(page,pages-1));
-        set.innerHTML=`<a-sky color="#9adbf5"></a-sky><a-plane width="13" height="13" rotation="-90 0 0" position="0 -.025 0" color="#c2ac92"></a-plane>
-        <a-light type="ambient" intensity="1.3"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
-        <a-ring radius-inner="1.9" radius-outer="2" rotation="-90 0 0" color="#238d98"></a-ring>
-        <a-torus position="0 4 0" rotation="90 0 0" radius="4.9" radius-tubular=".25" color="#18637b"></a-torus>
-        ${Array.from({length:16},(_,i)=>`<a-entity rotation="0 ${i*22.5} 0"><a-cylinder position="0 2 -5" height="4" radius=".14" color="#fff8e6"></a-cylinder><a-box width="2" height="1" depth=".14" position="0 .5 -5.1" color="#45959e"></a-box><a-sphere position="0 -.25 -8" radius="2.2" color="${i%2?'#549b83':'#78b798'}"></a-sphere></a-entity>`).join('')}
-        <a-sphere position="0 3.65 -3.8" radius=".32" color="#1484bd" animation="property:rotation;to:0 360 0;loop:true;dur:30000;easing:linear"><a-torus radius=".43" radius-tubular=".028" rotation="65 0 20" color="#ffce58"></a-torus></a-sphere>`;
+        set.innerHTML=campusAtrium();
         // A spacious gallery anchored to the visitor's current viewing direction.
         const gallery=document.createElement('a-entity');
         const pos=new THREE.Vector3(), direction=new THREE.Vector3();camera.object3D.getWorldPosition(pos);camera.object3D.getWorldDirection(direction);
@@ -6923,53 +7023,57 @@ async function startDevice(){
         if(!anchor)anchor={x:pos.x,z:pos.z,yaw:Math.atan2(-direction.x,-direction.z)*180/Math.PI};
         gallery.setAttribute('position',{x:anchor.x,y:0,z:anchor.z});gallery.setAttribute('rotation',{x:0,y:anchor.yaw,z:0});set.append(gallery);
         gallery.setAttribute('scale','0.72 0.72 0.72');gallery.setAttribute('position',{x:anchor.x,y:0.45,z:anchor.z});
-        const backdrop=document.createElement('a-plane');backdrop.setAttribute('position','0 1.75 -4.62');backdrop.setAttribute('width',5.95);backdrop.setAttribute('height',3.45);backdrop.setAttribute('material',{shader:'flat',color:'#071525',opacity:1,side:'double'});gallery.append(backdrop);
-        const representative=list=>list.filter(c=>c.thumbnail).slice(0,3);
-        const artFor=(index)=>{
-          if(mode==='worlds')return [worlds[index]].filter(c=>c&&imgOf(c));
-          if(mode==='subjects'){const k=['',...subjects][index];return k?representative(byGrade.filter(c=>subjOf(c)===k)):[];}
-          if(mode==='grades')return []; // grade cards are explicitly labeled, not illustrated by arbitrary subject photos
-          return [];
-        };
         function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=gallery){
           const n=document.createElement('a-entity');n.setAttribute('position',{x,y,z});
-          n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:Math.min(90,Math.floor(520*h/w)),bg:color,border:'#81c8ee'});
-          if(action){n.classList.add('clickable');n.addEventListener('click',()=>{if(n.isConnected&&campus===state)action()});n.setAttribute('animation__focus','property:scale;to:1.045 1.045 1;startEvents:mouseenter;dur:130');n.setAttribute('animation__blur','property:scale;to:1 1 1;startEvents:mouseleave;dur:130')}
+          n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:Math.min(138,Math.floor(590*h/w)),bg:color,border:'#81c8ee'});
+          if(action){n.dataset.title=label;n.classList.add('clickable');n.addEventListener('click',()=>{if(n.isConnected&&campus===state)action()});n.setAttribute('animation__focus','property:scale;to:1.045 1.045 1;startEvents:mouseenter;dur:130');n.setAttribute('animation__blur','property:scale;to:1 1 1;startEvents:mouseleave;dur:130')}
           parent.append(n);return n;
         }
-        function photo(c,x,y,w,h,parent){
-          const url=imgOf(c);if(!url)return;
-          const panel=document.createElement('a-plane');panel.setAttribute('position',{x,y,z:.035});panel.setAttribute('width',w);panel.setAttribute('height',h);
-          panel.setAttribute('material',{shader:'flat',color:'#ffffff',src:url,side:'double'});
-          panel.addEventListener('materialtextureerror',()=>{if(c.thumbnail&&url!==c.thumbnail)panel.setAttribute('material','src',c.thumbnail);else panel.setAttribute('visible',false)},{once:true});
-          parent.append(panel);
+        const home=mode==='home', room=mode==='room', large=home||room;
+        const title=home?(P.school?.name||'בית הספר שלי')+'  ·  VRKeff':({grades:'בחירת כיתה',subjects:'היכלי המקצועות',worlds:'גלריית העולמות',room:'מרחב בטוח'})[mode];
+        sign(title,0,3.48,4.7,.42,null,'#0b2546');
+        const info=[grade?'כיתה '+grade:'כל הכיתות',subject||'כל המקצועות',worlds.length+' תכנים'].join('  ·  ');
+        if(room)sign(roomNote||'פנו מכשולים ובדקו את גבולות Quest לפני הכניסה.|אישור זה אינו מחליף את הגנת הגבולות של המשקפת.',0,2.88,5.4,.61,null,'#174366');
+        else sign(note||info,0,3,4.35,.32,null,'#124469');
+        if(!large){
+          if(page>0)sign('→ הקודם',2.1,2.58,1.21,.32,()=>{page--;menu()});
+          if(page+1<pages)sign('הבא ←',-2.1,2.58,1.21,.32,()=>{page++;menu()});
+          sign('עמוד '+(page+1)+' מתוך '+pages,0,2.58,1.66,.3,null,'#1c3860');
         }
-        sign(mode==='home'?(P.school?.name||'בית הספר שלי')+' · VRKeff':({grades:'בחירת כיתה',subjects:'בחירת מקצוע',worlds:'בחירת עולם',room:'הגדרת אזור החדר'})[mode],0,3.12,4.8,.43);
-        sign(note||(mode==='room'?'בדקו את גבולות Quest ואת השטח הפנוי לפני תחילת הפעילות':[grade?'כיתה '+grade:'כל הכיתות',subject||'כל המקצועות',worlds.length+' תכנים בלובי'].join('  ·  ')),0,2.66,4.5,.28,null,'#175974');
-        if(mode==='room')sign(roomNote||'פנו מכשולים. בכפתור Meta פתחו הגדרות מהירות ואז גבולות.|בחרו גבול נייח או בקנה מידה של חדר לפי השטח.|VRKeff אינו מחליף את הגנת הגבולות של Quest.',0,3.7,5.2,.65,null,'#19475e');
-        rows.slice(page*6,page*6+6).forEach(([label,fn],i)=>{
-          const x=(1-i%3)*1.82,y=1.97-Math.floor(i/3)*1.16,color=['#075985','#5b3898','#9a4a22'][i%3],z=-4.5;
-          const frame=document.createElement('a-entity');frame.setAttribute('position',{x,y,z});gallery.append(frame);
-          const bg=document.createElement('a-box');bg.setAttribute('width',1.72);bg.setAttribute('height',1.09);bg.setAttribute('depth',.055);bg.setAttribute('material',{color,metalness:.12,roughness:.4});frame.append(bg);
-          const arts=mode==='room'?[]:artFor(page*6+i);const images=mode==='worlds'?arts.slice(0,1):arts;
-          images.forEach((c,j)=>{const w=1.6/images.length;photo(c,(j-(images.length-1)/2)*w,.15,w-.025,.66,frame)});
-          if(!images.length){const k=mode==='subjects'?['',...subjects][page*6+i]:'';const g=mode==='grades'?['',...grades][page*6+i]:'';const visual=mode==='grades'?(g?'כיתה '+g:'כל הכיתות'):mode==='subjects'?(k?sIc(k)+' '+k:'כל המקצועות'):label.split('|')[0];sign(visual,0,.13,1.59,.55,null,k?sCol(k):color,.04,frame);}
-          sign(label.split('|')[0],0,-.38,1.61,.28,null,'#102643',.065,frame);
-          const hit=document.createElement('a-plane');hit.setAttribute('position','0 0 .09');hit.setAttribute('width',1.72);hit.setAttribute('height',1.09);hit.setAttribute('material',{opacity:0.01,transparent:true,depthWrite:false,side:'double'});hit.classList.add('clickable');hit.addEventListener('click',e=>{e.stopPropagation();if(hit.isConnected&&campus===state&&!leaving)fn()});frame.append(hit);
-          hit.addEventListener('mouseenter',()=>frame.setAttribute('scale','1.04 1.04 1.04'));hit.addEventListener('mouseleave',()=>frame.setAttribute('scale','1 1 1'));
+        const themes=['#126976','#51439a','#a34d31','#1c558b','#84467d','#226751'];
+
+        rows.slice(page*6,page*6+6).forEach(([label,fn,items],i)=>{
+          const x=(1-i%3)*1.87, y=large?1.56:1.84-Math.floor(i/3)*1.12;
+          const height=large?1.65:1.02, color=themes[i];
+          const frame=document.createElement('a-entity');frame.setAttribute('position',{x,y,z:-4.5});gallery.append(frame);
+          const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+          if(!reduced)frame.setAttribute('animation__enter','property:scale;from:.94 .94 .94;to:1 1 1;dur:230;easing:easeOutCubic');
+          frame.innerHTML=`<a-box width="1.75" height="${height}" depth=".06" material="shader:flat;color:${color}"></a-box>
+            <a-box width="1.69" height=".025" depth=".04" position="0 ${height/2-.025} .035" material="shader:flat;color:#83f4ec"></a-box>
+            ${home?campusModel(i):''}`;
+          if(home)sign(items.length+' '+['כיתות','מקצועות','תכנים'][i],0,-.4,1.28,.2,null,color,.06,frame);
+          else if(room)sign(['✓','ⓘ','↩'][i],0,.14,1.4,.86,null,color,.05,frame);
+          else {
+            const c=items.find(imgOf);
+            const symbol=mode==='grades'?(grades[page*6+i-1]||'✦'):mode==='subjects'?sIc(subjects[page*6+i]):TYPES[items[0].type].ic;
+            campusArtwork(frame,c,i,symbol);
+            art.push(frame.getObject3D('illustration'));
+            const badge=mode==='worlds'?TYPES[items[0].type].he:items.length+' תכנים';
+            sign(badge,.34,-.087,.94,.19,null,'#09243e',.06,frame);
+          }
+          sign(label.replaceAll('|',' '),0,-height/2+.16,1.68,.28,null,'#0b213d',.07,frame);
+          const hit=document.createElement('a-plane');
+          hit.setAttribute('position','0 0 .1');hit.setAttribute('width',1.75);hit.setAttribute('height',height);
+          hit.setAttribute('material',{opacity:0,transparent:true,depthWrite:false,side:'double'});
+          hit.classList.add('clickable');hit.dataset.title=label;
+          hit.addEventListener('click',e=>{e.stopPropagation();if(hit.isConnected&&campus===state&&!leaving)fn()});frame.append(hit);
+          hit.addEventListener('mouseenter',()=>frame.setAttribute('scale','1.035 1.035 1.035'));hit.addEventListener('mouseleave',()=>frame.setAttribute('scale','1 1 1'));
         });
-        if(!rows.length)sign('אין עולמות זמינים בבחירה זו',0,1.45,3.2,.38);
-        if(pages>1){
-          if(page>0)sign('הקודם',1.65,2.43,.95,.25,()=>{page--;menu()});
-          if(page+1<pages)sign('הבא',-1.65,2.43,.95,.25,()=>{page++;menu()});
-          sign((page+1)+' / '+pages,0,2.43,.7,.2);
-        }
-        // Fixed world-space navigation: never attached to the camera or head.
-        sign('⌂ לובי',1.5,.28,.93,.3,()=>go('home'),'#193555',-4.1);
-        sign('חזרה',.5,.28,.93,.3,()=>go(mode==='worlds'?'subjects':mode==='subjects'?'grades':'home'),'#19516f',-4.1);
-        sign('מרכז תפריט',-.5,.28,.93,.3,()=>{anchor=null;menu()},'#175974',-4.1);
-        sign('יציאה',-1.5,.28,.93,.3,()=>goHome(),'#7f1d1d',-4.1);
-        if(pages>1){/* pagination remains anchored with the gallery */}
+        if(!rows.length)sign('אין תכנים בסינון הנוכחי',0,1.45,3.2,.38);
+        if(home)sign('הגדרת אזור החדר',0,.46,2.12,.32,()=>{pending='home';go('room')},'#19516f');
+        const controls=home||room?[]:[['⌂ לובי',()=>root('home')],['חזרה',back],['כל המקצועות',()=>root('subjects')],['כל העולמות',()=>root('worlds')]];
+        controls.push(['מרכז תפריט',()=>{anchor=null;menu()}],['יציאה',()=>goHome()]);
+        controls.forEach(([name,fn],i)=>sign(name,((controls.length-1)/2-i)*.94,.005,.89,.29,fn,name==='יציאה'?'#8b354f':'#175478'));
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
         sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
       }
