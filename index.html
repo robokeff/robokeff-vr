@@ -8140,6 +8140,7 @@ async function startDevice(){
     if (c) open(c, false);   // נפתח מהתוכנה: הדפדפן דורש לחיצה אחת, ולכן כל המסך הופך לכפתור כניסה ל-VR
   }
   setInterval(tick, SYNC_MS);
+  window.rkTick = () => tick(); // משגר 1.28: כשהוא מעיר את האפליקציה בגלל פקודה ממתינה, מבצעים אותה מיד
   setInterval(timeTick, 1000);
 }
 
