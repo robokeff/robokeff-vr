@@ -34,6 +34,7 @@ object FgReporter {
         th = HandlerThread("rk-fg").also { it.start() }
         h = Handler(th!!.looper)
         startCastLoop(app)
+        startPendingLoop(app)
         h!!.post(object : Runnable {
             override fun run() {
                 try { tick(app) } catch (e: Exception) { Log.w(TAG, "tick", e) }
@@ -85,6 +86,36 @@ object FgReporter {
                     }
                 } catch (e: Exception) { Log.w(TAG, "cast loop", e) }
                 h?.postDelayed(this, 4_000L)
+            }
+        })
+    }
+
+    // ---------- פקודות מהמורה כשהמשקפת במסך הבית ----------
+    private var pendingLoop = false
+    @Volatile private var lastWake = 0L
+    /** כל 8 שניות: אם מורה שלח פקודה (פתיחת עולם, נעילה, הודעה) ו-VRKeff לא פתוח, פותחים את VRKeff שיבצע אותה.
+     *  בדפדפן של Meta הדף של VRKeff כבר מבצע פקודות בעצמו, אז שם לא מעירים. אם השרת ישן (בלי vr_device_pending) פשוט לא קורה כלום. */
+    private fun startPendingLoop(ctx: Context) {
+        if (pendingLoop) return; pendingLoop = true
+        h?.post(object : Runnable {
+            override fun run() {
+                try {
+                    val now = System.currentTimeMillis()
+                    if (now - lastWake > 45_000L && rpc("vr_device_pending", JSONObject().put("p_token", token))?.trim() == "true") {
+                        val fg = foreground(ctx)
+                        if (fg != ctx.packageName && fg != "com.oculus.browser") {
+                            lastWake = now
+                            Log.i(TAG, "pending command, waking VRKeff (fg=$fg)")
+                            val i = Intent(ctx, MainActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                                .putExtra("rk_pending", true)
+                            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                                try { ctx.startActivity(i) } catch (e: Exception) { Log.w(TAG, "wake failed", e) }
+                            }
+                        }
+                    }
+                } catch (e: Exception) { Log.w(TAG, "pending loop", e) }
+                h?.postDelayed(this, 8_000L)
             }
         })
     }

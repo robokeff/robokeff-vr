@@ -73,3 +73,19 @@ jobs:
           prerelease: true
           body: "Test only: screen sharing to the live control. Install on one headset."
           files: launcher/VRKeff-cast-test.apk
+
+      # Next launcher version, waiting for Baruch's approval: separate release, headsets never update to it by themselves.
+      - name: Next version file name
+        if: github.ref == 'refs/heads/launcher-next'
+        run: cp RoboKeffLauncher.apk VRKeff-next.apk
+
+      - name: Publish to release "launcher-next"
+        if: github.ref == 'refs/heads/launcher-next'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher-next
+          target_commitish: ${{ github.sha }}
+          name: "VRKeff next 1.${{ github.run_number }}"
+          prerelease: true
+          body: "Waiting for approval. Not sent to headsets. Merging launcher-next to main publishes it to launcher-latest."
+          files: launcher/VRKeff-next.apk
