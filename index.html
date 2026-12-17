@@ -467,6 +467,10 @@ const beeContent={id:'78700000-0000-4000-8000-000000000787',type:'webxr',url:'bu
 const BUILTIN_GRADES={'builtin:solar':['ה','ו'],'builtin:heart':['ה','ו'],'builtin:digestion':['ה','ו'],'builtin:robot-parts':['ה','ו','ז','ח'],
   'builtin:geometry':['ו','ז','ח'],'builtin:art-studio':['א','ב','ג','ד','ה','ו'],'builtin:ride-safe':['ב','ג','ד','ה','ו'],'builtin:bee787':['ה','ו','ז','ח']};
 const gradesOf=c=>c?.world?.grades?.length?c.world.grades:(BUILTIN_GRADES[c?.url]||[]);
+// המשך מאיפה שעצרתי: העולמות האחרונים שנפתחו במשקפת הזו (נשמר במשקפת, עד 6)
+const RECENT_KEY='rk_recent_worlds';
+function recentIds(){try{const a=JSON.parse(localStorage.getItem(RECENT_KEY)||'[]');return Array.isArray(a)?a.filter(x=>typeof x==='string'):[]}catch{return[]}}
+function rememberWorld(id){try{localStorage.setItem(RECENT_KEY,JSON.stringify([id,...recentIds().filter(x=>x!==id)].slice(0,6)))}catch{}}
 // תוכן בלי כיתות בכלל מופיע בכל הכיתות, כדי ששום עולם לא ייעלם
 const inGradeOf=(c,g)=>!g||!gradesOf(c).length||gradesOf(c).includes(g);
 // The public demo has no database foreign key until assigned through permissions.
@@ -7088,7 +7092,7 @@ async function startDevice(){
         const c=P.content.find(item=>item.id===id);
         if(!c||opening||isLocked()||onBreak())return;
         if(!roomReady){anchor=null;history.push(locationState());pending=c.id;mode='room';page=0;menu();return;}
-        opening=true;
+        opening=true;rememberWorld(c.id);
         if(c.url==='builtin:bee787')return startBee(c);
         visit(c);
       }
@@ -7269,6 +7273,8 @@ async function startDevice(){
         const subjects=[...new Set(byGrade.flatMap(subjectsOf))];
         if(!subjects.includes(subject))subject='';
         const worlds=query?all.filter(c=>matchesQuery(c,query)):byGrade.filter(c=>!subject||subjectsOf(c).includes(subject));
+        const recent=recentIds().map(id=>all.find(c=>c.id===id)).filter(Boolean);
+        if(mode==='recent'&&!recent.length)mode='subjects';
         function go(next,g='',k=''){
           if(!query&&mode===next&&g===grade&&k===subject&&page===0)return;
           anchor=null;
@@ -7279,6 +7285,8 @@ async function startDevice(){
           title:'כיתה '+g,icon:'🎓',items:all.filter(c=>inGradeOf(c,g)),action:()=>go('subjects',g)
         })):mode==='subjects'?subjects.map(k=>({
           title:k,icon:sIc(k),items:byGrade.filter(c=>subjectsOf(c).includes(k)),action:()=>go('worlds',grade,k)
+        })):mode==='recent'?recent.map(c=>({
+          title:c.title,icon:c.world?.icon||sIc(subjOf(c)),items:[c],action:()=>openWorld(c)
         })):mode==='worlds'?worlds.map(c=>({
           title:c.title,icon:c.world?.icon||sIc(subjOf(c)),items:[c],action:()=>openWorld(c)
         })):[];
@@ -7301,7 +7309,7 @@ async function startDevice(){
         set.append(gallery);
         if(mode==='room')gallery.innerHTML='<a-plane width="6.45" height="3.94" position="0 1.98 -4.58" material="shader:flat;color:#081329"></a-plane>';
         const school=P.school?.name||'VRKeff';
-        const heading=mode==='keys'?'חיפוש בכל העולמות':query&&mode==='worlds'?'תוצאות עבור '+query:mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
+        const heading=mode==='keys'?'חיפוש בכל העולמות':query&&mode==='worlds'?'תוצאות עבור '+query:mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':mode==='recent'?'המשך מאיפה שעצרתם':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
         sign(note||[school,grade&&'כיתה '+grade,heading].filter(Boolean).join('  ·  '),0,3.69,5.96,.39,null,'#142e55');
         if(mode==='room'){
           sign((state.settingsOpen?'ההגדרות פתוחות ל־10 דקות.|':'פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|לחצו קודם על הכפתור הכתום כדי לפתוח את ההגדרות.|')+'לחצו על כפתור Meta בשלט הימני ← הגדרות מהירות ← גבולות.|בחרו אזור נייח (בישיבה) או שטח פנוי בחדר.',0,2.5,5.8,1.4,null,'#17385b');
@@ -7333,6 +7341,11 @@ async function startDevice(){
           tab('כל העולמות · '+all.length,0,mode==='worlds'&&!grade&&!subject,()=>go('worlds'));
           if(grades.length)tab('לפי כיתה',-2.02,mode==='grades',()=>go('grades'));
           sign('חיפוש בעברית',-3.78,2.61,1.4,.44,()=>{draft=query;go('keys')},'#006d70');
+          // המשך מאיפה שעצרתי: עולם אחד נפתח ישר, כמה עולמות מוצגים כטבעת (האחרון מקדימה)
+          if(recent.length&&mode!=='recent'){
+            const t=recent[0].title.length>16?recent[0].title.slice(0,15)+'…':recent[0].title;
+            sign('▶ להמשיך|'+t,3.78,2.55,1.4,.56,()=>recent.length>1?go('recent'):openWorld(recent[0]),'#7a3fb0');
+          }
           const bee=byGrade.find(c=>c.url===beeContent.url);
           if(bee && mode==='subjects' && !page)
             sign('🐝 בעקבות הדבורה · 787',0,2.78,2.9,.33,()=>openWorld(bee),'#965600');
@@ -7359,7 +7372,7 @@ async function startDevice(){
             const stand=document.createElement('a-entity');
             stand.setAttribute('position','0 0 -4.3');
             pivot.append(stand);
-            const model=items[0]?.url==='builtin:bee787'?'flower':campusModel(mode,title,items,i);
+            const model=items[0]?.url==='builtin:bee787'?'flower':campusModel(mode==='recent'?'worlds':mode,title,items,i);
             const tilt=['book','scroll','key'].includes(model)?55:0;
             const glow=['#45e5da','#ae99ff','#ffb24d','#70caff','#ff92c2','#a3e771'][i%6];
             stand.innerHTML=`
@@ -7385,7 +7398,7 @@ async function startDevice(){
               target.addEventListener('mouseleave',()=>stand.object3D.scale.setScalar(1));
             }
             const cover=items.find(imgOf)||items[0];
-            const badge=mode==='worlds'&&cover.url===beeContent.url?'המובילים 787':mode==='worlds'?(KIND[cover.type]||TYPES[cover.type]?.he||subjOf(cover)):items.length+(items.length===1?' עולם':' עולמות');
+            const badge=mode==='recent'&&i===0?'נפתח לאחרונה':(mode==='worlds'||mode==='recent')&&cover.url===beeContent.url?'המובילים 787':(mode==='worlds'||mode==='recent')?(KIND[cover.type]||TYPES[cover.type]?.he||subjOf(cover)):items.length+(items.length===1?' עולם':' עולמות');
             drawCampusCard(tile,title,icon,badge,cover,i);
           });
           if(stations.length){
