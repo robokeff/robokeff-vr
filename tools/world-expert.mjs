@@ -58,6 +58,7 @@ export function checkWorld(W, {library} = {}){
   if ((W.lines || []).length !== 4) S(`מומלץ 4 שורות פתיח (יש ${(W.lines || []).length})`)
   if (!W.welcome) M('חסרה ברכת קריין')
   if (!W.badge) S('חסר תג הישג')
+  if (!W.subtitle) S('חסרה שאלת מסע (subtitle) לדף תצוגת המורה')
 
   // תבנית וסגנון
   if (CAT){
