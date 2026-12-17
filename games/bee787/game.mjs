@@ -29,15 +29,16 @@ export function play({root,sc,rig,el,voice,leave}){
     const e=document.createElement('a-entity');parent.append(e);return e
   }
   const controls=entity(), labels=entity(), objects=entity()
-  const oldStyle=voice.style
-  voice.style='teen' // supported VRKeff speech preset for older pupils
   let phase,place,opts,answers,findings,trial,flight,animation,flagSide,reading,
     chosen,holding,installed,fanOn,fieldOn,reveal,muted=false,screen,windPrediction,seen,quizDone
   function speak(){
     voice.shutUp()
     if(!muted){
       voice.init()
-      voice.speak(screen.text.replaceAll('787','שבע שמונה שבע'))
+      const spoken=screen.text.replaceAll('787','שבע, שמונה, שבע')
+        .replaceAll('31 חלקיקי','שלושים ואחד חלקיקי').replaceAll('ו־23 בחוץ','ועשרים ושלושה בחוץ')
+        .replaceAll('7 מתוך 7 משימות','שבע מתוך שבע משימות').replaceAll(' · ','. ')
+      voice.speak(spoken,null,{voice:'Leda',style:'teen',cloudOnly:true})
     }
   }
   function label(parent,text,x,y,z,width,height,fn,bg='#103650'){
@@ -458,5 +459,5 @@ export function play({root,sc,rig,el,voice,leave}){
   })
   root.beeFrame=tick;root.setAttribute('bee-clock','')
   reset()
-  return ()=>{abort.abort();root.removeAttribute('bee-clock');delete root.beeFrame;ui.remove();g.dispose();voice.shutUp();voice.style=oldStyle}
+  return ()=>{abort.abort();root.removeAttribute('bee-clock');delete root.beeFrame;ui.remove();g.dispose();voice.shutUp()}
 }

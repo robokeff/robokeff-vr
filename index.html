@@ -490,7 +490,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261217081718'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261217082025'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -2669,32 +2669,38 @@ const RKX = {
     try { b.gain.cancelScheduledValues(this.ctx.currentTime); b.gain.setTargetAtTime(0, this.ctx.currentTime, 0.3); setTimeout(() => b.disconnect(), 1500); } catch {} } },
   // קריינות: קול Gemini (אותם קולות כמו בחדרים האימרסיביים). כל משפט נוצר פעם אחת ונשמר בשרת.
   norm: t => String(t).replace(/\*/g, '').replace(/\|/g, '. ').replace(/[*|]/g, ' ').replace(/\s+/g, ' ').trim(),
-  async ttsBuffer(text, voice, style = this.style || ''){
+  async ttsBuffer(text, voice, style = this.style || '', playbackId){
     const t = this.norm(text);
     // סגנון קריינות (למשל 'teen': טון בוגר לילדים גדולים) הוא חלק מהמפתח, כמו בשרת
     const d = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(voice + '|' + (style ? style + '|' : '') + t));
     const h = [...new Uint8Array(d)].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
     const direct = `${CFG.SUPABASE_URL}/storage/v1/object/public/vr-tts/${voice}/${h}.wav`;
-    try { return await this.load(direct); } catch {}
+    const stale=()=>playbackId!==undefined && playbackId!==this.sayId;
+    for(const url of [direct,direct.replace(/\.wav$/,'.mp3')]){
+      if(stale())return;
+      if(this.bufs.has(url))return this.bufs.get(url);
+      try { return await this.load(url); } catch {}
+    }
     // משפט חדש שעוד לא הוקלט: לא יותר מבקשה אחת לכמה שניות (המכסה של שירות הקול היא לדקה), וכשהמכסה נגמרה מחכים
     if (Date.now() < (this.quotaUntil || 0)) throw new Error('quota (waiting)');
     const gap = 6500 - (Date.now() - (this.lastGen || 0)); if (gap > 0) await new Promise(r => setTimeout(r, gap));
+    if(stale())return;
     this.lastGen = Date.now();
-    try { const url = await api.tts(t, voice, style); return await this.load(url); }
+    try { const url = await api.tts(t, voice, style); const buf=await this.load(url); this.bufs.set(direct,Promise.resolve(buf)); return buf; }
     catch (e) { if (/quota|502|non-2xx/.test(String(e.message))) this.quotaUntil = Date.now() + 60e3;
       errLog('tts', 'קריינות נכשלה: ' + (e.message || e), {voice, style, text: t.slice(0, 120)}); throw e; }
   },
-  canTts(){ return this.voice !== 'browser' && this.voice !== 'off' && !DEMO && typeof api !== 'undefined' && api?.tts && !this.noKey && this.init(); },
+  canTts(voice=this.voice){ return voice !== 'browser' && voice !== 'off' && !DEMO && typeof api !== 'undefined' && api?.tts && !this.noKey && this.init(); },
   shutUp(){ this.sayId++; try { speechSynthesis?.cancel(); } catch {} if (this.vo) { try { this.vo.stop(); } catch {} this.vo = null; } this.fadeMusic(400); },
   // at (לא חובה): נקודה בעולם, והקול יישמע ממנה (קול מרחבי במשקפת)
-  speak(text, at){
+  speak(text, at, {cloudOnly=false,voice=this.voice,style=this.style}={}){
     if (this.voice === 'off' || !this.on) return Promise.resolve();
     const t = this.norm(text); if (!t) return Promise.resolve();
     this.shutUp(); const id = this.sayId;
     return new Promise(async done => {
-      if (this.canTts()) {
+      if (this.canTts(voice)) {
         try {
-          const buf = await this.ttsBuffer(t, this.voice); if (id !== this.sayId) return done();
+          const buf = await this.ttsBuffer(t, voice, style, id); if (id !== this.sayId) return done();
           const src = this.ctx.createBufferSource(); src.buffer = buf;
           if (at && this.ctx.createPanner) { const pn = this.ctx.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 2.5; pn.rolloffFactor = 0.5;
             try { if (pn.positionX) { pn.positionX.value = at.x; pn.positionY.value = at.y; pn.positionZ.value = at.z; } else pn.setPosition(at.x, at.y, at.z); } catch {}
@@ -2704,7 +2710,7 @@ const RKX = {
           src.start(); return;
         } catch (e) { if (/no_key|503/.test(String(e?.message))) this.noKey = true; if (id !== this.sayId) return done(); }
       }
-      if (!window.speechSynthesis) return done();
+      if (cloudOnly || !window.speechSynthesis) return done();
       const v = speechSynthesis.getVoices().find(x => /^he|^iw/i.test(x.lang)); if (!v) return done();
       const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = 0.95; u.onend = u.onerror = () => done(); speechSynthesis.speak(u);
     });
@@ -6747,7 +6753,19 @@ function userForm(u, preset){
    ===================================================================== */
 const GUARD_HELP = `<p class="muted" style="font-size:14px;line-height:1.6">במשקפות עם התוכנה של רובוכיף (גרסה 1.13 ומעלה): רק התכנים והאפליקציות שאישרת לבית הספר יכולים לרוץ. כל אפליקציה אחרת נסגרת תוך 2-3 שניות, התלמיד חוזר ל-VRKeff, והניסיון מופיע בבקרה החיה. קוד המנהל במשקפת משחרר את הנעילה ל-30 דקות.</p>`;
 async function startDevice(){
-  api = beePreview ? {} : DEMO ? makeDemoApi() : await makeSupabaseApi();
+  api = beePreview ? {
+    // Public preview needs narration only, without a school login or device session.
+    async tts(text,voice,style){
+      const res=await fetch(CFG.SUPABASE_URL+'/functions/v1/vr-tts',{
+        method:'POST',headers:{'Content-Type':'application/json',apikey:CFG.SUPABASE_ANON_KEY,
+          Authorization:'Bearer '+CFG.SUPABASE_ANON_KEY},body:JSON.stringify({text,voice,style})
+      });
+      if(!res.ok)throw new Error('tts '+res.status);
+      const data=await res.json();
+      if(!data.url)throw new Error(data.error||'tts');
+      return data.url;
+    }
+  } : DEMO ? makeDemoApi() : await makeSupabaseApi();
   // משקפת דמה (נפתחת עם קוד בכתובת) שומרת את החיבור רק בלשונית שלה, כדי שכמה דמה יעבדו במקביל
   const TS = AUTO_PAIR ? {get(k){ try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v){ try { sessionStorage.setItem(k, v); } catch {} }, del(k){ try { sessionStorage.removeItem(k); } catch {} }} : LS;
   // נפתח מתוכנת RoboKeff בדפדפן של Meta Quest (שתומך ב-VR מלא): החיבור עובר בכתובת, ואז נמחק ממנה
