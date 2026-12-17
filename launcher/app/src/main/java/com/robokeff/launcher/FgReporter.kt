@@ -90,6 +90,18 @@ object FgReporter {
         } catch (e: Exception) { Log.w(TAG, "$name failed", e); null } finally { c.disconnect() }
     }
 
+    /** האם המשקפת ביקשה מהאתר חלון הגדרות (גבולות ואזור עבודה). נבדק רק כשההגדרות פתוחות, עם זיכרון של 15 שניות */
+    @Volatile private var settingsCheckedAt = 0L
+    @Volatile private var settingsAnswer = false
+    fun settingsAllowed(): Boolean {
+        if (token.isBlank()) return false
+        val now = System.currentTimeMillis()
+        if (now - settingsCheckedAt < 15_000L) return settingsAnswer
+        settingsAnswer = rpc("vr_settings_ok", JSONObject().put("p_token", token))?.trim() == "true"
+        settingsCheckedAt = now
+        return settingsAnswer
+    }
+
     private fun castWanted(): Boolean = rpc("vr_cast_wanted", JSONObject().put("p_token", token))?.trim() == "true"
 
     /** null = השליחה נכשלה; false = הצופה סגר את הצפייה */

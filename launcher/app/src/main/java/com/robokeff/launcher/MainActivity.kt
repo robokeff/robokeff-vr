@@ -363,7 +363,8 @@ class MainActivity : Activity() {
         val owner = Kiosk.isDeviceOwner(this)
         val items = mutableListOf(
             "🔓 שחרר נעילה (עד הפעלה מחדש)",
-            "⚙ פתח הגדרות מערכת",
+            "⚙ פתח הגדרות המשקפת (גבולות, Wi-Fi)",
+            "🛠 הגדרות Android (מתקדם)",
             "📋 הדפס רשימת אפליקציות ללוג",
         )
         if (owner) items.add("🧹 ביטול מלא: הסר Device Owner")
@@ -373,9 +374,10 @@ class MainActivity : Activity() {
             .setItems(items.toTypedArray()) { _, which ->
                 when (which) {
                     0 -> unlock()
-                    1 -> { unlock(); startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
-                    2 -> { AppInventory.report(this); Toast.makeText(this, "נשלח ללוג (adb logcat -s $TAG)", Toast.LENGTH_LONG).show() }
-                    3 -> confirmRemoveOwner()
+                    1 -> { unlock(); if (!MetaSettings.open(this, 30)) Toast.makeText(this, "לא הצלחתי לפתוח את ההגדרות. לחצו על כפתור Meta בשלט הימני", Toast.LENGTH_LONG).show() }
+                    2 -> { unlock(); startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                    3 -> { AppInventory.report(this); Toast.makeText(this, "נשלח ללוג (adb logcat -s $TAG)", Toast.LENGTH_LONG).show() }
+                    4 -> confirmRemoveOwner()
                 }
             }
             .setNegativeButton("סגור", null)

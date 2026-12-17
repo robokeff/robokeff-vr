@@ -854,6 +854,7 @@ function makeDemoApi(){
     async activity(from){ return S().activity.filter(a => a.started_at >= from && (isSuper() || a.school_id === me().school_id)); },
     async quizResults(from){ return S().quiz.filter(a => a.created_at >= from && (isSuper() || a.school_id === me().school_id)).sort((a, b) => b.created_at.localeCompare(a.created_at)); },
     async notifyJoin(){},
+    async settingsOpen(){ return new Date(Date.now() + 600e3).toISOString(); },
     async ack(token, ids){
       const d = S().devices.find(x => x.device_token === token); if (!d) throw new Error('unpaired');
       let last = null;
@@ -990,6 +991,7 @@ async function makeSupabaseApi(){
     pair: code => q(sb.rpc('vr_device_pair', {p_code: code, p_user_agent: navigator.userAgent})),
     sync: (token, s) => q(sb.rpc('vr_device_sync', {p_token: token, p_battery: s.battery ?? null, p_content_id: s.content_id || null, p_title: s.title || null})),
     deviceApps: (token, apps) => q(sb.rpc('vr_device_apps', {p_token: token, p_apps: apps})),
+    settingsOpen: (token, minutes = 10) => q(sb.rpc('vr_settings_open', {p_token: token, p_minutes: minutes})),
     ack: (token, ids) => q(sb.rpc('vr_device_ack', {p_token: token, p_ids: ids})),
     reportQuiz: (token, r) => q(sb.rpc('vr_device_report', {p_token: token, p_content_id: r.content_id || null, p_title: r.title || null, p_correct: r.correct, p_total: r.total})),
     lessons: () => q(sb.from('vr_lessons').select('*').order('name')),
@@ -6986,6 +6988,21 @@ async function startDevice(){
   function matchesQuery(c,q){
     return [c.title,c.description,c.world?.subtitle,...subjectsOf(c)].join(' ').toLowerCase().includes(q.trim().toLowerCase());
   }
+  // גבולות ואזור עבודה: פותח את ההגדרות של Meta Quest. נעילת האפליקציות של VRKeff מאפשרת אותן ל-10 דקות
+  async function headsetSettings(){
+    const N = window.RoboKeffNative;
+    if (N?.openHeadsetSettings) {
+      try { api.settingsOpen(P.token, 10).catch(() => {}); } catch {}
+      let ok = false; try { ok = !!N.openHeadsetSettings(); } catch {}
+      if (ok) { toast('ההגדרות של המשקפת נפתחות. בחרו שם "גבולות" (Boundary). יש לכם 10 דקות'); return 'native'; }
+    }
+    if (!P.token) { toast('המשקפת לא מחוברת לבית ספר, ולכן אי אפשר לפתוח את ההגדרות מכאן', true); return ''; }
+    try { await api.settingsOpen(P.token, 10); }
+    catch (e) { toast('לא הצלחתי לפתוח את חלון ההגדרות: ' + (e.message || e), true); errLog('vr', 'settings window', {message: String(e.message || e)}); return ''; }
+    if (N && !N.openHeadsetSettings) toast('כדי שההגדרות לא ייסגרו, צריך לעדכן את אפליקציית VRKeff במשקפת לגרסה החדשה', true);
+    else toast('ההגדרות פתוחות ל-10 דקות: לחצו על כפתור Meta בשלט הימני ← הגדרות מהירות ← גבולות');
+    return 'window';
+  }
   async function startCampus(saved=null){
     if (campus || isLocked() || onBreak() || !P.content.length) return;
     if(window.RoboKeffNative?.openBrowser && !navigator.xr) return openInBrowser({id:'__campus'});
@@ -7251,8 +7268,12 @@ async function startDevice(){
         const heading=mode==='keys'?'חיפוש בכל העולמות':query&&mode==='worlds'?'תוצאות עבור '+query:mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
         sign(note||[school,grade&&'כיתה '+grade,heading].filter(Boolean).join('  ·  '),0,3.69,5.96,.39,null,'#142e55');
         if(mode==='room'){
-          sign('פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|לחצו על כפתור Meta בשלט הימני ופתחו הגדרות מהירות.|בחרו גבולות והגדירו אזור נייח או שטח פנוי בחדר.|הלובי אינו מחליף את הגנת הגבולות של המשקפת.',0,2.42,5.8,1.55,null,'#17385b');
-          sign('האזור פנוי ובטוח · המשך',0,1.18,3.8,.58,confirmRoom,'#086555');
+          sign((state.settingsOpen?'ההגדרות פתוחות ל־10 דקות.|':'פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|לחצו קודם על הכפתור הכתום כדי לפתוח את ההגדרות.|')+'לחצו על כפתור Meta בשלט הימני ← הגדרות מהירות ← גבולות.|בחרו אזור נייח (בישיבה) או שטח פנוי בחדר.',0,2.5,5.8,1.4,null,'#17385b');
+          sign(state.settingsOpen?'✓ ההגדרות פתוחות · אפשר ללחוץ שוב':'⚙ פתיחת הגדרות גבולות ואזור עבודה',0,1.6,3.8,.42,async()=>{
+            const r=await headsetSettings();
+            if(r&&campus===state){state.settingsOpen=true;menu()}
+          },'#b45309');
+          sign('האזור פנוי ובטוח · המשך',0,.98,3.8,.5,confirmRoom,'#086555');
         }else if(mode==='keys'){
           const keyboard=document.createElement('a-entity');
           keyboard.setAttribute('position','0 .85 -4.5');
@@ -7421,6 +7442,7 @@ async function startDevice(){
           ${P.school?.name ? `<div class="hh-school">🏫 ${esc(P.school.name)}${P.device?.classroom ? ` · ${esc(P.device.classroom)}` : ''}</div>` : ''}
           <h1>מה לומדים היום? 🚀</h1>
           ${!isLocked() && P.content.length ? '<button class="btn primary bigbtn" data-campus>🏫 כניסה ללובי בית הספר ב־VR</button>' : ''}
+          ${!isLocked() && P.token ? '<button class="btn bigbtn" data-bounds>🧭 גבולות ואזור עבודה</button>' : ''}
           <div class="hh-stats"><span>🥽 ${P.content.length} עולמות ותכנים</span><span>📚 ${cats.length} מקצועות</span>${P.device?.name ? `<span>👓 ${esc(P.device.name)}</span>` : ''}</div></div>
         <button class="btn" data-hekeys>מקלדת עברית</button><input class="hsearch" type="search" placeholder="🔎 חיפוש עולם" value="${esc(P.q || '')}"></div>
       ${main}`;
@@ -7452,6 +7474,7 @@ async function startDevice(){
       el.querySelector('[data-play]').onclick=()=>open(beeContent,true);
     }
     const gate=el.querySelector('[data-campus]'); if(gate)gate.onclick=()=>startCampus();
+    const bounds=el.querySelector('[data-bounds]'); if(bounds)bounds.onclick=()=>headsetSettings();
     if(gate && (URL_OPEN==='__campus'||(!URL_OPEN && navigator.xr && /Quest|OculusBrowser/i.test(navigator.userAgent))) && !P.welcomed && !onBreak()){startCampus();return;}
     welcomeOnce();
     header();

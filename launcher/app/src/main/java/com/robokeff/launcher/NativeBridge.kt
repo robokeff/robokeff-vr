@@ -65,6 +65,16 @@ class NativeBridge(private val act: Activity) {
         return true
     }
 
+    /** פותח את ההגדרות של המשקפת (גבולות ואזור עבודה) ל-10 דקות, גם כשנעילת האפליקציות פועלת */
+    @JavascriptInterface
+    fun openHeadsetSettings(): Boolean {
+        var ok = false
+        val done = java.util.concurrent.CountDownLatch(1)
+        act.runOnUiThread { try { ok = MetaSettings.open(act) } finally { done.countDown() } }
+        try { done.await(3, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) {}
+        return ok
+    }
+
     /** מתחיל דיווח ברקע: באיזו אפליקציה המשקפת נמצאת (גם מחוץ ל-VRKeff) */
     @JavascriptInterface
     fun startReport(url: String, key: String, token: String): Boolean {

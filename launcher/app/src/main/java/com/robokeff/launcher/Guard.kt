@@ -28,6 +28,11 @@ object Guard {
     private fun isMetaCapture(pkg: String) =
         (pkg.startsWith("com.oculus.") || pkg.startsWith("com.meta.") || pkg.startsWith("com.facebook.")) &&
             CAPTURE_WORDS.any { pkg.contains(it) }
+    /** מסך ההגדרות של Meta (גבולות, אזור עבודה, Wi-Fi). פתוח רק בחלון שביקשו מ-VRKeff, כדי שתלמידים לא ישנו הגדרות סתם */
+    val SETTINGS = setOf("com.oculus.panelapp.settings", "com.android.settings")
+    @Volatile private var settingsUntil = 0L
+    /** פותח את ההגדרות לכמה דקות (כפתור "הגדרת גבולות ואזור עבודה") */
+    fun allowSettings(minutes: Int) { settingsUntil = System.currentTimeMillis() + minutes * 60_000L }
     private var th: HandlerThread? = null
     private var h: Handler? = null
     @Volatile var pausedUntil = 0L
@@ -62,6 +67,11 @@ object Guard {
         val pkg = FgReporter.foreground(ctx) ?: return
         if (pkg == ctx.packageName || pkg in SYSTEM || isMetaCapture(pkg)) return
         if (pkg in (sp.getStringSet("pkgs", emptySet()) ?: emptySet())) return
+        if (pkg in SETTINGS) {
+            if (System.currentTimeMillis() < settingsUntil) return
+            // ביקשו את חלון ההגדרות מהלובי בדפדפן (האתר שמר את זה בשרת)
+            if (FgReporter.settingsAllowed()) { settingsUntil = System.currentTimeMillis() + 60_000L; return }
+        }
         // רק אפליקציות שמשתמש יכול לפתוח (שירותי מערכת בלי אייקון לא נחסמים)
         if (ctx.packageManager.getLaunchIntentForPackage(pkg) == null) return
         val now = System.currentTimeMillis()
