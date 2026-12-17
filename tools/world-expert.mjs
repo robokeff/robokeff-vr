@@ -1,0 +1,135 @@
+#!/usr/bin/env node
+// מומחה עיצוב העולמות של VRKeff: בודק עולם JSON לפי docs/WORLD_DESIGN_EXPERT.md
+// שימוש:  node tools/world-expert.mjs world.json        (עולם אחד או מערך עולמות)
+//         node tools/world-expert.mjs - < worlds.json   (קריאה מ-stdin)
+//         node tools/world-expert.mjs --json world.json  (פלט JSON למכונה)
+// מערך יכול להכיל עולמות, או שורות {title, world} כמו שחוזרות מ-vr_content.
+// קוד יציאה 1 אם יש עולם עם פריט "חובה".
+import {readFileSync} from 'node:fs'
+import {fileURLToPath} from 'node:url'
+import {dirname, join} from 'node:path'
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..')
+
+// רשימות הדגמים, התבניות והסגנונות נלקחות מהקוד עצמו, כדי שלא יתיישנו.
+function catalog(){
+  let html = ''
+  try { html = readFileSync(join(root, 'index.html'), 'utf8') } catch { return null }
+  const block = (start, endRe) => { const i = html.indexOf(start); if (i < 0) return ''; const rest = html.slice(i); const m = rest.search(endRe); return rest.slice(0, m < 0 ? 20000 : m) }
+  const keys = (src, re) => new Set([...src.matchAll(re)].map(m => m[1]))
+  const models = keys(block('const WMODELS = {', /\n};/), /^ {2}([a-z0-9]+):/gm)
+  for (const m of html.matchAll(/Object\.assign\(WMODELS, \{/g)) {
+    const rest = html.slice(m.index), end = rest.search(/\n\}\);/)
+    keys(rest.slice(0, end < 0 ? 20000 : end), /^\s{2,4}([a-z0-9]+):\s*\(/gm).forEach(k => models.add(k))
+  }
+  const glb = html.match(/WGLB = (\{[^\n]*?\});/)
+  if (glb) { try { Object.keys(JSON.parse(glb[1])).forEach(k => models.add(k)) } catch {} }
+  const layouts = keys(block('const WLAYOUTS = {', /\n};/), /^ {2}([a-z]+):/gm)
+  const styles = keys(block('const WSTYLES = {', /\n};/), /^ {2}([a-z]+):/gm)
+  return {models, layouts, styles}
+}
+const CAT = catalog()
+
+const LIMITS = {name: 30, fact: 60, fun: 70, line: 45, taskQ: 90, option: 40, welcome: 160, title: 40, subtitle: 60}
+const GENERIC_ICONS = new Set(['🔴', '🟠', '🟡', '🟢', '🔵', '🟣', '🟤', '⚫', '⚪', '🟥', '🟧', '🟨', '🟩', '🟦', '🟪', '🟫', '⬛', '⬜', '✨', '⭐', '❓', '❔', '▪️', '◼️'])
+const SEQ_LAYOUTS = new Set(['path', 'timeline', 'spiral'])
+const INFER = /(למה|מדוע|מה יקרה|מה יכול|אם |איך |איזה .*(מתאים|נכון)|מה ההבדל|במה .*שונה|מה משותף|כמה)/
+const len = s => [...String(s || '')].length
+
+export function checkWorld(W, {library} = {}){
+  const must = [], should = [], items = W.items || [], quiz = W.quiz || []
+  const M = s => must.push(s), S = s => should.push(s)
+  if (W.layout === 'code') return {must, should, score: 100, note: 'עולם תכנות (layout=code) נבדק בנפרד'}
+
+  // מבנה
+  if (!W.title) M('חסר שם לעולם')
+  if (items.length < 4 || items.length > 8) M(`צריך 4-8 תחנות (יש ${items.length})`)
+  const ids = items.map(i => i.id)
+  if (new Set(ids).size !== ids.length) M('יש מזהי תחנות כפולים')
+  quiz.forEach((q, i) => { if (!ids.includes(q.answer)) M(`שאלה ${i + 1}: התשובה לא מצביעה על תחנה קיימת`) })
+  if (quiz.length < 6) M(`צריך לפחות 6 שאלות בחידון (יש ${quiz.length})`)
+  else if (quiz.length < 8) S(`מומלץ 8 שאלות בחידון (יש ${quiz.length})`)
+  const qs = quiz.map(q => String(q.q).trim())
+  if (new Set(qs).size < qs.length) M('יש שאלות כפולות בחידון')
+  const infer = qs.filter(q => INFER.test(q)).length
+  if (quiz.length && infer < 2) S(`בחידון רק ${infer} שאלות הבנה או הסקה (מומלץ לפחות 2)`)
+  if (!(W.grades || []).length) M('לא נבחרו כיתות')
+  if (!(W.subjects || []).length) M('לא נבחרו מקצועות')
+  if ((W.lines || []).length !== 4) S(`מומלץ 4 שורות פתיח (יש ${(W.lines || []).length})`)
+  if (!W.welcome) M('חסרה ברכת קריין')
+  if (!W.badge) S('חסר תג הישג')
+
+  // תבנית וסגנון
+  if (CAT){
+    if (W.layout && !CAT.layouts.has(W.layout)) M(`התבנית "${W.layout}" לא קיימת בקוד`)
+    if (W.style && CAT.styles.size && !CAT.styles.has(W.style)) S(`הסגנון "${W.style}" לא מוכר בקוד (יוצג כמעבדה)`)
+  }
+  if (W.layout === 'gallery' && items.length > 6) M('תבנית גלריה מתאימה לעד 6 תחנות')
+  if (library){
+    const same = library.filter(o => o !== W && o.layout === W.layout).length
+    if (library.length >= 8 && same / library.length > .25) S(`התבנית ${W.layout} כבר בשימוש ב-${same} עולמות. שקלו תבנית פחות נפוצה`)
+  }
+
+  // תחנות
+  items.forEach(it => {
+    const n = `"${it.name || it.id}"`
+    if (len(it.name) > LIMITS.name) S(`${n}: שם התחנה ארוך מ-${LIMITS.name} תווים`)
+    const facts = it.facts || []
+    if (facts.length < 2 || facts.length > 3) S(`${n}: מומלץ 2-3 עובדות (יש ${facts.length})`)
+    facts.forEach(f => { if (len(f) > LIMITS.fact) S(`${n}: עובדה ארוכה מ-${LIMITS.fact} תווים`) })
+    if (!it.fun) S(`${n}: אין עובדה מפתיעה`); else if (len(it.fun) > LIMITS.fun) S(`${n}: העובדה המפתיעה ארוכה מ-${LIMITS.fun} תווים`)
+    if (!it.task?.q) S(`${n}: אין משימה בתחנה (נוצרת אוטומטית ופחות טובה)`)
+    else {
+      const opts = (it.task.options || []).filter(Boolean)
+      if (opts.length < 3) M(`${n}: למשימה צריך תשובה נכונה ושתי שגויות`)
+      if (!(it.task.answer >= 0 && it.task.answer < opts.length)) M(`${n}: התשובה הנכונה במשימה לא מצביעה על אפשרות`)
+      if (new Set(opts).size < opts.length) M(`${n}: יש תשובות כפולות במשימה`)
+      if (len(it.task.q) > LIMITS.taskQ) S(`${n}: שאלת המשימה ארוכה מ-${LIMITS.taskQ} תווים`)
+      opts.forEach(o => { if (len(o) > LIMITS.option) S(`${n}: תשובה במשימה ארוכה מ-${LIMITS.option} תווים`) })
+    }
+    if (quiz.length && !quiz.some(q => q.answer === it.id)) S(`${n}: אף שאלה בחידון לא עונה בתחנה הזו`)
+    const base = String(it.model || '').split(':')[0]
+    if (!it.model) S(`${n}: אין דגם תלת-ממדי (מוצג רק אמוג'י או תמונה)`)
+    else if (CAT && !['fraction', 'letter', 'number', 'solid'].includes(base) && !CAT.models.has(base)) M(`${n}: הדגם "${it.model}" לא קיים בקוד`)
+    if (base === 'solid' && !(W.subjects || []).includes('מתמטיקה')) S(`${n}: גוף הנדסי מתאים רק לשיעורי גאומטריה`)
+    if (!it.icon) S(`${n}: אין אמוג'י`)
+    else if (GENERIC_ICONS.has(it.icon) && !(W.subjects || []).includes('אמנות')) S(`${n}: האמוג'י ${it.icon} כללי ולא מראה את הדבר עצמו`)
+    if (!it.img) S(`${n}: אין תמונה (אפשר להוסיף מהספרייה בעורך)`)
+  })
+  const models = items.map(i => i.model).filter(Boolean)
+  if (new Set(models).size < models.length) S('אותו דגם מופיע בשתי תחנות. קשה להבדיל ביניהן')
+
+  // טקסט
+  if (len(W.title) > LIMITS.title) S(`שם העולם ארוך מ-${LIMITS.title} תווים`)
+  if (len(W.subtitle) > LIMITS.subtitle) S(`כותרת המשנה ארוכה מ-${LIMITS.subtitle} תווים`)
+  if (len(W.welcome) > LIMITS.welcome) S(`ברכת הקריין ארוכה מ-${LIMITS.welcome} תווים`)
+  ;(W.lines || []).forEach(l => { if (len(l) > LIMITS.line) S(`שורת פתיח ארוכה מ-${LIMITS.line} תווים: "${l}"`) })
+  const all = [W.title, W.subtitle, W.welcome, W.badge, ...(W.lines || []), ...items.flatMap(it => [it.name, it.fun, ...(it.facts || []), it.task?.q, ...(it.task?.options || [])]), ...quiz.map(q => q.q)].join(' ')
+  if (/[*|]/.test(all)) M('יש בטקסט כוכבית או קו |')
+  if (/\S\/(ת|ה|ות|ים)\b/.test(all)) M('יש ניסוח עם לוכסן (כמו "חוקר/ת"). פונים ברבים')
+
+  // ציון: חובה מוריד 15, כדאי מוריד 2 (תמונה חסרה מורידה 1)
+  const minus = must.length * 15 + should.reduce((s, x) => s + (/אין תמונה/.test(x) ? 1 : 2), 0)
+  return {must, should, score: Math.max(0, 100 - minus)}
+}
+
+function load(arg){
+  const text = arg === '-' ? readFileSync(0, 'utf8') : readFileSync(arg, 'utf8')
+  const data = JSON.parse(text)
+  const list = Array.isArray(data) ? data : [data]
+  return list.map(r => r.world ? {...r.world, title: r.world.title || r.title} : r)
+}
+
+if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]){
+  const args = process.argv.slice(2), asJson = args.includes('--json'), file = args.find(a => a !== '--json')
+  if (!file){ console.error('שימוש: node tools/world-expert.mjs <world.json | -> [--json]'); process.exit(2) }
+  if (!CAT) console.error('אזהרה: index.html לא נמצא, לא נבדקו שמות דגמים ותבניות')
+  const worlds = load(file), results = worlds.map(W => ({title: W.title, ...checkWorld(W, {library: worlds.length > 1 ? worlds : null})}))
+  if (asJson) console.log(JSON.stringify(results, null, 1))
+  else results.forEach(r => {
+    console.log(`\n${r.score >= 80 && !r.must.length ? '✅' : '⚠️'} ${r.title}: ${r.score}/100${r.note ? ' (' + r.note + ')' : ''}`)
+    r.must.forEach(x => console.log('  ⛔ חובה: ' + x))
+    r.should.forEach(x => console.log('  • כדאי: ' + x))
+  })
+  process.exit(results.some(r => r.must.length) ? 1 : 0)
+}

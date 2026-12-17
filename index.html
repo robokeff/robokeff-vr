@@ -4434,6 +4434,12 @@ function worldQA(W){
   const all = [W.title, W.subtitle, W.welcome, W.badge, ...(W.lines || []), ...items.flatMap(it => [it.name, it.fun, ...(it.facts || []), it.task?.q, ...(it.task?.options || [])]), ...quiz.map(q => q.q)].join(' ');
   if (/[*|]/.test(all)) warn.push('יש בטקסט כוכבית או קו | (לא מוצגים טוב בעולם)');
   if (/\S\/(ת|ה|ות|ים)\b/.test(all)) warn.push('יש ניסוח עם לוכסן (כמו "חוקר/ת"). עדיף פנייה ברבים');
+  // מומחה העיצוב (docs/WORLD_DESIGN_EXPERT.md, הבודק המלא: tools/world-expert.mjs)
+  if (len(W.welcome, 160)) warn.push('ברכת הקריין ארוכה מ-160 תווים (הקריין מסביר, השלטים רק מזכירים)');
+  items.forEach(it => { if (/^(🔴|🟠|🟡|🟢|🔵|🟣|🟤|⚫|⚪|🟥|🟧|🟨|🟩|🟦|🟪|⬛|⬜|✨|⭐|❓)$/u.test(it.icon || '') && !(W.subjects || []).includes('אמנות')) warn.push(`"${it.name}": האמוג'י ${it.icon} כללי ולא מראה את הדבר עצמו`);
+    if (it.task?.q && !(it.task.answer >= 0 && it.task.answer < (it.task.options || []).length)) err.push(`"${it.name}": התשובה הנכונה במשימה לא מצביעה על אפשרות`); });
+  const mods = items.map(it => it.model).filter(Boolean); if (new Set(mods).size < mods.length) warn.push('אותו דגם מופיע בשתי תחנות. קשה להבדיל ביניהן');
+  if (quiz.length && quiz.filter(q => /(למה|מדוע|מה יקרה|אם |איך |מה ההבדל|במה .*שונה|כמה)/.test(q.q || '')).length < 2) warn.push('מומלץ לפחות 2 שאלות הבנה או הסקה בחידון (למה, מה יקרה אם, כמה)');
   return {err, warn};
 }
 
