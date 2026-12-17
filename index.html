@@ -4039,6 +4039,8 @@ function registerWorldMove(){
     },
     // רמז קצר בתחילת עולם: איפה כפתור החזרה
     hint(force){
+      // 17.12 (בקשת ברוך): בזמן סרטון הפתיחה החלון לא קופץ ולא מסתיר את הלוגו. הוא מחכה לסוף הפתיחה או לדילוג
+      if (window.__rkOpening) { this.hintPending = true; return; }
       const now = Date.now(); if (!this.el.sceneEl.is('vr-mode') || (!force && now - (this.hintAt || 0) < 60000)) return; this.hintAt = now;
       const cam = this.cam; if (!cam) return; cam.querySelector('.rk-hint')?.remove();
       const n = document.createElement('a-entity'); n.className = 'rk-hint'; n.setAttribute('rk-ontop', ''); n.setAttribute('position', '0 -0.32 -1.1');
@@ -4364,7 +4366,8 @@ function registerWorldMove(){
     {k: 'palm', t: '3. תפריט כף היד', l: ['מפנים את כף יד שמאל אל הפנים.', 'נוגעים באצבע של יד ימין: 🏠 להתחלה · ⌂ ללובי · 🕹 ג׳ויסטיק']},
     {k: 'stick', t: '4. ג׳ויסטיק פנימי ללכת', l: ['צובטים את הכדור הצהוב שמול החזה,', 'ומזיזים אותו לכיוון שרוצים ללכת. ↺ ↻ מסתובבים.']},
     {k: 'ctrl', t: '5. יש בקרים? גם זה עובד', l: ['הדק = לחיצה · ג׳ויסטיק = הליכה וסיבוב', 'כפתור Y בבקר השמאלי = חזרה להתחלה']},
-    {k: 'bound', t: '6. גבול המשחק (למורה)', l: ['את הגבול מגדירים במשקפת עצמה: כפתור Meta בבקר הימני ← הגדרות מהירות ← גבולות.', 'בלי בקרים: מפנים את כף יד ימין אליכם וצובטים על סמל Meta. מפנים מכשולים מסביב!']}];
+    {k: 'bound', t: '6. גבול המשחק (למורה)', l: ['כפתור Meta ← השעה למעלה (Quick controls) ← Settings ← Environment setup ← Boundary.', 'בלי בקרים: מפנים כף יד אליכם וצובטים על סמל Meta. מפנים מכשולים מסביב!']},
+    {k: 'meta', t: '7. ההדרכה של Meta על הידיים (למורה)', l: ['מפעילים ידיים: Settings ← Hands & body ← Hand and Body Tracking.', 'הדרכה של Meta: האפליקציה החינמית First Steps With Hand Tracking בחנות של Meta.']}];
   window.RK_GUIDE = RK_GUIDE;
   AFRAME.registerComponent('rk-guide', {
     schema: {step: {default: 0}, w: {default: 1.5}},
@@ -4498,8 +4501,15 @@ function registerWorldMove(){
         g.save(); g.setLineDash([22, 14]); g.lineDashOffset = -p * 72; g.lineWidth = 8; g.strokeStyle = '#45e5da';
         g.beginPath(); g.ellipse(cx, cy, 170, 105, 0, 0, Math.PI * 2 * Math.min(1, p * 1.6)); g.stroke(); g.restore();
         g.beginPath(); g.arc(cx, cy - 10, 22, 0, Math.PI * 2); g.fillStyle = '#ff92c2'; g.fill(); g.fillRect(cx - 18, cy + 12, 36, 40);
-        label('∞ Meta', 160, 200, 34, '#70caff'); label('← הגדרות', 160, 250, 26); label('← גבולות', 160, 290, 26);
+        label('∞ Meta', 150, 175, 34, '#70caff'); label('Settings', 150, 225, 24); label('Environment', 150, 265, 24); label('setup', 150, 295, 24); label('Boundary', 150, 340, 26, '#45e5da');
         label('השטח הפנוי', cx, 425, 26, '#45e5da');
+      } else if (k === 'meta') {
+        // ההדרכה של Meta: יד מעל אפליקציית First Steps, והנתיב להפעלת הידיים
+        g.fillStyle = '#16324f'; rr(330, 150, 364, 250, 30); g.fill(); g.lineWidth = 6; g.strokeStyle = '#70caff'; g.stroke();
+        label('∞', 512, 215, 70, '#70caff'); label('First Steps', 512, 290, 34); label('With Hand Tracking', 512, 330, 26, '#ffe9b0');
+        label('חינם בחנות של Meta', 512, 372, 24, '#45e5da');
+        this.hand(g, 820, 250 + Math.sin(p * Math.PI * 2) * 14, 1, (Math.sin(p * Math.PI * 2) + 1) / 2, false);
+        label('Settings', 170, 200, 26); label('Hands & body', 170, 250, 26, '#ffe14d'); label('Hand Tracking ✓', 170, 300, 24, '#45e5da');
       }
     }
   });
@@ -7877,7 +7887,7 @@ async function startDevice(){
     if (N?.openHeadsetSettings) {
       try { api.settingsOpen(P.token, 10).catch(() => {}); } catch {}
       let ok = false; try { ok = !!N.openHeadsetSettings(); } catch {}
-      if (ok) { toast('ההגדרות של המשקפת נפתחות. בחרו שם "מרחב פיזי" ← "גבולות" (Boundary). יש לכם 10 דקות'); return 'native'; }
+      if (ok) { toast('ההגדרות של המשקפת נפתחות. בחרו שם Environment setup ← Boundary. יש לכם 10 דקות'); return 'native'; }
     }
     // מהדפדפן (הלובי ב-WebXR) אין דרך לפתוח את מסך הגבולות: נרשם ביומן כדי לדעת כמה פעמים זה קורה
     if (kind === 'boundary' && !N?.openHeadsetBoundary) errLog('boundary', 'בקשה לפתוח גבולות מהדפדפן: אתר לא יכול לפתוח את מסך הגבולות', {bridge: !!N, xr: !!navigator.xr, vr: !!document.querySelector('a-scene')?.is?.('vr-mode')});
@@ -7885,7 +7895,7 @@ async function startDevice(){
     try { await api.settingsOpen(P.token, 10); }
     catch (e) { toast('לא הצלחתי לפתוח את חלון ההגדרות: ' + (e.message || e), true); errLog('vr', 'settings window', {message: String(e.message || e)}); return ''; }
     if (N && !N.openHeadsetSettings) toast('כדי שההגדרות לא ייסגרו, צריך לעדכן את אפליקציית VRKeff במשקפת לגרסה החדשה', true);
-    else toast('ההגדרות פתוחות ל-10 דקות: לחצו על כפתור Meta בשלט הימני ← הגדרות מהירות ← גבולות');
+    else toast('ההגדרות פתוחות ל-10 דקות: כפתור Meta ← השעה למעלה ← Settings ← Environment setup ← Boundary');
     return 'window';
   }
   // גבולות לפני הלובי: באפליקציה (שם הכפתור פותח את מסך הגבולות של Meta ישירות) בודקים את האזור פעם ביום,
@@ -7905,7 +7915,7 @@ async function startDevice(){
     const m=gateWin=modal({title:'🧭 לפני הכניסה ללובי: גבולות ואזור עבודה',okText:'✓ האזור פנוי ובטוח · כניסה ללובי',
       body:`<p>פנו מכשולים מסביב, ובדקו שגבולות המשחק של המשקפת מתאימים לחדר.</p>
         <p><button type="button" class="btn primary bigbtn" data-gb>🧭 פתיחת מסך הגבולות</button></p>
-        <p class="muted">אם מסך הגבולות לא נפתח: <button type="button" class="btn" data-gs>⚙ הגדרות המשקפת</button> ← מרחב פיזי ← גבולות.<br>אחרי שמסיימים, חוזרים ל-VRKeff ולוחצים על הכפתור הירוק. השאלה הזו מופיעה פעם ביום.</p>`,
+        <p class="muted">אם מסך הגבולות לא נפתח: <button type="button" class="btn" data-gs>⚙ הגדרות המשקפת</button> ← Environment setup ← Boundary.<br>אחרי שמסיימים, חוזרים ל-VRKeff ולוחצים על הכפתור הירוק. השאלה הזו מופיעה פעם ביום.</p>`,
       onOk:()=>{try{localStorage.setItem(ROOM_KEY,today())}catch{}const go=gateNext;gateNext=null;gateWin=null;if(isLocked()||onBreak())return;go?.(true);}});
     m.el.querySelector('[data-x]')?.addEventListener('click',()=>{if(gateWin===m){gateWin=null;gateNext=null}});
     m.el.querySelector('[data-gb]').onclick=()=>headsetSettings('boundary');
@@ -8157,6 +8167,10 @@ async function startDevice(){
       function worldOpening(x,active){
         return new Promise(done=>{
           if(!x?.lines?.length||!active())return done();
+          // בזמן הפתיחה לא מוצגים חלונות הסבר מול הפנים. חלון שכבר קפץ נסגר, ויחזור כשהפתיחה נגמרת
+          window.__rkOpening=true;const mv=()=>sc.querySelector('[rk-move]')?.components?.['rk-move'];
+          sc.querySelectorAll('.rk-hint').forEach(n=>{n.remove();const m=mv();if(m)m.hintPending=true});
+          const after=()=>{window.__rkOpening=false;const m=mv();if(m?.hintPending){m.hintPending=false;setTimeout(()=>{if(!window.__rkOpening)m.hint(true)},600)}done()};
           const pos=new THREE.Vector3(),dir=new THREE.Vector3(),cam=sc.camera||camera.object3D;
           cam.getWorldPosition(pos);cam.getWorldDirection(dir);dir.y=0;if(dir.lengthSq()<.001)dir.set(0,0,-1);dir.normalize();
           const col=x.color||'#ffc53d',card=document.createElement('a-entity');
@@ -8178,9 +8192,9 @@ async function startDevice(){
           let i=0,over=false;
           const step=Math.max(1700,Math.min(2600,9000/x.lines.length));
           const finish=()=>{if(over)return;over=true;clearInterval(iv);clearTimeout(tEnd);clearTimeout(tMax);
-            if(!card.isConnected)return done();
+            if(!card.isConnected)return after();
             card.setAttribute('animation__out','property: scale; to: 0.02 0.02 0.02; dur: 450; easing: easeInBack');
-            setTimeout(()=>{card.remove();done()},470);};
+            setTimeout(()=>{card.remove();after()},470);};
           sign('⏭ דלג על הפתיחה',0,-.84,1.15,.24,finish,'#056456',.02,card);
           const L=card.querySelector('.rk-op-line');
           const iv=setInterval(()=>{if(!active())return finish();i++;if(i<x.lines.length)L.setAttribute('he-text','value',x.lines[i]);},step);
@@ -8279,7 +8293,7 @@ async function startDevice(){
         if(mode==='room'){
           // 17.12: אתר (WebXR) לא יכול לפתוח את מסך הגבולות של Meta. רק אפליקציית VRKeff במשקפת יכולה, ולכן בדפדפן מסבירים איך עושים את זה במשקפת
           const nat=!!window.RoboKeffNative?.openHeadsetBoundary;
-          sign((state.settingsOpen?'ההגדרות פתוחות ל־10 דקות.|':'פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|'+(nat?'לחצו קודם על הכפתור הכתום כדי לפתוח את ההגדרות.|':'לחצו על הכפתור הכתום כדי לאפשר את ההגדרות ל־10 דקות.|'))+'לחצו על כפתור Meta בשלט הימני ← הגדרות מהירות ← גבולות.|בלי בקרים: מפנים את כף יד ימין וצובטים על סמל Meta.',0,2.5,5.8,1.4,null,'#17385b');
+          sign((state.settingsOpen?'ההגדרות פתוחות ל־10 דקות.|':'פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|'+(nat?'לחצו קודם על הכפתור הכתום כדי לפתוח את ההגדרות.|':'לחצו על הכפתור הכתום כדי לאפשר את ההגדרות ל־10 דקות.|'))+'כפתור Meta ← השעה למעלה ← Settings ← Environment setup ← Boundary.|בלי בקרים: מפנים את כף יד ימין וצובטים על סמל Meta.',0,2.5,5.8,1.4,null,'#17385b');
           sign(state.settingsOpen?'✓ ההגדרות פתוחות · אפשר ללחוץ שוב':nat?'🧭 פתיחת מסך הגבולות ואזור העבודה':'🔓 לאפשר את הגדרות המשקפת',0,1.6,3.8,.42,async()=>{
             const r=await headsetSettings();
             if(r&&campus===state){state.settingsOpen=true;menu()}
