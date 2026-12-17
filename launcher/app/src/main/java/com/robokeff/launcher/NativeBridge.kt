@@ -22,7 +22,7 @@ class NativeBridge(private val act: Activity) {
 
     /** the site saw a new version: check for a newer app too */
     @JavascriptInterface
-    fun checkUpdate() { Updater.check(act) }
+    fun checkUpdate() { Updater.check(act, manual = true) }
 
     /** when this app was last installed / updated (ms) – shown on the headset with the version */
     @JavascriptInterface

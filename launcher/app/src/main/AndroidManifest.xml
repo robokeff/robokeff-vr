@@ -21,6 +21,8 @@
     <application
         android:testOnly="true"
         android:label="@string/app_name"
+        android:icon="@drawable/ic_vrkeff"
+        android:roundIcon="@drawable/ic_vrkeff"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
         android:usesCleartextTraffic="false">
@@ -52,6 +54,14 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
         </activity>
+
+        <activity-alias android:name=".Lobby" android:targetActivity=".MainActivity"
+            android:exported="true" android:label="VRKeff · לובי" android:icon="@drawable/ic_lobby">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
 
         <!-- Device Owner -->
         <receiver

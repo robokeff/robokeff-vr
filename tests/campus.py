@@ -67,6 +67,16 @@ def test_game(page):
       }
       window.clickLabel=t=>[...scene.querySelectorAll('.clickable')].find(n=>n.getAttribute('he-text')?.value.includes(t))?.emit('click')
       window.cards=()=>scene.querySelectorAll('#campusSet a-box.clickable')
+      clickLabel('חיפוש בעברית')
+    }""")
+    page.wait_for_function("document.querySelectorAll('#campusSet .clickable').length>30")
+    page.evaluate("""()=>{
+      for(const k of ['ד','ב','ו','ר','י','ם','חפש']){
+        [...scene.querySelectorAll('.clickable')].find(n=>n.getAttribute('he-text')?.value==='*'+k).emit('click')
+      }
+    }""")
+    page.wait_for_function("cards().length===1")
+    page.evaluate("""()=>{
       clickLabel('כל העולמות')
     }""")
     page.wait_for_function("cards().length===12")

@@ -481,7 +481,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261217073004'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261217073703'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -6794,7 +6794,7 @@ async function startDevice(){
       const N = window.RoboKeffNative; try { N?.checkUpdate?.(); } catch {}
       let v = ''; try { v = (await (await fetch('version.json?t=' + Date.now(), {cache: 'no-store'})).json()).v; } catch {}
       if (/^\d{14}$/.test(v) && v > APP_VERSION) { b.textContent = '⬆ מעדכן את המערכת…'; setTimeout(() => reloadToVersion(v), 800); return; }
-      b.textContent = !v ? 'לא ניתן לבדוק את גרסת האתר כרגע' : N?.checkUpdate ? '✓ נבדק – אם יש גרסה חדשה יופיע חלון "התקנה"' : '✓ המערכת מעודכנת';
+      b.textContent = !v ? 'לא ניתן לבדוק את גרסת האתר כרגע' : N?.checkUpdate ? 'האתר מעודכן · תוצאת בדיקת האפליקציה בסרגל העליון' : '✓ המערכת מעודכנת';
       setTimeout(() => { b.disabled = false; b.textContent = '⬆ בדיקת עדכון'; }, 6000); };
     $('#logo').onclick = () => {   // 5 לחיצות על הלוגו → תפריט מורה
       const t = Date.now(); P.taps = t - P.tapT < 1500 ? P.taps + 1 : 1; P.tapT = t;
@@ -6941,6 +6941,13 @@ async function startDevice(){
     const old = campus; campus = null;
     if(old){ old.dispose?.(); old.cleanup?.(); old.overlay?.remove(); }
   }
+  const keyRows=['1234567890','קראטוןםפ','שדגכעיחלךף','זסבהנמצתץ'].map(row=>[...row]).concat([['מחיקה','רווח','ניקוי','חפש']]);
+  function editQuery(q,k){
+    return k==='מחיקה'?q.slice(0,-1):k==='ניקוי'?'':(q+(k==='רווח'?' ':k)).slice(0,40);
+  }
+  function matchesQuery(c,q){
+    return [c.title,c.description,c.world?.subtitle,...subjectsOf(c)].join(' ').toLowerCase().includes(q.trim().toLowerCase());
+  }
   async function startCampus(saved=null){
     if (campus || isLocked() || onBreak() || !P.content.length) return;
     if(window.RoboKeffNative?.openBrowser && !navigator.xr) return openInBrowser({id:'__campus'});
@@ -6969,10 +6976,11 @@ async function startDevice(){
       let {grade='',subject='',mode='subjects',page=0}=saved||{};
       const history=saved?.history||[];
       let revision=0, pending=null;
-      const locationState=()=>({grade,subject,mode,page});
+      let query='',draft='';
+      const locationState=()=>({grade,subject,mode,page,query});
       function back(){
         pending=null;
-        ({grade,subject,mode,page}=history.pop()||{grade:'',subject:'',mode:'subjects',page:0});
+        ({grade,subject,mode,page,query=''}=history.pop()||{grade:'',subject:'',mode:'subjects',page:0});
         menu();
       }
       const camera=rig.querySelector('[camera]');
@@ -7169,12 +7177,12 @@ async function startDevice(){
         const byGrade=all.filter(c=>!grade||c.world?.grades?.includes(grade));
         const subjects=[...new Set(byGrade.flatMap(subjectsOf))];
         if(!subjects.includes(subject))subject='';
-        const worlds=byGrade.filter(c=>!subject||subjectsOf(c).includes(subject));
+        const worlds=query?all.filter(c=>matchesQuery(c,query)):byGrade.filter(c=>!subject||subjectsOf(c).includes(subject));
         function go(next,g='',k=''){
-          if(mode===next&&g===grade&&k===subject&&page===0)return;
+          if(!query&&mode===next&&g===grade&&k===subject&&page===0)return;
           anchor=null;
           history.push(locationState());
-          pending=null;grade=g;subject=k;mode=next;page=0;menu();
+          pending=null;query='';grade=g;subject=k;mode=next;page=0;menu();
         }
         const rows=mode==='grades'?grades.map(g=>({
           title:'כיתה '+g,icon:'🎓',items:all.filter(c=>c.world?.grades?.includes(g)),action:()=>go('subjects',g)
@@ -7202,17 +7210,30 @@ async function startDevice(){
         set.append(gallery);
         if(mode==='room')gallery.innerHTML='<a-plane width="6.45" height="3.94" position="0 1.98 -4.58" material="shader:flat;color:#081329"></a-plane>';
         const school=P.school?.name||'VRKeff';
-        const heading=mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
+        const heading=mode==='keys'?'חיפוש בכל העולמות':query&&mode==='worlds'?'תוצאות עבור '+query:mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
         sign(note||[school,grade&&'כיתה '+grade,heading].filter(Boolean).join('  ·  '),0,3.69,5.96,.39,null,'#142e55');
         if(mode==='room'){
           sign('פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|לחצו על כפתור Meta בשלט הימני ופתחו הגדרות מהירות.|בחרו גבולות והגדירו אזור נייח או שטח פנוי בחדר.|הלובי אינו מחליף את הגנת הגבולות של המשקפת.',0,2.42,5.8,1.55,null,'#17385b');
           sign('האזור פנוי ובטוח · המשך',0,1.18,3.8,.58,confirmRoom,'#086555');
+        }else if(mode==='keys'){
+          const display=sign(draft||'הקלידו שם עולם או מקצוע',0,3.1,5.4,.45,null,'#164e70');
+          keyRows.forEach((row,j)=>row.forEach((key,i)=>{
+            const step=j===4?1.36:.55;
+            sign(key,(i-(row.length-1)/2)*step,2.53-j*.54,step-.055,.46,()=>{
+              if(key==='חפש'){
+                query=draft.trim();grade=subject='';page=0;mode='worlds';menu();return;
+              }
+              draft=editQuery(draft,key);
+              display.setAttribute('he-text','value','*'+(draft||'הקלידו שם עולם או מקצוע'));
+            },key==='חפש'?'#007264':'#25375d');
+          }));
         }else{
           const tab=(label,x,active,fn)=>sign(label,x,3.19,1.91,.39,fn,active?'#006d70':'#25375d');
           if(grade&&mode==='subjects')tab('כל העולמות לכיתה',2.02,true,()=>go('worlds',grade));
           else tab('לפי מקצוע',2.02,mode==='subjects',()=>go('subjects'));
           tab('כל העולמות · '+all.length,0,mode==='worlds'&&!grade&&!subject,()=>go('worlds'));
           if(grades.length)tab('לפי כיתה',-2.02,mode==='grades',()=>go('grades'));
+          sign('חיפוש בעברית',-3.78,2.61,1.4,.44,()=>{draft=query;go('keys')},'#006d70');
           const bee=byGrade.find(c=>c.url===beeContent.url);
           if(bee && mode==='subjects' && !page)
             sign('🐝 בעקבות הדבורה',0,2.78,2.35,.33,()=>openWorld(bee),'#965600');
@@ -7315,7 +7336,7 @@ async function startDevice(){
     if (P.grade && !grades.includes(P.grade)) P.grade = null;
     const q = (P.q || '').trim().toLowerCase();
     const shown = P.content.filter(c => (!P.cat || subjectsOf(c).includes(P.cat)) && (!P.grade || (c.world?.grades || []).includes(P.grade))
-      && (!q || (c.title + ' ' + (c.description || '') + ' ' + (c.world?.subtitle || '')).toLowerCase().includes(q)));
+      && (!q || matchesQuery(c,q)));
     const GCOL = ['#f472b6', '#fb923c', '#facc15', '#4ade80', '#2dd4bf', '#38bdf8', '#818cf8', '#c084fc', '#f87171', '#a3e635', '#22d3ee', '#e879f9'];
     const gCol = g => GCOL[Math.max(0, ORD.indexOf(g)) % GCOL.length];
     const inGrade = (c, g) => !g || (c.world?.grades || []).includes(g);
@@ -7358,12 +7379,23 @@ async function startDevice(){
           <h1>מה לומדים היום? 🚀</h1>
           ${!isLocked() && P.content.length ? '<button class="btn primary bigbtn" data-campus>🏫 כניסה ללובי בית הספר ב־VR</button>' : ''}
           <div class="hh-stats"><span>🥽 ${P.content.length} עולמות ותכנים</span><span>📚 ${cats.length} מקצועות</span>${P.device?.name ? `<span>👓 ${esc(P.device.name)}</span>` : ''}</div></div>
-        <input class="hsearch" type="search" placeholder="🔎 חיפוש עולם" value="${esc(P.q || '')}"></div>
+        <button class="btn" data-hekeys>מקלדת עברית</button><input class="hsearch" type="search" placeholder="🔎 חיפוש עולם" value="${esc(P.q || '')}"></div>
       ${main}`;
     el.querySelectorAll('[data-back]').forEach(b => b.onclick = () => { if (b.dataset.back === 'up') P.cat = null; else { P.cat = null; P.grade = null; } goHome(); window.scrollTo(0, 0); });
     el.querySelectorAll('[data-cat]').forEach(b => b.onclick = () => { if (isLocked()) return; P.cat = b.dataset.cat || null; goHome(); window.scrollTo(0, 0); });
     el.querySelectorAll('[data-grade]').forEach(b => b.onclick = () => { if (isLocked()) return; P.grade = b.dataset.grade || null; goHome(); if (!P.cat) window.scrollTo(0, 0); });
     const sr = el.querySelector('.hsearch'); if (sr) { sr.oninput = () => { clearTimeout(P.qT); P.qT = setTimeout(() => { P.q = sr.value; goHome(); const s2 = $('#stage .hsearch'); if (s2) { s2.focus(); s2.setSelectionRange(s2.value.length, s2.value.length); } }, 350); }; }
+    el.querySelector('[data-hekeys]').onclick=()=>{
+      clearTimeout(P.qT);
+      const dlg=modal({title:'חיפוש בעברית',body:`<div dir="rtl" style="text-align:center">
+        <output style="display:block;font-size:24px;min-height:44px"></output>
+        ${keyRows.map(row=>`<div dir="ltr" style="display:flex;gap:3px;margin:5px 0">${row.map(k=>`<button class="btn" style="flex:1;min-width:0;justify-content:center;padding:12px 0;font-size:20px">${k}</button>`).join('')}</div>`).join('')}</div>`});
+      const out=dlg.el.querySelector('output');out.textContent=sr.value;
+      dlg.el.querySelectorAll('output ~ div button').forEach(b=>b.onclick=()=>{
+        if(b.textContent==='חפש'){P.q=out.textContent.trim();P.grade=P.cat=null;dlg.close();goHome();}
+        else out.textContent=editQuery(out.textContent,b.textContent);
+      });
+    };
     el.querySelectorAll('.tile').forEach(t => t.onclick = () => { if (!isLocked()) open(P.content.find(c => c.id === t.dataset.id), true); });
     // carousels: one row per subject; big arrows (easy with the headset laser) and swipe
     el.querySelectorAll('.hcar-w').forEach(w => { const row = w.querySelector('.hcar'), step = () => row.clientWidth * 0.8 * (getComputedStyle(row).direction === 'rtl' ? -1 : 1);

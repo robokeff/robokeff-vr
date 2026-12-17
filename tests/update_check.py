@@ -55,6 +55,12 @@ def test_game(page):
     v=json.loads((root/'version.json').read_text())['v']
     page.wait_for_function("v=>document.querySelector('#pver')?.textContent.includes(v)",arg='#'+v[-6:])
     print(page.inner_text('#pver'))
+    page.locator(".vw-go").click()
+    page.locator('[data-hekeys]').click()
+    for k in ['ד','ב','ו','ר','ה','חפש']:
+        page.get_by_role('button',name=k,exact=True).click()
+    page.wait_for_selector('.tile')
+    assert 'בעקבות הדבורה' in page.inner_text('.hgrid')
     page.route('**/version.json*',lambda r:r.abort())
     page.locator('#pupd').evaluate('e=>e.click()')
     page.wait_for_function("document.querySelector('#pupd').textContent.includes('לא ניתן')")
@@ -63,7 +69,7 @@ def test_game(page):
 try:
     with sync_playwright() as pw:
         browser=pw.chromium.launch(executable_path=shutil.which('chromium'),args=['--enable-unsafe-swiftshader'])
-        page=browser.new_page(viewport={'width':540,'height':360},service_workers='block')
+        page=browser.new_page(viewport={'width':1600,'height':960},service_workers='block')
         page.set_default_timeout(4500)
         test_game(page)
 finally:

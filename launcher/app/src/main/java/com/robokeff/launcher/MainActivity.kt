@@ -53,16 +53,24 @@ class MainActivity : Activity() {
     private val muted = Color.parseColor("#93A0C4")
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
+    private val lobbyUrl = Config.START_URL + "&open=__campus"
+    private fun isLobby(intent: Intent) = intent.component?.className == "$packageName.Lobby"
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (isLobby(intent)) web.loadUrl(lobbyUrl)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) // המסך לא נכבה בזמן שימוש
         Kiosk.applyPolicies(this)
         setContentView(buildUi())
-        web.loadUrl(Config.START_URL)
+        web.loadUrl(if (isLobby(intent)) lobbyUrl else Config.START_URL)
         AppInventory.report(this)
         Guard.start(this)
         // עדכון עצמי: בדיקה בהפעלה, כל 15 דקות, וכל פעם שחוזרים לאפליקציה
-        Updater.onStatus = { msg -> runOnUiThread { versionLabel.text = msg } }
+        Updater.onStatus = { msg -> runOnUiThread { versionLabel.text = versionText() + "\n" + msg } }
         Updater.check(this)
         val h = Handler(Looper.getMainLooper())
         h.postDelayed(object : Runnable { override fun run() { Updater.check(this@MainActivity); h.postDelayed(this, 15 * 60_000L) } }, 15 * 60_000L)
@@ -271,7 +279,13 @@ class MainActivity : Activity() {
             .setNegativeButton("סגור", null)
             .create()
 
-        var shown = 0
+        fun shortcut(label: String, icon: Int, url: String) {
+            val button = bigButton(label) { dialog.dismiss(); web.loadUrl(url) }
+            button.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
+            list.addView(button)
+        }
+        shortcut("VRKeff", R.drawable.ic_vrkeff, Config.START_URL)
+        shortcut("לובי העולמות", R.drawable.ic_lobby, lobbyUrl)
         for (app in Config.APPROVED_APPS) {
             val intent = launchIntentFor(app.packageName)
             val label = if (intent == null) "${app.label}  (לא מותקנת)" else app.label
@@ -287,9 +301,8 @@ class MainActivity : Activity() {
             }
             btn.isEnabled = intent != null
             list.addView(btn, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { bottomMargin = dp(12) })
-            shown++
+
         }
-        if (shown == 0) list.addView(TextView(this).apply { text = "אין אפליקציות מאושרות"; textSize = 20f })
         dialog.show()
     }
 

@@ -39,25 +39,26 @@ object Updater {
         }
 
     fun check(act: Activity, manual: Boolean = false) {
-        if (busy) return
+        if (busy) { if (manual) say("בדיקת עדכון כבר מתבצעת"); return }
         busy = true
+        if (manual) say("בודק עדכון לאפליקציה…")
         thread(name = "updater") {
             try {
                 val c = get(API, "application/vnd.github+json")
                 if (c.responseCode != 200) { if (manual) say("לא הצלחתי לבדוק עדכונים (${c.responseCode})"); return@thread }
                 val rel = JSONObject(c.inputStream.bufferedReader().readText())
-                val n = Regex("""1\.(\d+)""").find(rel.optString("name"))?.groupValues?.get(1)?.toLongOrNull() ?: return@thread
+                val n = Regex("""1\.(\d+)""").find(rel.optString("name"))?.groupValues?.get(1)?.toLongOrNull() ?: error("פרטי הגרסה חסרים")
                 val latest = 100 + n
                 val cur = currentCode(act)
                 Log.i(TAG, "Update check: current=$cur latest=$latest")
                 if (latest <= cur) { if (manual) say("יש לכם את הגרסה האחרונה"); return@thread }
-                val assets = rel.optJSONArray("assets") ?: return@thread
+                val assets = rel.optJSONArray("assets") ?: error("פרטי הגרסה חסרים")
                 var apiUrl: String? = null
                 for (i in 0 until assets.length()) {
                     val a = assets.getJSONObject(i)
                     if (a.optString("name").endsWith(".apk")) apiUrl = a.optString("url")
                 }
-                if (apiUrl == null) return@thread
+                if (apiUrl == null) error("קובץ ההתקנה חסר")
                 say("⬇ מוריד עדכון לגרסה 1.$n...")
                 val f = File(act.cacheDir, "update.apk")
                 get(apiUrl, "application/octet-stream").inputStream.use { inp -> f.outputStream().use { inp.copyTo(it) } }
@@ -65,7 +66,7 @@ object Updater {
                 install(act, f)
             } catch (e: Exception) {
                 Log.e(TAG, "Update failed", e)
-                if (manual) say("העדכון נכשל: ${e.message}")
+                say("עדכון האפליקציה נכשל. בדקו חיבור ונסו שוב")
             } finally { busy = false }
         }
     }
@@ -97,7 +98,10 @@ class InstallReceiver : BroadcastReceiver() {
                 try { ctx.startActivity(confirm) } catch (e: Exception) { Log.e(TAG, "confirm failed", e) }
             }
             PackageInstaller.STATUS_SUCCESS -> Log.i(TAG, "Update installed")
-            else -> Log.w(TAG, "Install status: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            else -> {
+                Updater.onStatus?.invoke("ההתקנה בוטלה או נכשלה. בדקו הרשאת התקנה")
+                Log.w(TAG, "Install status: ${intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)}")
+            }
         }
     }
 }
