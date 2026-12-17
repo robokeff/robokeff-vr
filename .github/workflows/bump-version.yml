@@ -22,4 +22,5 @@ jobs:
           grep -q "const APP_VERSION = '$v'" index.html || exit 1
           printf '{"v":"%s"}\n' "$v" > version.json
           git config user.name "vrkeff-bot"; git config user.email "bot@robokeff.co.il"
-          git commit -am "version bump" && git push
+          git commit -am "version bump"
+          for i in 1 2 3 4; do git push && exit 0; sleep 5; git pull --rebase || exit 1; done; exit 1
