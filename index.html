@@ -5304,14 +5304,33 @@ function registerWorldMove(){
     let vy = (dy + 4.9 * tf * tf) / tf; while (vy - 9.8 * tf > -1.2 && tf < 1.6) { tf += 0.05; vy = (dy + 4.9 * tf * tf) / tf; }
     const need = new THREE.Vector3(dx / tf, vy, dz / tf), k = Math.min(0.9, 0.55 + (cos - 0.75) * 1.4); v.lerp(need, k);
     if (k > 0.85) v.copy(need); } catch {} };
-  if (!AFRAME.components['rk-hoop']) AFRAME.registerComponent('rk-hoop', {init(){ this.prev = new Map(); this.c = new THREE.Vector3(); this.b = new THREE.Vector3(); this.last = 0; },
+  // 18.12 (ברוך: "הכדור עובר את הסל, הקרש לא מונע אותו. שייפול בתוך הסל. ושאני קולע סל, אני רוצה שיספור לי נקודות"):
+  // הלוח והטבעת עוצרים ומקפיצים את הכדור, הרשת מכוונת אותו למטה, ולוח ניקוד סופר סלים ושומר שיא (לחיצה על הלוח מאפסת)
+  if (!AFRAME.components['rk-hoop']) AFRAME.registerComponent('rk-hoop', {init(){ this.prev = new Map(); this.c = new THREE.Vector3(); this.b = new THREE.Vector3(); this.l = new THREE.Vector3(); this.lv = new THREE.Vector3(); this.q = new THREE.Quaternion(); this.qi = new THREE.Quaternion(); this.last = 0;
+      this.score = 0; try { this.best = +localStorage.getItem('rk_hoop_best') || 0; } catch { this.best = 0; }
+      const sb = this.sb = document.createElement('a-entity'); sb.setAttribute('position', '0 2.34 -.1'); sb.classList.add('clickable', 'rk-nopoke');
+      sb.addEventListener('click', () => { this.score = 0; this.show(); try { RKX.fx('select'); } catch {} }); this.el.append(sb); this.show(); },
+    show(){ this.sb.setAttribute('he-text', {value: '🏀 סלים: ' + this.score + '   ·   🏆 שיא: ' + this.best, width: .72, height: .13, size: 60, bg: 'rgba(15,23,42,.95)', color: '#fde047', border: '#f97316'}); },
     tick(t){ if (!this.el.object3D.visible || !window.__rkGrab) return; let o = this.el.object3D; while (o) { if (!o.visible) return; o = o.parent; }
       const ring = this.el.querySelector('.rk-hoop-ring'); if (!ring) return; ring.object3D.getWorldPosition(this.c); window.__rkHoopRing = ring.object3D; window.__rkHoopAt = performance.now();
+      const H = this.el.object3D; H.getWorldQuaternion(this.q); this.qi.copy(this.q).invert();
       for (const e of window.__rkGrab) { const g = e.components?.['rk-grab']; if (!g || !g.data?.ball || !e.object3D) continue;
         e.object3D.getWorldPosition(this.b); const py = this.prev.get(e); this.prev.set(e, this.b.y);
-        if (g.holder || py == null) continue;
-        if (py > this.c.y && this.b.y <= this.c.y && Math.hypot(this.b.x - this.c.x, this.b.z - this.c.z) < 0.15 && t - this.last > 1500) { this.last = t;
-          try { RKX.fx('win'); } catch {} try { RKX.buzz(0.6, 80); } catch {} try { RKX.speak('סל! כל הכבוד'); } catch {} } } }});
+        if (g.holder) continue;
+        if (g.vel) { const r = (+e.getAttribute('radius') || 0.09), L = H.worldToLocal(this.l.copy(this.b)), V = this.lv.copy(g.vel).applyQuaternion(this.qi); let hit = false;
+          // הלוח: חזית ב-z=-0.085, רוחב 0.72, גובה 1.71 עד 2.19
+          if (Math.abs(L.x) < 0.36 + r * 0.5 && L.y > 1.71 - r * 0.5 && L.y < 2.19 + r * 0.5 && L.z < -0.085 + r && L.z > -0.13 - r && V.z < 0) { L.z = -0.085 + r; V.z = -V.z * 0.55; V.x *= 0.8; hit = true; }
+          // הטבעת: מעגל ברדיוס 0.16 סביב (0, 1.75, 0.1), עובי 0.011
+          const dx = L.x, dz = L.z - 0.1, dh = Math.hypot(dx, dz) || 1e-4, qx = dx / dh * 0.16, qz = 0.1 + dz / dh * 0.16, nx = L.x - qx, ny = L.y - 1.75, nz = L.z - qz, nd = Math.hypot(nx, ny, nz), m = r + 0.011;
+          if (nd < m && nd > 1e-4) { const ux = nx / nd, uy = ny / nd, uz = nz / nd, vn = V.x * ux + V.y * uy + V.z * uz; L.x += ux * (m - nd); L.y += uy * (m - nd); L.z += uz * (m - nd);
+            if (vn < 0) { V.x -= 1.6 * vn * ux; V.y -= 1.6 * vn * uy; V.z -= 1.6 * vn * uz; } hit = true; }
+          // הרשת: כדור שבתוך הטבעת ומתחתיה מכוון למרכז ונופל דרכה
+          if (L.y < 1.75 && L.y > 1.52 && dh < 0.16) { V.x *= 0.85; V.z *= 0.85; L.x += (0 - L.x) * 0.15; L.z += (0.1 - L.z) * 0.15; hit = true; }
+          if (hit) { g.vel.copy(V.applyQuaternion(this.q)); e.object3D.position.copy(e.object3D.parent.worldToLocal(H.localToWorld(L))); if (nd < m && t - (this.clank || 0) > 250) { this.clank = t; try { RKX.init() && RKX.tone(180, RKX.ctx.currentTime, 0.08, {type: 'triangle', g: 0.12}); } catch {} } } }
+        if (py == null) continue;
+        if (py > this.c.y && this.b.y <= this.c.y && Math.hypot(this.b.x - this.c.x, this.b.z - this.c.z) < 0.13 && t - this.last > 1200) { this.last = t; this.score++;
+          const rec = this.score > this.best; if (rec) { this.best = this.score; try { localStorage.setItem('rk_hoop_best', this.best); } catch {} } this.show();
+          try { RKX.fx('win'); } catch {} try { RKX.buzz(0.6, 80); } catch {} try { RKX.speak(rec && this.best > 1 ? 'שיא חדש!' : 'סל! כל הכבוד'); } catch {} } } }});
   if (!AFRAME.components['rk-radio']) AFRAME.registerComponent('rk-radio', {init(){ this.el.classList.add('clickable'); this.el.addEventListener('click', () => rkRadioToggle(this.el)); }});
   AFRAME.registerComponent('rk-planet', {schema: {type: 'string', default: 'earth'},
     init(){ this.spin = (0.12 + (this.data.length % 4) * 0.05) * (this.data === 'moon' ? 0.5 : 1); },
@@ -9191,6 +9210,7 @@ async function startDevice(){
         set.append(gallery);
         // 18.12 (ברוך: "אני עם ידיים ומדליק אותו, והוא לא עובד"): בלובי התנועה הייתה כבויה, ולכן הג'ויסטיק לא הופיע. עכשיו אפשר ללכת בלובי (לפינת המשחקים ולסל): ג'ויסטיק בידיים ובבקרים
         {const mv=rig.components['rk-move'];if(mv&&!mv.isPlaying&&mode!=='room'&&mode!=='keys')mv.play();}
+        if(!state.pcWarm){state.pcWarm=1;try{RKX.prewarm(['מצב ישיבה','מצב עמידה','מצב הליכה בחדר','פינת המשחקים פתוחה','פינת המשחקים מוסתרת','סל! כל הכבוד','שיא חדש!'])}catch{}}
         if(mode==='room')gallery.innerHTML='<a-plane width="6.45" height="3.94" position="0 1.98 -4.58" material="shader:flat;color:#081329"></a-plane>';
         const school=P.school?.name||'VRKeff';
         const heading=mode==='keys'?'חיפוש בכל העולמות':query&&mode==='worlds'?'תוצאות עבור '+query:mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':mode==='recent'?'המשך מאיפה שעצרתם':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
