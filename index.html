@@ -6950,8 +6950,10 @@ async function startDevice(){
         back();
         if(target)openWorld(target);
       }
-      function openWorld(c){
-        if(opening||leaving||isLocked()||onBreak()||!P.content.includes(c))return;
+      function openWorld({id}){
+        // Sync replaces the objects even when the visible catalogue is unchanged.
+        const c=P.content.find(item=>item.id===id);
+        if(!c||opening||leaving||isLocked()||onBreak())return;
         if(!roomReady){anchor=null;history.push(locationState());pending=c.id;mode='room';page=0;menu();return;}
         opening=true;
         externalVisit(c);
@@ -6991,7 +6993,15 @@ async function startDevice(){
       }
       function externalVisit(c){
         if(leaving||isLocked()||onBreak()||!P.content.some(x=>x.id===c.id)){opening=false;return;}
-        const resume=()=>{if(campus!==state)return;if(isLocked()||onBreak()||!P.content.some(x=>x.id===c.id)){leaving=false;return goHome();}P.campusView={...locationState(),history};dismissCampus();P.returnCampus=true;open(c,true);};
+        const resume=()=>{
+          if(campus!==state)return;
+          const current=P.content.find(item=>item.id===c.id);
+          if(!current||isLocked()||onBreak()){leaving=false;return goHome();}
+          P.campusView={...locationState(),history};
+          dismissCampus();
+          P.returnCampus=true;
+          open(current,true);
+        };
         if(sc.is('vr-mode')){leaving=true;let done=false;const finish=()=>{if(done)return;done=true;resume()};sc.addEventListener('exit-vr',finish,{once:true});try{Promise.resolve(sc.exitVR()).catch(()=>{if(!done){sc.removeEventListener('exit-vr',finish);leaving=false;opening=false;menu('לא ניתן לפתוח כרגע, נסו שוב');}})}catch{sc.removeEventListener('exit-vr',finish);leaving=false;opening=false;menu('לא ניתן לפתוח כרגע, נסו שוב');}}else resume();
       }
       function menu(note=''){
