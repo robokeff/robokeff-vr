@@ -463,6 +463,12 @@ const PARAMS = new URLSearchParams(location.search);
 const REMOTE_TOKEN = /^[0-9a-f-]{36}$/i.test(PARAMS.get('remote') || '') ? PARAMS.get('remote') : (DEMO && PARAMS.get('remote') === 'demo' ? 'demo' : null);
 const beePreview=PARAMS.get('bee')==='787';
 const beeContent={id:'78700000-0000-4000-8000-000000000787',type:'webxr',url:'builtin:bee787',category:'מדע',title:'בעקבות הדבורה',thumbnail:'games/bee787/cover.jpg',description:'נבחרת המובילים 787 · המנחיל, רמת גן'};
+// כיתות לעולמות המובנים (אין להם כיתות במסד): בלי זה הם נעלמים מהלובי אחרי שבוחרים כיתה
+const BUILTIN_GRADES={'builtin:solar':['ה','ו'],'builtin:heart':['ה','ו'],'builtin:digestion':['ה','ו'],'builtin:robot-parts':['ה','ו','ז','ח'],
+  'builtin:geometry':['ו','ז','ח'],'builtin:art-studio':['א','ב','ג','ד','ה','ו'],'builtin:ride-safe':['ב','ג','ד','ה','ו'],'builtin:bee787':['ה','ו','ז','ח']};
+const gradesOf=c=>c?.world?.grades?.length?c.world.grades:(BUILTIN_GRADES[c?.url]||[]);
+// תוכן בלי כיתות בכלל מופיע בכל הכיתות, כדי ששום עולם לא ייעלם
+const inGradeOf=(c,g)=>!g||!gradesOf(c).length||gradesOf(c).includes(g);
 // The public demo has no database foreign key until assigned through permissions.
 function isBeeTestSchool(school){
   const name=(school?.name||'').trim().replace(/\s+/g,' ');
@@ -772,7 +778,7 @@ function makeDemoApi(){
     async alerts(){ return S().alerts || (S().alerts = [{id: 1, service: 'gemini_tts', kind: 'quota', title: 'נגמרה המכסה של שירות הקריינות (Gemini TTS)', detail: 'הדגמה: המכסה היומית של המודל נגמרה', count: 12, first_at: nowISO(), last_at: nowISO(), resolved_at: null}]); },
     async resolveAlert(id){ const a = (S().alerts || []).find(x => x.id === id); if (a) a.resolved_at = nowISO(); db.save(); },
     async deleteAlert(id){ S().alerts = (S().alerts || []).filter(x => x.id !== id); db.save(); },
-    async usage(){ return {db_mb: 16, db_limit: 500, storage_mb: 258, storage_limit: 1024, tts_mb: 180}; },
+    async usage(){ return {db_mb: 16, db_limit: 8192, storage_mb: 258, storage_limit: 102400, tts_mb: 180}; },
     async clearErrors(){ S().errors = []; db.save(); },
     async saveContent(c){
       if (!isSuper()) { if (!c.school_id || c.school_id !== me().school_id) throw new Error('מנהל בית ספר יכול לערוך רק תכנים של בית הספר שלו'); }
@@ -5259,7 +5265,7 @@ function lessonForm(l){
   draw();
 }
 // סינון בחלונות הבחירה: חיפוש, כיתה ומקצוע (לפי נתוני העולם או הקטגוריה)
-const pickMeta = c => ({g: (c?.world?.grades || []).join(','), s: [...new Set([...(c?.world?.subjects || []), c?.category].filter(Boolean))].join(',')});
+const pickMeta = c => ({g: gradesOf(c).join(','), s: [...new Set([...(c?.world?.subjects || []), c?.category].filter(Boolean))].join(',')});
 function pickFilterBar(items){
   const gs = [...new Set(items.flatMap(x => (x.g || '').split(',').filter(Boolean)))], ORD = 'אבגדהוזחטיכיאיב';
   gs.sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
@@ -5402,10 +5408,10 @@ const ALERT_SVC = {
     fix: 'נכנסים לקונסולה של Green API: מחדשים או משדרגים את התוכנית, או סורקים שוב את הברקוד אם הטלפון התנתק. אחר כך לוחצים "🔌 בדיקת התחברות" בעמוד הוואטסאפ.',
     links: [['💳 תשלום ותוכנית ב-Green API', 'https://console.green-api.com/'], ['🟢 הגדרות הוואטסאפ במערכת', '#wa']]},
   supabase_storage: {name: 'אחסון קבצים (Supabase)', icon: '🗄', what: 'כשהאחסון מתמלא, אי אפשר לשמור תמונות, קריינות וקבצים חדשים.',
-    fix: 'שדרוג לתוכנית Pro ב-Supabase (8GB מסד, 100GB אחסון), או ניקוי קבצים ישנים. הקריינות שמורה כקבצי WAV ותופסת את רוב המקום.',
+    fix: 'החשבון בתוכנית Pro של Supabase (100GB אחסון). אם מתקרבים לגבול: ניקוי קבצים ישנים או הגדלת מגבלת ההוצאה ב-Supabase. הקריינות שמורה כקבצי WAV ותופסת את רוב המקום.',
     links: [['💳 תוכנית ותשלום ב-Supabase', `https://supabase.com/dashboard/org/${ORG}/billing`], ['📊 שימוש', `https://supabase.com/dashboard/org/${ORG}/usage`]]},
   supabase_db: {name: 'מסד נתונים (Supabase)', icon: '🧮', what: 'כשמסד הנתונים מתמלא, המערכת עוברת למצב קריאה בלבד ואי אפשר לשמור שינויים.',
-    fix: 'שדרוג לתוכנית Pro ב-Supabase, או ניקוי יומן השגיאות ודוחות ישנים.',
+    fix: 'החשבון בתוכנית Pro של Supabase (8GB מסד). אם מתקרבים לגבול: ניקוי יומן השגיאות ודוחות ישנים.',
     links: [['💳 תוכנית ותשלום ב-Supabase', `https://supabase.com/dashboard/org/${ORG}/billing`], ['📊 שימוש', `https://supabase.com/dashboard/org/${ORG}/usage`]]},
   other: {name: 'שירות חיצוני', icon: '⚠️', what: 'אחד השירותים החיצוניים החזיר שגיאת תשלום או קרדיט.', fix: 'בפרטים רואים איזה שירות. נכנסים לחשבון שלו ומחדשים.', links: []}
 };
@@ -7257,9 +7263,9 @@ async function startDevice(){
         else clear();
         P.current=null;header();
         const all=P.content;
-        const grades=[...new Set(all.flatMap(c=>c.world?.grades||[]))].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),'he'));
+        const grades=[...new Set(all.flatMap(gradesOf))].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),'he'));
         if(!grades.includes(grade))grade='';
-        const byGrade=all.filter(c=>!grade||c.world?.grades?.includes(grade));
+        const byGrade=all.filter(c=>inGradeOf(c,grade));
         const subjects=[...new Set(byGrade.flatMap(subjectsOf))];
         if(!subjects.includes(subject))subject='';
         const worlds=query?all.filter(c=>matchesQuery(c,query)):byGrade.filter(c=>!subject||subjectsOf(c).includes(subject));
@@ -7270,7 +7276,7 @@ async function startDevice(){
           pending=null;query='';grade=g;subject=k;mode=next;page=0;menu();
         }
         const rows=mode==='grades'?grades.map(g=>({
-          title:'כיתה '+g,icon:'🎓',items:all.filter(c=>c.world?.grades?.includes(g)),action:()=>go('subjects',g)
+          title:'כיתה '+g,icon:'🎓',items:all.filter(c=>inGradeOf(c,g)),action:()=>go('subjects',g)
         })):mode==='subjects'?subjects.map(k=>({
           title:k,icon:sIc(k),items:byGrade.filter(c=>subjectsOf(c).includes(k)),action:()=>go('worlds',grade,k)
         })):mode==='worlds'?worlds.map(c=>({
@@ -7425,16 +7431,16 @@ async function startDevice(){
     closeWin(); P.current = null; const el = $('#stage'); exitVR(el);
     const cats = [...new Set(P.content.flatMap(subjectsOf))];
     if (P.cat && !cats.includes(P.cat)) P.cat = null;
-    const ORD = 'אבגדהוזחטיכיאיב', grades = [...new Set(P.content.flatMap(c => c.world?.grades || []))].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
+    const ORD = 'אבגדהוזחטיכיאיב', grades = [...new Set(P.content.flatMap(gradesOf))].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
     if (P.grade && !grades.includes(P.grade)) P.grade = null;
     const q = (P.q || '').trim().toLowerCase();
-    const shown = P.content.filter(c => (!P.cat || subjectsOf(c).includes(P.cat)) && (!P.grade || (c.world?.grades || []).includes(P.grade))
+    const shown = P.content.filter(c => (!P.cat || subjectsOf(c).includes(P.cat)) && inGradeOf(c, P.grade)
       && (!q || matchesQuery(c,q)));
     const GCOL = ['#f472b6', '#fb923c', '#facc15', '#4ade80', '#2dd4bf', '#38bdf8', '#818cf8', '#c084fc', '#f87171', '#a3e635', '#22d3ee', '#e879f9'];
     const gCol = g => GCOL[Math.max(0, ORD.indexOf(g)) % GCOL.length];
-    const inGrade = (c, g) => !g || (c.world?.grades || []).includes(g);
+    const inGrade = inGradeOf;
     const ofSubj = (k, list = P.content) => list.filter(c => subjectsOf(c).includes(k));
-    const gRange = list => { const gs = [...new Set(list.flatMap(c => c.world?.grades || []))].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
+    const gRange = list => { const gs = [...new Set(list.flatMap(gradesOf))].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
       return !gs.length ? '' : gs.length === 1 ? `כיתה ${gs[0]}` : `כיתות ${gs[0]}–${gs[gs.length - 1]}`; };
     // כרטיס מקצוע: צבע וסמל של המקצוע, כמה עולמות, טווח כיתות, והצצה לתמונות של העולמות
     const sCard = (k, list, mini = false) => { const peek = list.slice(0, 3).map(c => { const im = imgOf(c); return im ? `<i style="background-image:url('${esc(im)}')"></i>` : `<i>${c.world?.icon || sIc(k)}</i>`; }).join('');
