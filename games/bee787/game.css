@@ -1,12 +1,12 @@
 .bee-intro{height:100%;display:grid;align-items:center;padding-inline:6vw;background:linear-gradient(270deg,#042636fa,#042636cc 30%,transparent 82%),url(cover.jpg) center/cover;color:white}
-.bee-intro h1{font-size:clamp(38px,6vw,100px);margin:12px 0;color:#ffcf45}
-.bee-intro p{font-size:clamp(16px,1.6vw,25px);max-width:26em;line-height:1.5}
-.bee-ui{position:absolute;inset:0;z-index:6;pointer-events:none;color:#fff;direction:rtl;font:500 clamp(16px,1.4vw,23px)/1.37 Arial,sans-serif}
-.bee-ui button{border:1px solid #b9f9ed80;background:#0c4953;color:white;border-radius:14px;padding:10px 16px;cursor:pointer;font:inherit;font-weight:bold;min-height:44px;pointer-events:auto}
+.bee-intro h1{font-size:clamp(30px,4.4vw,72px);margin:12px 0;color:#ffcf45}
+.bee-intro p{font-size:clamp(15px,1.3vw,20px);max-width:26em;line-height:1.5}
+.bee-ui{position:absolute;inset:0;z-index:6;pointer-events:none;color:#fff;direction:rtl;font:500 clamp(14px,1.15vw,18px)/1.37 Arial,sans-serif}
+.bee-ui button{border:1px solid #b9f9ed80;background:#0c4953;color:white;border-radius:14px;padding:7px 12px;cursor:pointer;font:inherit;font-weight:bold;min-height:44px;pointer-events:auto}
 .bee-ui button:hover,.bee-ui button:focus-visible{outline:3px solid #fff;filter:brightness(1.18)}
 .bee-ui nav,.bee-ui footer,.bee-ui aside{position:absolute;display:flex;gap:7px;flex-wrap:wrap;align-items:center;justify-content:center;pointer-events:auto}
 .bee-ui nav{top:10px;inset-inline:10px;justify-content:flex-start;font-size:.84em}
-.bee-ui footer,.bee-ui aside{background:#072737f5;padding:14px 19px;border-radius:20px;box-shadow:0 7px 24px #002c4533}
+.bee-ui footer,.bee-ui aside{background:#072737f5;padding:10px 14px;border-radius:20px;box-shadow:0 7px 24px #002c4533}
 .bee-ui footer{bottom:12px;left:50%;transform:translateX(-50%);width:min(96%,910px);text-align:center;max-height:48%;overflow:auto;display:block}
 .bee-ui footer div{display:flex;flex-wrap:wrap;gap:7px;justify-content:center;margin-top:9px}
 .bee-ui footer strong{color:#ffdb71;margin-left:.7em}
@@ -17,11 +17,22 @@
 @media(max-width:680px),(max-height:500px){
 .bee-ui nav{gap:3px;top:3px;inset-inline:3px}
 .bee-ui button{padding:6px 9px;min-height:36px}
-.bee-ui footer{padding:8px;bottom:3px;font-size:15px}
+.bee-ui footer{padding:8px;bottom:3px;font-size:14px}
 .bee-ui aside{font-size:13px;max-width:52%;padding:6px;left:4px;top:22%;max-height:30%}
 .bee-intro{overflow:auto}
 }
 @media(min-width:681px) and (min-height:501px){
-  .bee-ui aside{top:12%;max-height:56%;line-height:1.38}
+  .bee-ui aside{top:12%;max-height:36%;line-height:1.38}
   .bee-ui aside img{max-height:11vh}
+}
+
+.bee-ui{display:flex;flex-direction:column;align-items:flex-start;gap:8px;padding:10px;box-sizing:border-box}
+.bee-ui nav,.bee-ui aside,.bee-ui footer{position:static;box-sizing:border-box;transform:none;max-width:100%}
+.bee-ui nav{flex-shrink:0;font-size:max(13px,.84em)}
+.bee-ui aside{align-self:flex-end;max-width:min(360px,55%);min-height:0}
+.bee-ui footer{margin-top:auto;align-self:center;flex-shrink:0;max-height:46%}
+@media(max-height:500px){
+  .bee-ui{padding:4px;gap:4px}
+  .bee-ui footer{max-height:49%}
+  .bee-ui nav{max-height:24%;overflow:auto}
 }

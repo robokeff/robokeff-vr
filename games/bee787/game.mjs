@@ -29,6 +29,13 @@ export function play({root,sc,rig,el,voice,leave}){
     const e=document.createElement('a-entity');parent.append(e);return e
   }
   const controls=entity(), labels=entity(), objects=entity()
+  for(const [name,x,z,h,yaw] of [['fox',-7.55,.3,.64,48],['deer',7.8,-1,1.38,-52]]){
+    const animal=entity()
+    animal.setAttribute('position',{x,y:0,z})
+    animal.setAttribute('rotation',{x:0,y:yaw,z:0})
+    animal.setAttribute('rk-glb',{src:'assets/models/'+name+'.glb',fit:'h',size:h})
+  }
+  controls.object3D.scale.set(.77,.77,1)
   let phase,place,opts,answers,findings,trial,flight,animation,flagSide,reading,
     chosen,holding,installed,fanOn,fieldOn,reveal,muted=false,screen,windPrediction,seen,quizDone
   function speak(){
@@ -44,9 +51,18 @@ export function play({root,sc,rig,el,voice,leave}){
   function label(parent,text,x,y,z,width,height,fn,bg='#103650'){
     const n=entity(parent)
     n.setAttribute('position',{x,y,z})
-    const lines=text.split('|')
-    const size=Math.floor(Math.min(1540/Math.max(7,...lines.map(l=>l.length)),660*height/width/lines.length))
+    const lines=text.split('|').flatMap(l=>l.length>42?wrap(l,40).split('|'):[l])
+    if(parent!==controls){width*=.86;height*=.86}
+    const size=Math.floor(Math.min(1350/Math.max(7,...lines.map(l=>l.length)),600*height/width/lines.length))
     n.setAttribute('he-text',{value:lines.map(l=>'*'+l).join('|'),width,height,size,bg,border:'#ffe197'})
+    if(parent===controls){
+      // Keep the seated panel legible even beside the greenhouse wall.
+      const overlay=()=>{
+        const mesh=n.getObject3D('mesh')
+        if(mesh){mesh.renderOrder=1000;mesh.material.depthTest=false;mesh.material.depthWrite=false}
+      }
+      n.addEventListener('object3dset',overlay);overlay()
+    }
     if(fn){
       n.classList.add('clickable')
       n.addEventListener('click',()=>{if(n.isConnected)fn()})
@@ -127,21 +143,22 @@ export function play({root,sc,rig,el,voice,leave}){
         const img=document.createElement('a-image')
         img.setAttribute('src',new URL('branch.jpg',import.meta.url).href)
         img.setAttribute('width',1.35);img.setAttribute('height',.76)
-        img.setAttribute('position','-2.42 1.21 -2.7');controls.append(img)
+        img.setAttribute('position','-2.85 1.26 -2.7');controls.append(img)
       }
       const p=new T.Vector3(),dir=new T.Vector3()
       sc.camera.getWorldPosition(p);sc.camera.getWorldDirection(dir)
       controls.object3D.position.copy(p)
       controls.object3D.rotation.y=Math.atan2(-dir.x,-dir.z)
       const lines=wrap(text)
-      label(controls,title,0,1.35,-2.6,2.6,.23)
-      label(controls,lines,0,.85,-2.6,3.25,Math.max(.42,lines.split('|').length*.145))
+      const height=Math.max(.42,lines.split('|').length*.145)
+      label(controls,title,0,.79+height+.18,-2.6,2.6,.23)
+      label(controls,lines,0,.79+height/2,-2.6,3.25,height)
       actions.forEach(([name,fn],i)=>{
         const cols=actions.length===1?1:2
-        label(controls,wrap(name,22),cols===1?0:(.5-i%2)*1.74,-.45-Math.floor(i/2)*.32,-2.52,cols===1?2.7:1.67,.29,fn,'#056456')
+        label(controls,wrap(name,22),cols===1?0:(.5-i%2)*1.74,-.5-Math.floor(i/2)*.36,-2.52,cols===1?2.7:1.67,.32,fn,'#056456')
       })
-      common.forEach(([name,fn],i)=>label(controls,name,2.36,.5-i*.32,-2.48,1.04,.27,fn))
-      if(detail)label(controls,detail.replaceAll('\n','|'),-2.35,0,-2.65,1.85,1.55)
+      common.forEach(([name,fn],i)=>label(controls,name,2.58,.5-i*.32,-2.48,1.04,.27,fn))
+      if(detail)label(controls,detail.replaceAll('\n','|'),-2.83,0,-2.65,1.85,1.55)
     }
     refresh()
   }
@@ -183,7 +200,7 @@ export function play({root,sc,rig,el,voice,leave}){
   }
   function info(text,next){show(text,[['לשאלה',next]])}
   function reset(){
-    animation=flight=reading=flagSide=null
+    animation=flight=reading=flagSide=null;landUntil=0
     opts={scenario:0,wind:1,fan:100,filter:'plates',field:true}
     answers={};trial=findings=null;phase=0;seen=new Set()
     chosen=holding=installed=fanOn=fieldOn=reveal=quizDone=false
@@ -205,7 +222,7 @@ export function play({root,sc,rig,el,voice,leave}){
   function fly(){
     flight=performance.now()
     show('אני עפה לעץ המזרחי. אפשר לעקוב אחריי בשביל או לעבור ישר אל הפרח.',[
-      ['אל הפרח',()=>{flight=null;g.bee.position.set(4.49,1.91,.77);jump('flower');tag()}],
+      ['אל הפרח',()=>{flight=null;landUntil=performance.now()+1500;g.bee.position.set(4.49,1.91,.77);jump('flower');tag()}],
       ['תצפית על המטע',()=>{jump('wide');draw()}]])
   }
   function tag(){
@@ -438,14 +455,32 @@ export function play({root,sc,rig,el,voice,leave}){
     jump('wide')
     animate([p],'הילוך חוזר של הסיב הכחול. שימו לב מאיפה הוא יוצא ואיפה הוא נעצר.',done,true)
   }
+  const eye=new T.Vector3(),heading=new T.Vector3(),goal=new T.Vector3()
+  let lastTick=0,landUntil=0
   function tick(now){
+    const dt=Math.min(.08,(now-lastTick)/1000),t=now*.001
+    lastTick=now
+    g.breeze(t,opts.wind)
+    sc.camera.getWorldPosition(eye)
+    sc.camera.getWorldDirection(heading)
+    heading.y=0;heading.normalize()
+
 
     g.wings.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.55+.36*Math.sin(now*.027)))
     if(flight!==null){
       const u=Math.min(1,(now-flight)/6700)
       g.bee.position.set(-5.52+10.01*u,2-.09*u+Math.sin(Math.PI*u)*.87,2.4-1.63*u)
-      if(u===1)flight=null
+      if(u===1){flight=null;landUntil=now+1500}
+    }else if(now>landUntil){
+      // Follow the player's horizontal heading without moving the camera.
+      const side=.81+.065*Math.sin(t*1.6)
+      goal.copy(eye).addScaledVector(heading,1.92)
+      goal.x-=heading.z*side;goal.z+=heading.x*side
+      goal.y+=.06+.065*Math.sin(t*2.7)
+      g.bee.position.lerp(goal,1-Math.exp(-dt*3.4))
     }
+    g.bee.lookAt(eye)
+    g.bee.rotateZ(.065*Math.sin(t*2))
     if(fanOn)g.rotor.rotation.z=now*.00009*opts.fan
     const a=animation
     if(a&&!a.paused){

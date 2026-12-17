@@ -7,13 +7,13 @@ export function orchard(root){
     const o=new T.Group();parent.add(o);o.position.set(x,y,z);return o
   }
   const shapes={
-    box:new T.BoxGeometry(),ball:new T.SphereGeometry(.5,10,7),
-    leaf:new T.IcosahedronGeometry(.5,0),disc:new T.CylinderGeometry(.5,.5,1,24),
+    box:new T.BoxGeometry(),ball:new T.SphereGeometry(.5,16,12),
+    leaf:new T.IcosahedronGeometry(.5,1),disc:new T.CylinderGeometry(.5,.5,1,24),
     hex:new T.CylinderGeometry(.5,.5,1,6),ring:new T.TorusGeometry(.48,.021,8,40)
   }
   const mats=new Map()
   function put(parent,shape,color,x,y,z,w,h=w,d=w,tilt=0){
-    if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color,roughness:.72,flatShading:true}))
+    if(!mats.has(color))mats.set(color,new T.MeshStandardMaterial({color,roughness:.72,flatShading:false}))
     const o=new T.Mesh(shapes[shape],mats.get(color))
     parent.add(o);o.position.set(x,y,z);o.scale.set(w,h,d);o.rotation.z=tilt;return o
   }
@@ -38,8 +38,11 @@ export function orchard(root){
   for(let i=0;i<320;i++){
     const x=Math.sin(13*i)*11,z=Math.cos(i*4.77)*10
     if(Math.abs(x)<2.6||Math.abs(z-2)<1.2)continue
-    put(land,'leaf',0x529843,x,.15,z,.4,.46,.35)
-    put(land,'leaf',[white,gold,0xff7950][i%3],x,.35,z,.18,.17,.18)
+    put(land,'leaf',0x41853b,x,.15,z,.041,.37,.04)
+    for(const side of [-1,1])put(land,'leaf',0x529843,x+.069*side,.15,z,.095,.24,.064,-side*.82)
+    const bloom=put(land,'leaf',[white,gold,0xff7950][i%3],x,.34,z,.2,.13,.19)
+    bloom.rotation.x=.6
+    put(land,'leaf',0xffab22,x,.39,z+.041,.09,.07,.085)
   }
   for(let i=-9;i<=9;i++){
     put(land,'box',white,i,.46,-7,.12,.92,.13)
@@ -55,16 +58,25 @@ export function orchard(root){
     put(g,'ball',0x80b735,0,0,.11,.2)
     return g
   }
+  const crowns=[]
   for(const side of [-1,1]){
     const tree=group(land,side*4.7,0,-.65)
     put(tree,'disc',brown,0,1.36,0,.45,2.72,.46)
     put(tree,'disc',brown,-side*.34,1.46,.54,.15,1.3,.15,side*.6).rotation.x=.99
+    const crown=group(world,side*4.7,1.8,-.65)
+    crowns.push(crown)
+    const foliage=new T.Group()
     for(let i=0;i<24;i++){
-      const a=i*2.4,r=1.38-(i%4)*.23
-      put(tree,'leaf',[0x29754f,0x489948,0x6cb745][i%3],Math.sin(a)*r,2.6+i%4*.42,Math.cos(a)*r,1.85,1.85,1.85)
-      blossom(tree,Math.sin(a)*r,2.25+i%3*.34,Math.cos(a)*r+.62,.36)
-      if(i%3===0)put(tree,'ball',0x42602d,Math.sin(a)*r,2.24,Math.cos(a)*r+.4,.24,.42,.24)
+      const a=i*2.4,r=1.38-(i%4)*.23,x=Math.sin(a)*r,z=Math.cos(a)*r
+      put(foliage,'leaf',[0x29754f,0x489948,0x6cb745][i%3],x,.88+i%4*.42,z,1.75,1.46,1.7,a)
+      for(let j=0;j<5;j++){
+        const b=a+j*1.26
+        put(foliage,'leaf',j%2?0x39804c:0x83bd44,x+.78*Math.sin(b),.77+i%4*.42+.23*Math.sin(i+j),z+.78*Math.cos(b),.21,.58,.1,b).rotation.y=a
+      }
+      blossom(foliage,x,.45+i%3*.34,z+.62,.36)
+      if(i%3===0)put(foliage,'ball',0x42602d,x,.44,z+.4,.24,.42,.24)
     }
+    batch(foliage,crown)
   }
   const flower=blossom(world,...config.flower,.68)
   blossom(land,...config.other,.68)
@@ -132,17 +144,21 @@ export function orchard(root){
   put(land,'box',navy,6,1.36,1.34,.84,.36,.04)
   put(land,'disc',0x30edcd,6,1.04,1.44,.58,.048,.46)
   // Batch the static scenery by geometry to limit headset draw calls.
-  const batches=new Map()
-  land.updateMatrixWorld(true)
-  land.traverse(o=>{if(o.isMesh){
-    if(!batches.has(o.geometry))batches.set(o.geometry,[])
-    batches.get(o.geometry).push(o)
-  }})
-  for(const [geo,list] of batches){
-    const mesh=new T.InstancedMesh(geo,mats.get(white),list.length)
-    list.forEach((o,i)=>{mesh.setMatrixAt(i,o.matrixWorld);mesh.setColorAt(i,o.material.color)})
-    world.add(mesh)
+  function batch(source,destination){
+    const batches=new Map()
+    source.updateMatrixWorld(true)
+    source.traverse(o=>{
+      if(!o.isMesh)return
+      if(!batches.has(o.geometry))batches.set(o.geometry,[])
+      batches.get(o.geometry).push(o)
+    })
+    for(const [geo,list] of batches){
+      const mesh=new T.InstancedMesh(geo,mats.get(white),list.length)
+      list.forEach((o,i)=>{mesh.setMatrixAt(i,o.matrixWorld);mesh.setColorAt(i,o.material.color)})
+      destination.add(mesh)
+    }
   }
+  batch(land,world)
   world.remove(land)
   const bee=group(world,-5.55,2,2.48)
   put(bee,'ball',gold,0,0,0,.65,.56,.65)
@@ -153,10 +169,50 @@ export function orchard(root){
     put(bee,'ball',gold,side*.232,.47,0,.085)
     put(bee,'ball',white,side*.34,-.1,.1,.18)
   }
-  const wings=[-1,1].map(side=>put(bee,'ball',0xcafffc,side*.46,.17,-.12,.62,.29,.08,side*.47))
+  bee.name='guide-bee'
+  bee.scale.setScalar(.58)
+  put(bee,'ball',gold,0,-.04,-.38,.44,.44,.68)
+  for(const z of [-.35,-.54]){
+    const ring=put(bee,'disc',navy,0,-.04,z,z===-.35?.45:.4,.089,z===-.35?.45:.4)
+    ring.rotation.x=Math.PI/2
+  }
+  const wings=[-1,1].map(side=>{
+    const wing=group(bee,.18*side,.16,-.13)
+    put(wing,'ball',0xbceffa,side*.35,0,0,.75,.3,.064)
+    put(wing,'ball',0x83dfe9,side*.23,-.12,-.13,.5,.24,.05)
+    return wing
+  })
+  const butterflies=[0xf27238,0x6e8cff,0xe74888].map(color=>{
+    const body=group(world)
+    put(body,'ball',navy,0,0,0,.035,.035,.18)
+    const wings=[-1,1].map(side=>{
+      const wing=group(body)
+      put(wing,'ball',color,side*.105,0,.055,.24,.018,.19)
+      put(wing,'ball',color,side*.078,0,-.064,.15,.018,.14)
+      put(wing,'ball',white,side*.16,0,.075,.045,.024,.045)
+      return wing
+    })
+    return {body,wings}
+  })
+  function breeze(t,wind){
+    crowns.forEach((c,i)=>{
+      c.rotation.z=-wind*(.026+.032*Math.sin(t*1.45+i)+.012*Math.sin(t*3.1+i))
+      c.rotation.x=.019*Math.sin(t*1.9+i)
+    })
+    butterflies.forEach(({body,wings},i)=>{
+      const a=t*.76+i*2
+      body.position.set([-7.45,5.3,1.5][i]+.7*Math.sin(a),1.28+.29*Math.sin(a*2.7),[1.7,1.1,3][i]+.58*Math.cos(a))
+      body.rotation.y=a+Math.PI/2
+      wings.forEach((w,j)=>w.rotation.z=(j?1:-1)*(.53+.67*Math.sin(26*t+i)))
+    })
+  }
+  shapes.filament=new T.TubeGeometry(new T.CatmullRomCurve3([
+    new V(-.06,-.13,0),new V(-.05,-.04,.01),new V(.048,.036,0),new V(.06,.13,.01)
+  ]),18,.015,7,false)
   const samples=[0xffa813,0x906046,0x1679ff].map((color,i)=>{
     const g=group(world,3.74+i*.26,1.65,.87)
-    put(g,i===1?'leaf':'ball',color,0,0,0,i===2?.031:.14,i===2?.27:.14,i===2?.03:.14,.58)
+    if(i===2)put(g,'filament',color,0,0,0,1)
+    else put(g,i===1?'leaf':'ball',color,0,0,0,.14,i===1?.1:.14,.14,.58)
     if(!i)for(let j=0;j<8;j++)put(g,'ball',color,.072*Math.cos(j*.785),.072*Math.sin(j*.785),0,.04)
     return g
   })
@@ -200,5 +256,5 @@ export function orchard(root){
     world.removeFromParent();trail.material.dispose()
     for(const resource of [...Object.values(shapes),...mats.values(),glass,sky.geometry,sky.material])resource.dispose()
   }
-  return {world,bee,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
+  return {world,breeze,bee,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
 }
