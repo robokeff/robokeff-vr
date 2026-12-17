@@ -1405,7 +1405,20 @@ async function buildRideSafe(el, session){
     f.removeAttribute('animation__in'); f.setAttribute('animation__in', 'property: components.material.material.opacity; from: 0; to: 1; dur: 180');
     setTimeout(() => { try { fn(); } catch (e) { console.warn(e); } f.removeAttribute('animation__out'); f.setAttribute('animation__out', 'property: components.material.material.opacity; from: 1; to: 0; dur: 300'); }, 190); };
   // Y בשלט השמאלי (וגם "נקודת ההתחלה" בתפריט): חוזרים לנקודה של התחנה הנוכחית, בנתיב, עם הפנים קדימה לאורך הרחוב
-  if (rigEl) rigEl.rkHome = () => { rig.rotation.y = 0; rig.position.x = LX; if (!TS.riding) rig.position.z = TS.z; };
+  // בלובי הכלי, הלוחות והתפריט יושבים בתוך מיכל (campusTools) שהוא ילד של הרוכב (rkRig). ב-Y מסובבים את העולם כך שהמבט שוב לאורך הרחוב,
+  // ומסובבים את המיכל סביב הראש כך שהכידון, הלוח והתפריט חוזרים מול הפנים (גם אם הסתובבתם בפועל במשקפת)
+  const holderEl = $e('#rsPanel')?.parentNode, holder = holderEl && holderEl.object3D !== rig ? holderEl.object3D : null;
+  const hold0 = holder ? {p: holder.position.clone(), r: holder.rotation.y} : null;
+  if (rigEl) rigEl.rkHome = () => {
+    const camO = sc.camera?.el?.object3D; rig.rotation.y = 0; rig.updateMatrixWorld(true);
+    if (!camO || !hold0) { rig.position.x = LX; if (!TS.riding) rig.position.z = TS.z; return; }
+    const q = new THREE.Quaternion(), wp = new THREE.Vector3(); camO.getWorldQuaternion(q); camO.getWorldPosition(wp);
+    const a = new THREE.Euler().setFromQuaternion(q, 'YXZ').y, pv = rig.worldToLocal(wp.clone());
+    rig.rotation.y = -a;
+    const dx = hold0.p.x - pv.x, dz = hold0.p.z - pv.z, c = Math.cos(a), s = Math.sin(a);
+    holder.position.set(pv.x + dx * c + dz * s, hold0.p.y, pv.z - dx * s + dz * c); holder.rotation.y = hold0.r + a;
+    rig.updateMatrixWorld(true); camO.getWorldPosition(wp);
+    rig.position.x += LX - wp.x; if (!TS.riding) rig.position.z += TS.z - wp.z; };
   const STATION_AT = {walk: '.rs-walk', door: '.rs-driver', cross: '.rs-ped', truck: '#rsTruck', friend: '.rs-friend'};
   const again = () => { try { RKX.speak(TS.lastSp || WORLD_EXP['builtin:ride-safe'].welcome); } catch {} };
   const where = () => { const i = TS.idx, n = RIDE.length, st = RIDE[i];
@@ -1418,17 +1431,33 @@ async function buildRideSafe(el, session){
     noteLine(vr ? '*🎮 מדריך|הדק: בחירה בלוח|A או X: שמע שוב · B: איפה אני|Y 🏠: חזרה להתחלה (החזקה: לובי)|לחיצה על הג\'ויסטיק: לתחנה הבאה' : '*🎮 מדריך|לחיצה בעכבר על התשובה בלוח|גרירה: להסתכל מסביב', 8000);
     try { RKX.speak(vr ? 'מכוונים ללוח ולוחצים על ההדק כדי לבחור. A לשמוע שוב, B כדי לדעת איפה אתם, Y לחזרה להתחלה. הכידון זז יחד עם הידיים שלכם.' : 'לוחצים בעכבר על התשובה בלוח. גוררים את המסך כדי להסתכל מסביב.'); } catch {} };
   // תפריט כתום (פעולות קבועות, באותו סדר כמו בכל עולם)
-  const mBtn = $e('[data-btn=menu]'); let menuP = null;
-  const closeMenu = () => { menuP?.remove(); menuP = null; mBtn?.setAttribute('he-text', 'value', '☰ תפריט'); };
+  const mBtn = $e('[data-btn=menu]'); let menuP = null, menuPose = null, drag = null;
+  const closeMenu = () => { drag = null; menuP?.remove(); menuP = null; mBtn?.setAttribute('he-text', 'value', '☰ תפריט'); };
+  // גרירת התפריט: מחזיקים את ההדק על פס הכותרת ומזיזים את השלט. הג'ויסטיק למעלה/למטה מרחיק או מקרב. המיקום נשמר עד סוף העולם
+  const dragTick = () => { if (!drag || !menuP?.object3D) return; const ray = drag.hand.components?.raycaster?.raycaster?.ray; if (!ray) return;
+    const pt = ray.origin.clone().addScaledVector(ray.direction, drag.d), cw = new THREE.Vector3();
+    menuP.object3D.parent.worldToLocal(pt); menuP.object3D.position.set(pt.x, pt.y - 0.3, pt.z);
+    (sc.camera?.el?.object3D)?.getWorldPosition(cw); menuP.object3D.lookAt(cw.x, menuP.object3D.getWorldPosition(new THREE.Vector3()).y, cw.z);
+    menuPose = {p: menuP.object3D.position.clone(), q: menuP.object3D.quaternion.clone()}; };
+  const dragIv = setInterval(() => { try { dragTick(); } catch {} }, 30); session?.signal.addEventListener('abort', () => clearInterval(dragIv));
+  const endDrag = () => { if (drag) { drag = null; try { RKX.fx('select'); } catch {} } };
+  window.addEventListener('mouseup', endDrag, {signal: session?.signal});
+  el.querySelectorAll('[laser-controls]').forEach(c => { c.addEventListener('triggerup', endDrag, {signal: session?.signal});
+    c.addEventListener('thumbstickmoved', e => { if (drag?.hand === c && Math.abs(e.detail?.y || 0) > 0.3) drag.d = Math.max(0.8, Math.min(3, drag.d + e.detail.y * 0.04)); }, {signal: session?.signal}); });
   const openMenu = () => { if (menuP) return closeMenu();
     const exitTxt = ($e('[data-btn=exit]')?.getAttribute('he-text')?.value || '✖ סיום').trim();
     const acts = [['🏠 נקודת ההתחלה', () => mv() ? mv().home() : rigEl.rkHome()], ['🔁 שמע שוב', again], ['📍 איפה אני', where],
       ['➡️ לתחנה הבאה', goNext], ['🎮 מדריך', guide], [exitTxt, () => $e('[data-btn=exit]')?.emit('click')]];
     const hov = 'animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"';
-    menuP = document.createElement('a-entity'); menuP.className = 'rk-menu'; menuP.setAttribute('position', '0 0.98 -1.12'); menuP.setAttribute('rotation', '-30 0 0');
-    menuP.innerHTML = `<a-entity position="0 0.2 -0.01" he-text="value:תפריט · בחרו פעולה; width:1.3; height:0.12; size:60; bg:rgba(10,44,70,0.95); color:#ffffff"></a-entity>` +
+    // רחוק יותר מהפנים (כמטר וחצי) וקצת יותר גדול, לא צמוד לכידון
+    menuP = document.createElement('a-entity'); menuP.className = 'rk-menu'; menuP.setAttribute('position', '0 1.2 -1.6'); menuP.setAttribute('rotation', '-12 0 0'); menuP.setAttribute('scale', '1.2 1.2 1.2');
+    menuP.innerHTML = `<a-entity class="clickable" data-drag="1" position="0 0.2 -0.01" he-text="value:✋ תפריט · החזיקו כאן כדי להזיז; width:1.3; height:0.12; size:56; bg:rgba(10,44,70,0.95); color:#ffffff"></a-entity>` +
       acts.map(([t], i) => `<a-entity class="clickable" data-mi="${i}" position="${((1 - i % 3) * 0.43).toFixed(2)} ${(0.05 - Math.floor(i / 3) * 0.16).toFixed(2)} 0" he-text="value:${t.replace(/[;:]/g, ' ')}; width:0.41; height:0.13; size:60; bg:${i === 5 ? 'rgba(239,68,68,0.95)' : 'rgba(12,73,83,0.96)'}; color:#ffffff" ${hov}></a-entity>`).join('');
     mBtn.parentNode.append(menuP); mBtn.setAttribute('he-text', 'value', '✖ סגירה');
+    if (menuPose) { menuP.object3D.position.copy(menuPose.p); menuP.object3D.quaternion.copy(menuPose.q); }
+    menuP.querySelector('[data-drag]').addEventListener('mousedown', e => { const hand = e.detail?.cursorEl, ray = hand?.components?.raycaster?.raycaster?.ray; if (!ray) return;
+      e.stopPropagation(); const wp = new THREE.Vector3(); menuP.object3D.getWorldPosition(wp);
+      drag = {hand, d: Math.max(0.8, Math.min(3, wp.distanceTo(ray.origin)))}; try { RKX.buzz(0.3, 40); } catch {} });
     menuP.querySelectorAll('[data-mi]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const f = acts[+b.dataset.mi][1]; closeMenu(); try { RKX.fx('select'); } catch {} try { f(); } catch (err) { console.warn('menu', err); } }));
     sc.querySelectorAll('[raycaster]').forEach(n => n.components.raycaster?.refreshObjects?.()); try { RKX.fx('select'); } catch {} };
   mBtn?.addEventListener('click', openMenu, {signal: session?.signal});
@@ -1453,7 +1482,7 @@ async function buildRideSafe(el, session){
           if (d < 2.2 || ap.z > cp.z + 0.5) ok = false; else { arrowHost.object3D.worldToLocal(ap); arrow.object3D.position.copy(ap); arrow.object3D.scale.setScalar(Math.max(1, Math.min(6, d / 3))); } } }
       if (arrow.object3D) arrow.object3D.visible = ok; } catch {}
   }, 150);
-  session?.signal.addEventListener('abort', () => { clearInterval(guideIv); arrow.remove(); closeMenu(); });
+  session?.signal.addEventListener('abort', () => { clearInterval(guideIv); arrow.remove(); closeMenu(); if (hold0) { holder.position.copy(hold0.p); holder.rotation.y = hold0.r; } });
   const say = (t, sp) => { pan.querySelector('.rs-q').setAttribute('he-text', 'value', t); if (sp) { TS.lastSp = sp; try { RKX.speak(sp); } catch {} } };
   const opts = (list, cb) => { pan.querySelectorAll('.rs-o').forEach((o, k) => { const has = k < list.length; o.setAttribute('visible', has);
       o.classList.toggle('clickable', has); o.setAttribute('he-text', {value: has ? list[k] : '', bg: '#1e40af'}); o.onclick = has ? () => cb(k, o) : null; }); };
