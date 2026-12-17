@@ -6582,6 +6582,24 @@ function showWorldAudit(list){
   const results=worlds.map(c=>({c,result:worldRouteAudit(c)}));
   modal({title:'בדיקת כל העולמות · '+worlds.length,wide:true,body:`<p>בדיקת נתונים ומסלולי טעינה לכל העולמות בספרייה, כולל כל הכיתות והמקצועות. זו אינה בדיקת כניסה פיזית במשקפת.</p><p>בעיות: ${results.filter(x=>x.result[0]==='בעיה').length} · נבדקו: ${results.length}</p><div style="max-height:55vh;overflow:auto"><table><thead><tr><th>עולם</th><th>מקצוע</th><th>מצב</th><th>פירוט</th></tr></thead><tbody>${results.map(({c,result})=>`<tr><td>${esc(c.title)}</td><td>${esc(c.category||c.world?.subjects?.[0]||'כללי')}</td><td>${esc(result[0])}</td><td>${esc(result[1])}</td></tr>`).join('')}</tbody></table></div>`});
 }
+/* פתיחת הלובי במחשב מספריית התכנים: משקפת בדיקה אחת קבועה לכל בית ספר ("🖥 תצוגת לובי במחשב"),
+   שמתחברת מחדש בכל לחיצה ונפתחת ישר בלובי. לא נוגעת במשקפות האמיתיות */
+async function openLobbyPreview(prefSchool){
+  const w = window.open('about:blank', '_blank');
+  try {
+    const sid = isSuper() ? (st.school !== 'all' ? st.school : (prefSchool?.id || st.data.schools[0]?.id)) : st.me.school_id;
+    if (!sid) throw new Error('אין עדיין בית ספר. צרו בית ספר ואז אפשר לפתוח את הלובי');
+    const NAME = '🖥 תצוגת לובי במחשב';
+    const d = st.data.devices.find(x => x.school_id === sid && x.name === NAME);
+    const code = d ? await api.repairDevice(d.id) : (await api.addDevice({school_id: sid, name: NAME, classroom: 'בדיקה'})).pairing_code;
+    if (!code) throw new Error('לא התקבל קוד חיבור ללובי. נסו שוב');
+    const url = playerURL() + '&pair=' + encodeURIComponent(code) + '&open=__campus';
+    if (w) w.location.href = url;
+    else modal({title: '🏛 הלובי מוכן', body: `<p>הדפדפן חסם חלון חדש. לחצו כאן כדי לפתוח:</p><p style="text-align:center"><a class="btn primary bigbtn" href="${esc(url)}" target="_blank" rel="noopener" style="text-decoration:none;display:inline-block">פתח את הלובי ↗</a></p>`});
+    toast('הלובי נפתח בלשונית חדשה · ' + schoolName(sid));
+    loadAll().catch(() => {});
+  } catch (e) { try { w && w.close(); } catch {} toast(e.message || 'פתיחת הלובי נכשלה', true); }
+}
 function renderContentTab(m){
   const school=st.data.schools.find(s=>(st.school==='all'||st.school===s.id)&&isBeeTestSchool(s));
   const list=withSchoolBee(st.data.content,school);
@@ -6609,6 +6627,9 @@ function renderContentTab(m){
         ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="תמונת שער ב-AI שמתאימה לשיעור">🎨 ${c.thumbnail ? 'תמונת שער' : 'צור תמונת שער'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
   const auditButton=document.createElement('button');auditButton.className='btn';auditButton.textContent='בדיקת כל העולמות';m.querySelector('.bar')?.append(auditButton);auditButton.onclick=()=>showWorldAudit(list);
+  if(!isTeacher()){const lb=document.createElement('button');lb.className='btn primary';lb.textContent='🏛 פתח את הלובי ↗';
+    lb.title='פותח בלשונית חדשה את הלובי בדיוק כמו במשקפת (משקפת לבדיקה במחשב), עם כל התכנים של בית הספר. לא משנה כלום במשקפות';
+    m.querySelector('.bar')?.prepend(lb);lb.onclick=()=>openLobbyPreview(school);}
   const ad = $('#add', m); if (ad) ad.onclick = () => contentForm();
   const aw = $('#addw', m); if (aw) aw.onclick = () => worldEditor();
   let cqT; $('#cq', m).oninput = e => { clearTimeout(cqT); cqT = setTimeout(() => { st.cq = e.target.value.trim(); renderContentTab(m); const q = $('#cq', m); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }, 300); };
