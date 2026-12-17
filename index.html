@@ -481,7 +481,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261216174500'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261217073004'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -6537,6 +6537,9 @@ function renderPerm(m){
   const schools = st.data.schools, content = st.data.content, ps = st.data.cprofiles;
   const direct = (s, c) => st.data.allowed.some(a => a.school_id === s && a.content_id === c);
   m.innerHTML = `
+    ${isSuper() && schools.length ? `<div class="bar"><b>🐝 בעקבות הדבורה</b>
+      <select id="beeSchool" aria-label="בית ספר לעולם הדבורה" style="width:auto"><option value="">בחירת בית ספר</option>${schoolOpts()}</select>
+      <button id="beeAssign" class="btn primary">הוספה ללובי</button></div>` : ''}
     <h3 style="margin:0 0 6px">פרופילים לכל בית ספר</h3>
     <p class="muted" style="margin:0 0 10px">${isSuper() ? 'סמן אילו פרופילים כל בית ספר מקבל.' : 'הפרופילים שרובוכיף הגדירה לבית הספר שלך.'}</p>
     ${ps.length && schools.length ? `<table class="matrix"><thead><tr><th>בית ספר</th>${ps.map(p => `<th>🎒 ${esc(p.name)}</th>`).join('')}</tr></thead><tbody>
@@ -6552,6 +6555,22 @@ function renderPerm(m){
         if (vp.length) return `<td><span class="chip brand" title="מפרופיל: ${esc(vp.map(p => p.name).join(', '))}">✓ פרופיל</span></td>`;
         return `<td><input type="checkbox" data-s="${s.id}" data-c="${c.id}" ${direct(s.id, c.id) ? 'checked' : ''}></td>`;
       }).join('')}</tr>`).join('')}</tbody></table>` : '<div class="empty">אין עדיין תכנים או בתי ספר.</div>'}`;
+  const assign = m.querySelector('#beeAssign');
+  if (assign) assign.onclick = async () => {
+    const school_id = m.querySelector('#beeSchool').value;
+    if (!school_id) return toast('בחרו בית ספר', true);
+    assign.disabled = true;
+    try {
+      const matches = content.filter(c => c.url === beeContent.url && (!c.school_id || c.school_id === school_id));
+      if (matches.some(c => direct(school_id,c.id) || viaProfiles(school_id,c.id).length))
+        return toast('העולם כבר משויך לבית הספר');
+      const row = matches[0] || await api.saveContent({...beeContent, id:undefined, school_id});
+      await api.setAllowed(school_id, row.id, true);
+      await refresh();
+      toast('בעקבות הדבורה נוסף ללובי');
+    } catch(e) { await refresh(); toast(e.message, true); }
+    finally { assign.disabled = false; }
+  };
   m.querySelectorAll('input[data-sp]').forEach(cb => cb.onchange = async () => {
     try { await api.setSchoolProfile(cb.dataset.sp, cb.dataset.p, cb.checked); await refresh(); toast(cb.checked ? 'הפרופיל שויך' : 'הפרופיל הוסר'); }
     catch (e) { toast(e.message, true); cb.checked = !cb.checked; }
@@ -6774,8 +6793,8 @@ async function startDevice(){
     $('#pupd').onclick = async () => { const b = $('#pupd'); b.disabled = true; b.textContent = '⏳ בודק…';
       const N = window.RoboKeffNative; try { N?.checkUpdate?.(); } catch {}
       let v = ''; try { v = (await (await fetch('version.json?t=' + Date.now(), {cache: 'no-store'})).json()).v; } catch {}
-      if (v && v !== APP_VERSION) { b.textContent = '⬆ מעדכן את המערכת…'; setTimeout(() => reloadToVersion(v), 800); return; }
-      b.textContent = N?.checkUpdate ? '✓ נבדק – אם יש גרסה חדשה יופיע חלון "התקנה"' : '✓ המערכת מעודכנת';
+      if (/^\d{14}$/.test(v) && v > APP_VERSION) { b.textContent = '⬆ מעדכן את המערכת…'; setTimeout(() => reloadToVersion(v), 800); return; }
+      b.textContent = !v ? 'לא ניתן לבדוק את גרסת האתר כרגע' : N?.checkUpdate ? '✓ נבדק – אם יש גרסה חדשה יופיע חלון "התקנה"' : '✓ המערכת מעודכנת';
       setTimeout(() => { b.disabled = false; b.textContent = '⬆ בדיקת עדכון'; }, 6000); };
     $('#logo').onclick = () => {   // 5 לחיצות על הלוגו → תפריט מורה
       const t = Date.now(); P.taps = t - P.tapT < 1500 ? P.taps + 1 : 1; P.tapT = t;
@@ -6792,7 +6811,7 @@ async function startDevice(){
     // version of the system (site) and of the headset app, with the date and time of the last update
     const N = window.RoboKeffNative; let appV = '';
     try { appV = N?.version?.() || ''; const at = +(N?.updatedAt?.() || 0); if (appV && at) appV += ' · עודכנה ' + new Date(at).toLocaleString('he-IL', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem'}); } catch {}
-    if ($('#pver')) $('#pver').textContent = `🏷 מערכת: ${fmtVer(APP_VERSION)}${appV ? '  ·  📱 אפליקציה: ' + appV : ''}`;
+    if ($('#pver')) $('#pver').textContent = `🏷 מערכת: ${fmtVer(APP_VERSION)} · #${APP_VERSION.slice(-6)}${appV ? '  ·  📱 אפליקציה: ' + appV : ''}`;
     lockOverlay();
   }
   // מסך נעילה מלא ומעוצב (כשהמורה נועל), והודעת "שוחרר" כשמשחררים
@@ -7194,6 +7213,9 @@ async function startDevice(){
           else tab('לפי מקצוע',2.02,mode==='subjects',()=>go('subjects'));
           tab('כל העולמות · '+all.length,0,mode==='worlds'&&!grade&&!subject,()=>go('worlds'));
           if(grades.length)tab('לפי כיתה',-2.02,mode==='grades',()=>go('grades'));
+          const bee=byGrade.find(c=>c.url===beeContent.url);
+          if(bee && mode==='subjects' && !page)
+            sign('🐝 בעקבות הדבורה',0,2.78,2.35,.33,()=>openWorld(bee),'#965600');
           const stations=rows.slice(page*capacity,(page+1)*capacity);
           const ring=document.createElement('a-entity');
           gallery.append(ring);
@@ -7542,6 +7564,10 @@ async function startDevice(){
         const gk = JSON.stringify([gOn, pk]);
         if (gk !== P.guardKey) { P.guardKey = gk; try { window.RoboKeffNative.setGuard(gOn, JSON.stringify(pk)); } catch {} }
       }
+      // Enrich only worlds already authorized by the device API.
+      r.content = r.content.map(c => c.url !== beeContent.url ? c : {...c,
+        thumbnail:c.thumbnail || beeContent.thumbnail, category:c.category || 'מדע',
+        world:{icon:'🐝',grades:['ה','ו','ז','ח'],subjects:['מדעים','סביבה'],subtitle:'דבורים והאבקה',...c.world}});
       const key = JSON.stringify(r.content.map(c => [c.id, c.title, c.url, c.type]));
       const contentChanged = key !== P.contentKey; P.content = r.content; P.contentKey = key;
       // תוכן שהוסר מהאישור נסגר מיד
@@ -7611,7 +7637,7 @@ async function checkNow(btn){
   try { const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); v = (await r.json()).v; } catch {}
   if (btn) { btn.disabled = false; btn.textContent = '🏷 גרסה ' + fmtVer(APP_VERSION); }
   if (!v) return toast('לא הצלחתי לבדוק עדכונים כרגע', true);
-  if (v === APP_VERSION) return toast('✓ המערכת מעודכנת לגרסה האחרונה (' + fmtVer(v) + ')');
+  if (v <= APP_VERSION) return toast('✓ המערכת מעודכנת לגרסה האחרונה (' + fmtVer(v) + ')');
   updDismissed = ''; showUpdBar(v);
 }
 
@@ -7625,13 +7651,13 @@ async function checkVersion(){
   if (APP_VERSION === 'dev' || IN_CLAUDE) return;
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
-    const {v} = await r.json(); if (!v || v === APP_VERSION) return;
+    const {v} = await r.json(); if (!/^\d{14}$/.test(v) || v <= APP_VERSION) return;
     if (new URL(location.href).searchParams.get('v') === v) return; // כבר ניסינו לטעון את הגרסה הזאת (מטמון) — לא נכנסים ללולאה
     try { window.RoboKeffNative?.checkUpdate?.(); } catch {}   // the headset app checks for its own new version too
     if (!pendingVersion) { pendingVersion = v; pendingSince = Date.now(); }
     if (MODE === 'device') {
       const atHome = !document.querySelector('#stage iframe, #stage video, #stage a-scene, .pover');
-      if (atHome || Date.now() - pendingSince > 10 * 60e3) reloadToVersion(v);
+      if (atHome || (!document.querySelector('#stage a-scene') && Date.now() - pendingSince > 10 * 60e3)) reloadToVersion(v);
     } else showUpdBar(v);
   } catch {}
 }

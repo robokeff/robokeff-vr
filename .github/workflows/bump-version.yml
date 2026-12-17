@@ -11,7 +11,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
       - run: |
-          date -u +'{"v":"%Y%m%d%H%M%S"}' > version.json
+          if ! git diff --quiet HEAD^ HEAD -- version.json && grep -Fq "const APP_VERSION = '$(jq -r .v version.json)'" index.html; then
+            exit 0
+          fi
+          v=$(date -u +%Y%m%d%H%M%S)
+          sed -i -E "s/const APP_VERSION = '[0-9]{14}'/const APP_VERSION = '$v'/" index.html
+          grep -q "const APP_VERSION = '$v'" index.html || exit 1
+          printf '{"v":"%s"}\n' "$v" > version.json
           git config user.name "vrkeff-bot"; git config user.email "bot@robokeff.co.il"
-          git commit -am "version bump" && git push || true
+          git commit -am "version bump" && git push
