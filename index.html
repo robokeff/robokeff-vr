@@ -2283,19 +2283,25 @@ async function buildShowcase(el, cfg, key, session){
     const all = shuffle(cfg.quiz), first = all.filter(q => missed.has(q[1])), rest = all.filter(q => !missed.has(q[1]));
     queue = [...first, ...rest].slice(0, QL); while (queue.length < QL && cfg.quiz.length) queue.push(cfg.quiz[Math.floor(Math.random() * cfg.quiz.length)]);
     queue = queue.map(q => ({q})); showOpts(null); task = null; nextQ(); };
-  const nextQ = () => { const e = queue[asked]; quiz = e.q;
-    say(`*${e.again ? '🔁 שאלה חוזרת · ' : ''}שאלה ${asked + 1} מתוך ${QL}|${quiz[0]}|כוונו ולחצו על התחנה שהיא התשובה`, '#ffc53d'); RKX.speak(quiz[0]); };
+  // 17.12: שאלה יכולה להיות "הצביעו על התחנה", "נכון או לא נכון", או "בחרו תשובה בלוח"
+  const qText = q => Array.isArray(q) ? q[0] : q.q;
+  let qOrder = null;
+  const nextQ = () => { const e = queue[asked]; quiz = e.q; const obj = !Array.isArray(quiz);
+    if (obj) { qOrder = quiz.type === 'tf' ? [0, 1] : shuffle(quiz.options.map((o, k) => k)); showOpts(quiz.type === 'tf' ? ['✔ נכון', '✘ לא נכון'] : qOrder.map(k => quiz.options[k])); } else showOpts(null);
+    say(`*${e.again ? '🔁 שאלה חוזרת · ' : ''}שאלה ${asked + 1} מתוך ${QL}${obj && quiz.type === 'tf' ? ' · נכון או לא נכון?' : ''}|${qText(quiz)}|${obj ? 'בחרו את התשובה בלוח' : 'כוונו ולחצו על התחנה שהיא התשובה'}`, '#ffc53d'); RKX.speak(qText(quiz)); };
+  const answered = ok => { const e = queue[asked]; asked++; if (ok) score++;
+    else if (T && !e.again && asked < QL) { const k = queue.findIndex((x, i) => i > asked && !x.again); if (k > 0) queue[k] = {q: quiz, again: true}; else if (asked + 1 < QL) queue[QL - 1] = {q: quiz, again: true}; }
+    document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: score, total: asked}}));
+    if (asked >= QL) { quiz = null; showOpts(null); later(() => { say(`*${T ? 'אתגר הסיום' : 'החידון'} הסתיים!|עניתם נכון על ${score} מתוך ${asked}${T ? `|ואספתם ${stars.size} מתוך ${nItems} כוכבים` : ''}|לחצו שוב כדי לנסות שוב`, '#2fd27a'); worldCelebrate(el, WORLD_EXP[key], score, asked); }, 2200); }
+    else later(() => { if (quiz) nextQ(); }, 3000); };
   el.querySelectorAll('.item').forEach(it => it.addEventListener('click', () => {
     if (it.dataset.dragged) return; // היה סיבוב של הדגם, לא לחיצה
     const d = cfg.items.find(x => x.id === it.dataset.id); if (!d) return;
+    if (quiz && !Array.isArray(quiz)) { say(`*${qText(quiz)}|בחרו את התשובה בלוח ההסבר`, '#ffc53d'); return; }
     if (quiz) {
-      const e = queue[asked]; asked++;
-      if (d.id === quiz[1]) { score++; RKX.fx('correct'); say(`*✓ נכון! ${d.he}|${d.info[0]}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
-      else { const r = cfg.items.find(x => x.id === quiz[1]); RKX.fx('wrong'); say(`*לא בדיוק: זה ${d.he}|התשובה הנכונה: ${r.he}|${r.info[0] || ''}`, '#ff5a6a');
-        if (T && !e.again && asked < QL) { const k = queue.findIndex((x, i) => i > asked && !x.again); if (k > 0) queue[k] = {q: quiz, again: true}; else if (asked + 1 < QL) queue[QL - 1] = {q: quiz, again: true}; } }
-      document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: score, total: asked}}));
-      if (asked >= QL) { quiz = null; later(() => { say(`*${T ? 'אתגר הסיום' : 'החידון'} הסתיים!|עניתם נכון על ${score} מתוך ${asked}${T ? `|ואספתם ${stars.size} מתוך ${nItems} כוכבים` : ''}|לחצו שוב כדי לנסות שוב`, '#2fd27a'); worldCelebrate(el, WORLD_EXP[key], score, asked); }, 2200); }
-      else later(() => { if (quiz) nextQ(); }, 3000);
+      if (d.id === quiz[1]) { RKX.fx('correct'); say(`*✓ נכון! ${d.he}|${d.info[0]}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
+      else { const r = cfg.items.find(x => x.id === quiz[1]); RKX.fx('wrong'); say(`*לא בדיוק: זה ${d.he}|התשובה הנכונה: ${r.he}|${r.info[0] || ''}`, '#ff5a6a'); }
+      answered(d.id === quiz[1]);
       return;
     }
     const t = T?.[d.id];
@@ -2306,7 +2312,13 @@ async function buildShowcase(el, cfg, key, session){
     } else { showOpts(null); task = null; say(`*${d.he}|${d.info.join('|')}${t ? '|⭐ כבר פתרתם את המשימה כאן' : ''}`); RKX.speak(`${d.he}. ${d.info.join('. ')}`, wpos(it)); }
     setActive(it);
   }));
-  opts.forEach((o, k) => o.addEventListener('click', () => { if (!task || !o.classList.contains('clickable')) return;
+  opts.forEach((o, k) => o.addEventListener('click', () => {
+    if (quiz && !Array.isArray(quiz) && o.classList.contains('clickable')) { const q = quiz, pick = qOrder[k], right = q.type === 'tf' ? (pick === 0) === q.answer : pick === q.answer;
+      const ans = q.type === 'tf' ? (q.answer ? 'נכון' : 'לא נכון') : q.options[q.answer]; showOpts(null);
+      if (right) { RKX.fx('correct'); RKX.haptic?.('correct'); say(`*✓ נכון!|${ans}${q.why ? '|' + q.why : ''}|השאלה הבאה בעוד רגע…`, '#2fd27a'); }
+      else { RKX.fx('wrong'); RKX.haptic?.('wrong'); say(`*לא בדיוק|התשובה: ${ans}${q.why ? '|' + q.why : ''}`, '#ff5a6a'); }
+      answered(right); return; }
+    if (!task || !o.classList.contains('clickable')) return;
     const t = T[task.id], pick = task.order[k], d = cfg.items.find(x => x.id === task.id); task.tries++;
     if (pick === task.answer) { stars.add(task.id); RKX.fx('correct'); showOpts(null); markStation(task.id); hud();
       const left = nItems - stars.size;
@@ -2317,15 +2329,337 @@ async function buildShowcase(el, cfg, key, session){
       say(`*לא בדיוק, נסו שוב|רמז: ${d.info[task.tries % d.info.length] || d.info[0]}|🎯 ${t.q}`, '#ff5a6a'); }
   }));
   qbtn.addEventListener('click', () => {
-    if (quiz) { quiz = null; say(`*${T ? 'אתגר הסיום' : 'החידון'} הופסק|עניתם נכון על ${score} מתוך ${asked}|כל הכבוד!`, '#2fd27a'); return; }
+    if (quiz) { quiz = null; showOpts(null); say(`*${T ? 'אתגר הסיום' : 'החידון'} הופסק|עניתם נכון על ${score} מתוך ${asked}|כל הכבוד!`, '#2fd27a'); return; }
     if (T && stars.size < nItems && !lockWarned) { lockWarned = true;
       say(`*🔒 אתגר הסיום|כדאי לאסוף קודם עוד ${nItems - stars.size} כוכבים|לחצו שוב כדי להתחיל בכל זאת`, '#ffc53d'); return; }
     startQuiz();
   });
   ctrlButtons(el, cfg, {session, later, active: () => active, stars, T, nItems, say, wpos, quizOn: () => !!quiz, cur: () => quiz, taskOn: () => !!task});
+  // ----- 17.12: פעילות בידיים (תבנית מתוך RK_ACT), כפתור "🖐" ליד כפתורי החידון -----
+  if (cfg.activity && RK_ACT[cfg.activity.type]) {
+    const ref = {cur: null}, qp = (cfg.quizPos || '0 0.95 -1.35').split(' ');
+    const ab = document.createElement('a-entity'); ab.className = 'clickable'; ab.dataset.btn = 'act';
+    ab.setAttribute('position', `${(+qp[0] + 1.22).toFixed(2)} ${qp[1]} ${qp[2]}`); ab.setAttribute('rotation', cfg.quizRot || '-30 0 0');
+    const setEntry = v => ab.setAttribute('he-text', `value:${v}; width:0.5; height:0.18; size:72; bg:rgba(34,197,94,0.95); color:#04210f`);
+    setEntry('🖐 פעילות בידיים');
+    ab.setAttribute('animation__e', 'property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120'); ab.setAttribute('animation__l', 'property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120');
+    (el.querySelector('[data-btn=quiz]')?.parentElement || el.querySelector('#rkRig'))?.appendChild(ab);
+    ref.cur = rkActivity(el, cfg.activity, {session, later, say, ref, setEntry});
+    ab.addEventListener('click', () => ref.cur?.go());
+    later(() => { if (!quiz && !task) say(`*🖐 יש כאן גם פעילות בידיים|${RK_ACT[cfg.activity.type]}: ${String(cfg.activity.title || '').replace(/[;|*]/g, ',')}|לחצו על הכפתור הירוק "פעילות בידיים" למטה`, '#22c55e'); }, T ? 16000 : 9000);
+  }
 }
 // ----- כפתורי השלטים (מובנה בכל עולם, בלי הגדרה) -----
 // A/X: לשמוע שוב · B: איפה אני · Y: חזרה להתחלה (החזקה: לובי) (כוכבים ותחנה הבאה) · לחיצה על הג'ויסטיק: מעבר לתחנה הבאה · רטט כשמתקרבים לתחנה חדשה
+// ===== 17.12: ספריית תבניות פעילות בידיים ל-VR (בקשת ברוך: "ב-VR כיף... כל פעם רק חידון... זה משעמם") =====
+// כל עולם מקבל activity: {type, title, intro, ...}. בוחרים תבנית שמשרתת את מטרת הלמידה של העולם, ומגוונים בין העולמות.
+// החפצים הם rk-grab: תופסים ביד (צביטה ליד החפץ) או בשלט (כפתור צד), נושאים, זורקים ומשחררים במקום. בלי תפיסה: לוחצים על חפץ ואז על המקום שלו.
+// המבנה של כל תבנית מתועד ב-docs/WORLD_TEMPLATE.md (סעיף "תבניות פעילות בידיים"), והבודק tools/world-expert.mjs בודק אותו.
+const RK_ACT = {sort: 'מיון לסלים', order: 'סידור לפי הסדר', timeline: 'ציר זמן שהולכים בו', match: 'התאמה', assemble: 'הרכבת חלקים לשלם', collect: 'חיפוש ואיסוף בעולם',
+  balance: 'מאזניים', words: 'הרכבת מילים מאותיות', build: 'בנייה עם חוקים', experiment: 'ניסוי סיבה ותוצאה', scale: 'שינוי קנה מידה', journey: 'מסע בתחנות'};
+window.RK_ACT = RK_ACT;
+const RK_ACT_INTRO = {sort: 'מיינו כל כרטיס לסל הנכון', order: 'סדרו את הכרטיסים לפי הסדר הנכון, מימין לשמאל', timeline: 'קחו כל אירוע ולכו איתו לתקופה שלו על ציר הזמן',
+  match: 'התאימו כל כרטיס למקום שלו', assemble: 'הרכיבו כל חלק במקום שלו בשלם', collect: 'חפשו בעולם את הכרטיסים הנכונים והביאו אותם לסל',
+  balance: 'שימו משקולות בצד ימין עד שהמאזניים מאוזנים', words: 'הרכיבו מילה מהאותיות, מימין לשמאל', build: 'בנו מהחלקים הנכונים ולחצו על "בדיקה". חלק לא נכון קורס',
+  experiment: 'שימו גורמים בתא הניסוי ולחצו "הפעלה". מה קורה?', scale: 'שנו את הגודל שלכם וגלו מה רואים בכל גודל', journey: 'צאו למסע ועצרו בכל תחנה בדרך'};
+const RK_ACT_HOW = '✊ תפסו חפץ (צביטה לידו, או כפתור הצד בשלט) ושחררו במקום. אפשר גם ללחוץ על חפץ ואז על המקום שלו';
+function rkActivity(el, A, ctx = {}){
+  if (!A || !RK_ACT[A.type]) return null;
+  const type = A.type, sig = ctx.session?.signal, later = ctx.later || ((fn, ms) => setTimeout(fn, ms));
+  const host = el.querySelector('#campusSet') || el.querySelector('a-scene'), rig = el.querySelector('#rkRig');
+  if (!host || !rig) return null;
+  const clean = s => String(s ?? '').replace(/[;|*]/g, ',').replace(/\s+/g, ' ').trim();
+  const V = () => new THREE.Vector3(), f = n => (+n).toFixed(3);
+  const shuffle = a => { const r = [...a]; for (let i = r.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [r[i], r[j]] = [r[j], r[i]]; } return r; };
+  const lin = (a, b, n) => n === 1 ? [(a + b) / 2] : Array.from({length: n}, (_, k) => a + (b - a) * k / (n - 1));
+  const fx = k => { try { RKX.fx(k); RKX.haptic(k === 'select' ? 'click' : k); } catch {} };
+  const speak = s => { try { RKX.speak(s); } catch {} };
+  // יוצרים ישות מלאה ורק אז מחברים לעולם (כך שאירוע loaded לא מתפספס)
+  const E = (par, tag, at = {}, kids) => { const e = document.createElement(tag); for (const k in at) if (at[k] !== undefined && at[k] !== null) e.setAttribute(k, at[k]); kids?.(e); par.appendChild(e); return e; };
+  const hoverA = {'animation__e': 'property: scale; to: 1.07 1.07 1; startEvents: mouseenter; dur: 120', 'animation__l': 'property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120'};
+  const txt = (par, pos, v, w, h, size = 72, bg = 'rgba(10,15,30,0.86)', at = {}) => E(par, 'a-entity', {position: pos, 'he-text': `value:${v}; width:${w}; height:${h}; size:${size}; bg:${bg}`, ...at});
+  const btn = (par, pos, v, fn, w = 0.5, bg = 'rgba(255,122,26,0.95)', color = '#1a0d00', at = {}) => { const b = txt(par, pos, v, w, 0.15, 80, bg, {class: 'clickable', ...hoverA, ...at});
+    b.setAttribute('he-text', 'color', color); b.addEventListener('click', () => fn(b)); return b; };
+  const COL = ['#f97316', '#22c55e', '#3b82f6', '#eab308', '#ec4899', '#a855f7', '#14b8a6', '#ef4444', '#84cc16', '#06b6d4'];
+  const walk = type === 'timeline' || (type === 'order' && A.walk);
+  // ----- המקום של הפעילות: מאחורי נקודת ההתחלה (פונים החוצה מהתחנות), ציר זמן לרוחב העולם -----
+  const root = E(host, 'a-entity', {class: 'rk-act', position: A.pos || (walk ? '-4.6 0 4.4' : '0 0 4.2'), rotation: `0 ${A.rot ?? (walk ? -90 : 180)} 0`});
+  const extra = E(host, 'a-entity', {class: 'rk-act-extra'});
+  const resetScale = () => { rig.removeAttribute('animation__rkscale'); rig.object3D.scale.setScalar(1); rig.setAttribute('scale', '1 1 1'); };
+  const setScale = s => { if (Math.abs(rig.object3D.scale.x - s) < 0.001) return; rig.setAttribute('animation__rkscale', `property: scale; to: ${s} ${s} ${s}; dur: 1400; easing: easeInOutCubic`); };
+  sig?.addEventListener('abort', () => { root.remove(); extra.remove(); resetScale(); });
+  E(root, 'a-ring', {rotation: '-90 0 0', 'radius-inner': 0.3, 'radius-outer': 0.36, position: '0 0.012 0', material: 'color:#ffc53d; shader:flat; opacity:0.8; transparent:true'});
+  // ----- לוח ההוראות -----
+  const bpos = A.boardPos || (walk ? '-1.15 1.75 -0.75' : '0 1.95 -1.75'), brot = walk ? '0 50 0' : '0 0 0';
+  const bwrap = E(root, 'a-entity', {position: bpos, rotation: brot});
+  const board = txt(bwrap, '0 0 0', '-', 1.7, 0.62, 46, 'rgba(10,15,30,0.92)');
+  const st = {lines: [clean(A.intro || (type === 'words' && A.dir === 'ltr' ? 'הרכיבו מילה מהאותיות, משמאל לימין' : RK_ACT_INTRO[type])), ...(['scale', 'journey'].includes(type) ? [] : [RK_ACT_HOW])], status: '', border: '#ff7a1a'};
+  const draw = () => { board.setAttribute('he-text', 'value', `*🖐 ${clean(A.title || RK_ACT[type])}|${st.lines.join('|')}${st.status ? '|' + st.status : ''}`); board.setAttribute('he-text', 'border', st.border); };
+  const status = (s, border = '#ff7a1a') => { st.status = clean(s); st.border = border; draw(); };
+  draw();
+  const goBack = () => { if (type === 'scale') resetScale(); rig.components['rk-move']?.home?.(); };
+  btn(bwrap, '0.5 -0.42 0', '⌂ חזרה לתחנות', goBack, 0.56, 'rgba(71,85,105,0.95)', '#ffffff');
+  const ctrlRow = E(bwrap, 'a-entity', {position: '-0.32 -0.42 0'});
+  // ----- שולחנות: משטחים שחפץ שנופל נעצר עליהם (rk-surface) -----
+  const surf = (par, pos, w, d, h = 0.78, color = '#7c5a36', rot) => { const t = E(par, 'a-entity', {position: pos, rotation: rot});
+    E(t, 'a-box', {position: `0 ${h / 2} 0`, width: w, depth: d, height: h, color, 'rk-surface': '', material: 'roughness: 0.85'}); return t; };
+  // ----- חפצים לתפיסה: כרטיס עם טקסט, או קובייה (אותיות, משקולות) -----
+  const toks = []; let sel = null, done = false;
+  const tok = (spec, par, pos, i, kind) => {
+    kind = kind || spec.kind || 'card'; const cube = kind === 'cube', w = cube ? 0.11 : (spec.w || 0.24);
+    const t = E(par, 'a-entity', {position: pos, class: 'clickable rk-nopoke rk-tok', 'rk-grab': `home: ${A.home ?? 6}`, 'rk-face': '',
+      geometry: cube ? 'primitive: box; width: 0.11; height: 0.11; depth: 0.11' : `primitive: box; width: ${w}; height: 0.13; depth: 0.025`,
+      material: `color: ${spec.color || COL[i % COL.length]}; roughness: 0.55`}, e => {
+      E(e, 'a-entity', {position: `0 0 ${cube ? 0.057 : 0.014}`, 'he-text': `value:${clean(spec.label)}; width:${cube ? 0.1 : w - 0.016}; height:${cube ? 0.1 : 0.116}; size:${cube ? 150 : 62}; bg:rgba(10,15,30,0.8)`}); });
+    t._s = spec; t._i = i; toks.push(t);
+    const setHome = () => { const g = t.components['rk-grab'], o = t.object3D; if (g && !g.home0) g.home0 = {parent: o.parent, p: o.position.clone(), q: o.quaternion.clone()}; };
+    if (t.hasLoaded) setHome(); else t.addEventListener('loaded', setHome);
+    t.addEventListener('rk-grab', () => { if (t._z) unseat(t); pick(null); });
+    t.addEventListener('rk-drop', () => { t._dropT = performance.now(); if (done && !T.keep) return; const Z = zoneAt(wp(t)); if (Z) return place(t, Z);
+      later(() => { if (t._z || t.components['rk-grab']?.holder) return; const Z2 = zoneAt(wp(t)); if (Z2) place(t, Z2); }, 850); });
+    t.addEventListener('click', () => { if (performance.now() - (t._dropT || 0) < 700 || t._fin || t.components['rk-grab']?.holder) return; pick(sel === t ? null : t); });
+    return t; };
+  const wp = t => t.object3D.getWorldPosition(V());
+  const pick = t => { if (sel?._mk) sel._mk.setAttribute('visible', false); sel = t; if (!t) return;
+    if (!t._mk) t._mk = E(t, 'a-torus', {radius: 0.16, 'radius-tubular': 0.009, material: 'color: #ffc53d; shader: flat'});
+    t._mk.setAttribute('visible', true); fx('select'); status(`בחרתם: ${clean(t._s.label)}. עכשיו לחצו על המקום שלו`, '#ffc53d'); };
+  // ----- מקומות להנחה: סל, משבצת, כף מאזניים, תא ניסוי -----
+  const zones = [];
+  const zone = (par, o) => { const h = o.h ?? 0.05, color = o.color || '#334155';
+    const z = E(par, 'a-entity', {position: o.pos, rotation: o.rot}, z => {
+      if (o.bin) { E(z, 'a-box', {position: '0 0.01 0', width: o.w, depth: o.d, height: 0.02, color});
+        [[0, -o.d / 2, o.w, 0.02], [0, o.d / 2, o.w, 0.02], [-o.w / 2, 0, 0.02, o.d], [o.w / 2, 0, 0.02, o.d]].forEach(([x, zz, w, d]) =>
+          E(z, 'a-box', {position: `${f(x)} ${f(h / 2)} ${f(zz)}`, width: w, depth: d, height: h, material: `color: ${color}; opacity: 0.85; transparent: true`})); }
+      else E(z, 'a-box', {position: `0 ${f(h / 2)} 0`, width: o.w, depth: o.d, height: h, material: `color: ${color}; opacity: ${o.ghost ? 0.4 : 0.92}; transparent: true`});
+      if (o.label) E(z, 'a-entity', {position: `0 ${f(o.labelY ?? h + 0.2)} 0`, 'rk-face': '', 'he-text': `value:${clean(o.label)}; width:${f(o.lw || Math.max(0.28, Math.min(0.62, o.w + 0.12)))}; height:0.11; size:64; bg:${o.labBg || 'rgba(30,64,175,0.92)'}`}); });
+    const hit = E(z, 'a-box', {class: 'clickable rk-zone', position: `0 ${f(Math.max(h, 0.14) / 2)} 0`, width: o.w, depth: o.d, height: Math.max(h, 0.14), material: 'opacity: 0; transparent: true; depthWrite: false'});
+    const Z = {el: z, hit, id: o.id, i: o.i, label: o.label, cap: o.cap ?? 1, toks: [], r: o.r ?? Math.max(o.w, o.d) * 0.62, top: o.bin ? 0.02 : h, per: o.per || 3};
+    hit.addEventListener('click', () => { if (sel) place(sel, Z); });
+    zones.push(Z); return Z; };
+  const zoneAt = p => { let best = null, bd = 1e9; const v = V();
+    for (const Z of zones) { if (Z.off) continue; Z.el.object3D.getWorldPosition(v); const dxz = Math.hypot(p.x - v.x, p.z - v.z), dy = p.y - v.y;
+      if (dxz < Z.r && dy > -0.14 && dy < 0.6 && dxz < bd) { bd = dxz; best = Z; } } return best; };
+  const arrange = Z => Z.toks.forEach((t, k) => { const p = Z.cap > 1 ? [((k % Z.per) - (Z.per - 1) / 2) * 0.12, Z.top + 0.08 + Math.floor(k / Z.per) * 0.14, 0] : [0, Z.top + 0.08, 0];
+    t.object3D.position.set(p[0], p[1], p[2]); });
+  const seat = (t, Z, fin) => { const g = t.components['rk-grab']; if (g) { g.vel = null; clearTimeout(g.homeT); }
+    Z.toks.push(t); t._z = Z; t._fin = fin; if (fin) { window.__rkGrab?.delete(t); t.classList.remove('clickable'); }
+    Z.el.object3D.attach(t.object3D); arrange(Z); };
+  const unseat = t => { const Z = t._z; if (!Z) return; Z.toks.splice(Z.toks.indexOf(t), 1); t._z = null; arrange(Z); T.after?.(t, Z, 'out'); };
+  const home = t => { if (t._z) unseat(t); const g = t.components['rk-grab']; if (g?.home0 && !g.holder) { g.vel = null; clearTimeout(g.homeT); g.goHome(); } };
+  const nope = (t, why) => { fx('wrong'); status(`✘ ${why}`, '#ff5a6a'); later(() => home(t), 450); };
+  const place = (t, Z) => { pick(null); if (t._z === Z || (done && !T.keep)) return;
+    if (Z.toks.length >= Z.cap) { const o = Z.toks.find(x => !x._fin); if (Z.cap === 1 && o) home(o); else return nope(t, 'המקום הזה כבר מלא'); }
+    const r = T.judge(t, Z);
+    if (r === true) { seat(t, Z, true); fx('correct'); }
+    else if (r === 'free') { seat(t, Z, false); fx('select'); }
+    else return nope(t, clean(typeof r === 'string' ? r : (t._s.why || 'לא כאן. נסו מקום אחר')));
+    T.after?.(t, Z, r); };
+  const left = () => toks.filter(t => t._need && !t._fin).length;
+  const progress = (t, extraLine = '') => { const n = toks.filter(t => t._need).length, d = n - left();
+    status(`✓ נכון! ${clean(t?._s.fact || '')} · ${d} מתוך ${n}${extraLine ? ' · ' + extraLine : ''}`, '#2fd27a'); if (!left()) win(); };
+  let replay = null;
+  const win = msg => { if (done) return; done = true; fx('win'); const m = clean(msg || A.success || 'כל הכבוד! סיימתם את הפעילות'); status(`🏆 ${m}`, '#2fd27a'); speak(m);
+    if (!replay) replay = btn(ctrlRow, '0 0 0', '🔁 שוב', restart, 0.36, 'rgba(77,163,255,0.95)', '#06121f');
+    document.dispatchEvent(new CustomEvent('rk-activity', {detail: {type, done: true}})); ctx.onDone?.(type); };
+  const restart = () => { root.remove(); extra.remove(); resetScale(); const nx = rkActivity(el, A, ctx); if (ctx.ref) ctx.ref.cur = nx; nx?.go(); };
+  // שולחנות צדדיים (ימין ושמאל), עד 9 חפצים בכל אחד, בשורות מדורגות כדי שכל הכרטיסים ייראו
+  const sideTb = {}, killTok = t => { if (sel === t) pick(null); t.object3D.parent?.remove(t.object3D); t.remove(); };
+  const sideTables = (list, kind) => { const half = Math.ceil(list.length / 2), out = [];
+    [[70, list.slice(0, half)], [-70, list.slice(half)]].forEach(([deg, part], s) => { if (!part.length) return; const a = deg * Math.PI / 180, R = 0.8;
+      const tb = sideTb[deg] || (sideTb[deg] = surf(root, `${f(R * Math.sin(a))} 0 ${f(-R * Math.cos(a))}`, 0.7, 0.5, 0.76, '#7c5a36', `0 ${-deg} 0`));
+      part.slice(0, 9).forEach((sp, k) => { const col = k % 3, row = Math.floor(k / 3);
+        out.push(tok(sp, tb, `${f((col - 1) * 0.23)} ${f(0.86 + row * 0.07)} ${f(0.13 - row * 0.13)}`, s * half + k, kind)); }); });
+    return out; };
+  const arcAngles = n => { const r = Math.ceil(n / 2), l = n - r; return [...lin(r > 2 ? 55 : 65, r > 2 ? 125 : 115, r), ...lin(l > 2 ? -55 : -65, l > 2 ? -125 : -115, l)]; };
+  const polar = (deg, R) => { const a = deg * Math.PI / 180; return [R * Math.sin(a), -R * Math.cos(a)]; };
+  let T = {judge: () => false}, entry = () => {}, jStarted = false;
+  switch (type) {
+    // ----- מיון לסלים: כרטיסים על השולחן מקדימה, סלים בצדדים (מסתובבים ושמים, או זורקים) -----
+    case 'sort': {
+      const bins = (A.bins || []).slice(0, 5), list = shuffle((A.tokens || []).filter(x => bins.some(b => b.id === x.bin)).slice(0, 12));
+      surf(root, '0 0 -0.6', 1.35, 0.42);
+      list.forEach((s, k) => tok(s, root, `${f(((k % 6) - 2.5) * 0.22)} ${f(0.87 + Math.floor(k / 6) * 0.07)} ${f(-0.47 - Math.floor(k / 6) * 0.14)}`, k)._need = true);
+      const ang = arcAngles(bins.length);
+      bins.forEach((b, k) => { const [x, z] = polar(ang[k], 0.9);
+        surf(root, `${f(x)} 0 ${f(z)}`, 0.42, 0.42, 0.62, '#475569', `0 ${-ang[k]} 0`);
+        zone(root, {pos: `${f(x)} 0.62 ${f(z)}`, rot: `0 ${-ang[k]} 0`, w: 0.4, d: 0.4, h: 0.2, bin: true, color: b.color || COL[(k + 3) % COL.length], label: b.label, id: b.id, cap: 99, r: 0.32, labelY: 0.45}); });
+      T.judge = (t, Z) => t._s.bin === Z.id || (t._s.why || `${t._s.label} לא שייך ל${Z.label}`);
+      T.after = (t, Z, r) => { if (r === true) progress(t); };
+      break; }
+    // ----- סידור / התאמה / הרכבה: כל חפץ שייך למשבצת אחת -----
+    case 'order': case 'timeline': case 'match': case 'assemble': {
+      const src = type === 'match' ? (A.pairs || []).map(p => ({label: p.label, slot: p.target, fact: p.fact, why: p.why})) : type === 'assemble' ? (A.parts || []).map(p => ({...p, slot: A.showNames === false ? '' : p.label})) : (A.tokens || []).map((t, k) => ({...t, slot: A.labels?.[k] ?? (walk ? '' : String(k + 1))}));
+      const list = src.slice(0, walk ? 8 : type === 'assemble' ? 10 : 7), n = list.length;
+      if (walk) { const step = A.step || Math.min(1.2, 8 / n);
+        E(root, 'a-plane', {rotation: '-90 0 0', width: 0.5, height: f(n * step + 0.6), position: `0.55 0.015 ${f(-1.2 - (n - 1) * step / 2)}`, material: 'color: #ffc53d; opacity: 0.35; transparent: true; shader: flat'});
+        list.forEach((s, k) => { const z = -1.2 - k * step;
+          surf(root, `0.55 0 ${f(z)}`, 0.36, 0.36, 0.74, '#475569');
+          zone(root, {pos: `0.55 0.74 ${f(z)}`, w: 0.34, d: 0.34, h: 0.05, color: '#1e3a8a', label: s.slot || A.labels?.[k] || `${k + 1}`, i: k, r: 0.3, labelY: 0.62, lw: 0.5}); });
+        const cart = surf(root, f(-0.75) + ' 0 -0.35', 0.5, 0.7, 0.76, '#7c5a36', '0 -20 0');
+        shuffle(list.map((s, k) => [s, k])).forEach(([s, k], j) => { const t = tok(s, cart, `${f(((j % 2) - 0.5) * 0.25)} ${f(0.86 + Math.floor(j / 2) * 0.05)} ${f(0.25 - Math.floor(j / 2) * 0.15)}`, k); t._need = true; });
+        st.lines.push('🚶 ציר הזמן מתחיל לידכם ונמשך קדימה: הולכים לאורכו עם הכרטיס ביד'); draw();
+      } else if (type === 'assemble') {
+        // לוח הרכבה על השולחן: כל חלק במקום שלו (at: "x z" בתוך הלוח, מ-0.5- עד 0.5)
+        const mat = E(root, 'a-entity', {position: '0 0.78 -0.62'});
+        surf(root, '0 0 -0.62', 1.3, 0.62);
+        if (A.whole) txt(root, '0 1.28 -0.95', clean(A.whole), 0.9, 0.16, 70, 'rgba(255,122,26,0.95)');
+        list.forEach((s, k) => { const at = String(s.at || '').split(' ').map(Number), col = k % 4, row = Math.floor(k / 4);
+          const x = Number.isFinite(at[0]) ? Math.max(-0.55, Math.min(0.55, at[0])) : (1.5 - col) * 0.3, z = Number.isFinite(at[1]) ? Math.max(-0.25, Math.min(0.25, at[1])) : -0.18 + row * 0.18;
+          zone(mat, {pos: `${f(x)} 0 ${f(z)}`, w: 0.24, d: 0.15, h: 0.02, ghost: true, color: s.color || '#94a3b8', label: s.slot, i: k, r: 0.16, labelY: 0.2, lw: 0.34}); });
+        sideTables(shuffle(list.map((s, k) => ({...s, _k: k}))), 'card').forEach(t => { t._i = t._s._k; t._need = true; });
+      } else {
+        const W = n * 0.28 + 0.2; surf(root, '0 0 -0.6', W, 0.45);
+        list.forEach((s, k) => { const x = (A.rtl === false ? -1 : 1) * ((n - 1) / 2 - k) * 0.28;
+          zone(root, {pos: `${f(x)} 0.78 -0.55`, w: 0.24, d: 0.2, h: 0.03, color: '#1e3a8a', label: s.slot, i: k, r: 0.15, labelY: 0.24, lw: type === 'match' ? 0.4 : 0.26}); });
+        sideTables(shuffle(list.map((s, k) => ({...s, _k: k}))), 'card').forEach(t => { t._i = t._s._k; t._need = true; });
+      }
+      T.judge = (t, Z) => t._i === Z.i || t._s.why || (type === 'order' || type === 'timeline' ? (t._i < Z.i ? (walk ? 'זה קרה מוקדם יותר. לכו אחורה בציר' : 'זה בא מוקדם יותר') : (walk ? 'זה קרה מאוחר יותר. המשיכו קדימה בציר' : 'זה בא מאוחר יותר')) : 'זה לא המקום שלו. נסו מקום אחר');
+      T.after = (t, Z, r) => { if (r === true) progress(t); };
+      break; }
+    // ----- חיפוש ואיסוף: כרטיסים מפוזרים בעולם, מביאים לסל רק את הנכונים -----
+    case 'collect': {
+      const list = (A.tokens || []).slice(0, 12), R0 = A.radius || [2.2, 6.5];
+      surf(root, '0 0 -0.55', 0.7, 0.5, 0.62, '#475569');
+      zone(root, {pos: '0 0.62 -0.55', w: 0.6, d: 0.44, h: 0.22, bin: true, color: '#16a34a', label: A.basket || '🧺 הסל', cap: 99, per: 4, r: 0.42, labelY: 0.5});
+      const ang0 = Math.random() * 6.283;
+      list.forEach((s, k) => { const a = ang0 + k * 2.399, r = R0[0] + (R0[1] - R0[0]) * ((k * 0.618) % 1), x = r * Math.cos(a), z = r * Math.sin(a);
+        const p = E(extra, 'a-entity', {position: s.at || `${f(x)} 0 ${f(z)}`}, e => { E(e, 'a-cylinder', {radius: 0.16, height: 0.72, position: '0 0.36 0', color: '#334155', 'rk-surface': ''});
+          E(e, 'a-ring', {rotation: '-90 0 0', 'radius-inner': 0.22, 'radius-outer': 0.28, position: '0 0.01 0', material: 'color: #ffc53d; shader: flat; opacity: 0.7; transparent: true',
+            animation: 'property: scale; from: 0.8 0.8 0.8; to: 1.2 1.2 1.2; dir: alternate; loop: true; dur: 900'}); });
+        const t = tok(s, p, '0 0.84 0', k); t._need = s.ok !== false; });
+      T.judge = (t, Z) => t._s.ok !== false || (t._s.why || `${t._s.label} לא מתאים לכאן`);
+      T.after = (t, Z, r) => { if (r === true) progress(t, 'המשיכו לחפש בעולם'); };
+      break; }
+    // ----- מאזניים: בצד שמאל משקל קבוע, בצד ימין מוסיפים משקולות עד שיש איזון -----
+    case 'balance': {
+      const rounds = (A.rounds || []).slice(0, 5); let ri = -1, lz, rz, roundToks = [], timer = null;
+      const stand = E(root, 'a-entity', {position: '0 0 -0.65'}, s => { E(s, 'a-cylinder', {radius: 0.05, height: 1.05, position: '0 0.525 0', color: '#64748b'}); E(s, 'a-cone', {'radius-bottom': 0.2, 'radius-top': 0.05, height: 0.12, position: '0 0.06 0', color: '#475569'}); });
+      const beam = E(stand, 'a-entity', {position: '0 1.06 0'}, b => E(b, 'a-box', {width: 1.0, height: 0.04, depth: 0.06, color: '#facc15'}));
+      lz = zone(beam, {pos: '-0.45 -0.2 0', w: 0.34, d: 0.3, h: 0.04, color: '#94a3b8', label: '0', cap: 12, per: 4, r: 0.3, labelY: 0.42});
+      rz = zone(beam, {pos: '0.45 -0.2 0', w: 0.34, d: 0.3, h: 0.04, color: '#38bdf8', label: '0', cap: 12, per: 4, r: 0.3, labelY: 0.42});
+      [-0.45, 0.45].forEach(x => E(beam, 'a-cylinder', {radius: 0.006, height: 0.2, position: `${x} -0.1 0`, color: '#e2e8f0'}));
+      const val = t => +(t._s.value ?? t._s.label) || 0, sum = Z => Z.toks.reduce((a, t) => a + val(t), 0), unit = A.unit ? ' ' + clean(A.unit) : '';
+      const lab = (Z, v) => Z.el.querySelector('[he-text]')?.setAttribute('he-text', 'value', `${v}${unit}`);
+      const tilt = () => { const L = sum(lz), R = sum(rz), d = Math.max(-16, Math.min(16, (L - R) * (A.tilt || 3)));
+        beam.setAttribute('animation__t', `property: rotation; to: 0 0 ${f(d)}; dur: 500; easing: easeOutBack`); lab(lz, L); lab(rz, R); return [L, R]; };
+      const next = () => { ri++; clearTimeout(timer); roundToks.forEach(killTok); roundToks = []; lz.toks = []; rz.toks = [];
+        if (ri >= rounds.length) return win(A.success || 'כל הכבוד! איזנתם את כל המאזניים');
+        const R = rounds[ri], leftVals = Array.isArray(R.left) ? R.left : [R.target ?? R.left];
+        leftVals.forEach((v, k) => { const t = tok({label: typeof v === 'object' ? v.label : String(v), value: typeof v === 'object' ? v.value : v, color: '#94a3b8'}, root, '0 1 -0.65', k, 'cube'); roundToks.push(t);
+          const fin = () => seat(t, lz, true); if (t.hasLoaded) fin(); else t.addEventListener('loaded', fin, {once: true}); });
+        roundToks.push(...sideTables((R.tokens || A.tokens || [1, 2, 3, 4, 5]).map(v => typeof v === 'object' ? v : {label: String(v), value: v}), 'cube'));
+        status(`סיבוב ${ri + 1} מתוך ${rounds.length}${R.q ? ': ' + clean(R.q) : ''}`, '#4da3ff'); later(tilt, 60); };
+      T.judge = (t, Z) => Z === rz ? 'free' : 'הצד הזה קבוע. שימו משקולות בצד השני';
+      T.after = () => { const [L, R] = tilt(); clearTimeout(timer);
+        if (R === L && rz.toks.length) { status(`✓ מאוזן! ${L}${unit} = ${rz.toks.map(val).join(' + ')}${unit}`, '#2fd27a'); fx('correct'); timer = setTimeout(next, 2200); }
+        else if (R > L) status(`⬇ כבד מדי: ${R}${unit} מול ${L}${unit}. הורידו משקולת`, '#ffc53d');
+        else if (R) status(`⬆ קל מדי: ${R}${unit} מול ${L}${unit}. הוסיפו משקולת`, '#4da3ff'); };
+      entry = () => { if (ri < 0) next(); };
+      break; }
+    // ----- מילים מאותיות: קוביות אותיות, מניחים במשבצות מימין לשמאל -----
+    case 'words': {
+      const rounds = (A.rounds || []).slice(0, 6); let ri = -1, slots = [], roundToks = [], found = [];
+      const AB = 'אבגדהוזחטיכלמנסעפצקרשת';
+      const next = () => { ri++; roundToks.forEach(killTok); roundToks = []; slots.forEach(Z => { Z.el.remove(); zones.splice(zones.indexOf(Z), 1); }); slots = [];
+        if (ri >= rounds.length) return win(A.success || `כל הכבוד! יצרתם ${found.length} מילים: ${found.join(', ')}`);
+        const R = rounds[ri], word = [...String(R.word)], n = word.length;
+        const letters = R.letters ? [...String(R.letters).replace(/\s/g, '')] : [...word, ...shuffle([...(A.dir === 'ltr' ? 'ABCDEFGHIKLMNOPRSTUW' : AB)]).slice(0, 2)];
+        for (let k = 0; k < n; k++) slots.push(zone(root, {pos: `${f((A.dir === 'ltr' ? -1 : 1) * ((n - 1) / 2 - k) * 0.16)} 0.78 -0.55`, w: 0.13, d: 0.13, h: 0.03, color: '#1e3a8a', i: k, r: 0.085}));
+        roundToks = sideTables(shuffle(letters).map(l => ({label: l})), 'cube');
+        status(`מילה ${ri + 1} מתוך ${rounds.length}: ${clean(R.hint || `${n} אותיות`)}`, '#4da3ff'); };
+      surf(root, '0 0 -0.6', 1.4, 0.42);
+      T.judge = () => 'free';
+      T.after = () => { const R = rounds[ri]; if (!R || slots.some(Z => !Z.toks.length)) return;
+        const w = slots.map(Z => Z.toks[0]._s.label).join(''), okw = [String(R.word), ...(R.also || [])].includes(w);
+        if (okw) { fx('correct'); found.push(w); slots.forEach(Z => { const t = Z.toks[0]; t._fin = true; window.__rkGrab?.delete(t); t.classList.remove('clickable'); });
+          status(`✓ יצרתם את המילה: ${w}${R.fact ? ' · ' + clean(R.fact) : ''}`, '#2fd27a'); speak(w); later(next, 2600); }
+        else { fx('wrong'); status(`✘ יצא: ${w}. נסו לסדר אחרת`, '#ff5a6a'); } };
+      entry = () => { if (ri < 0) next(); };
+      break; }
+    // ----- בנייה עם חוקים: מניחים חלקים בפער, לוחצים "בדיקה", חלק לא נכון קורס -----
+    case 'build': {
+      const n = Math.max(2, Math.min(5, A.slots || 3)), gap = n * 0.22, bz = '-0.6';
+      [-1, 1].forEach(s => surf(root, `${f(s * (gap / 2 + 0.2))} 0 ${bz}`, 0.4, 0.5, 0.8, '#78716c'));
+      const slots = []; for (let k = 0; k < n; k++) slots.push(zone(root, {pos: `${f(((n - 1) / 2 - k) * 0.22)} 0.76 ${bz}`, w: 0.2, d: 0.34, h: 0.04, ghost: true, color: '#fde68a', i: k, r: 0.14}));
+      if (A.label) txt(root, `0 1.2 ${f(+bz - 0.3)}`, clean(A.label), 0.9, 0.15, 70, 'rgba(255,122,26,0.95)');
+      sideTables(shuffle(A.tokens || []).slice(0, 12));
+      const car = E(root, 'a-entity', {position: `${f(gap / 2 + 0.25)} 0.88 ${bz}`, visible: false}, c => { E(c, 'a-box', {width: 0.16, height: 0.08, depth: 0.12, color: '#ef4444'}); [-0.05, 0.05].forEach(x => E(c, 'a-sphere', {radius: 0.03, position: `${x} -0.05 0`, color: '#111'})); });
+      T.judge = () => 'free';
+      const test = () => { if (done) return; if (slots.some(Z => !Z.toks.length)) { status('חסרים חלקים. מלאו את כל המקומות ואז בדיקה', '#ffc53d'); fx('wrong'); return; }
+        const bad = slots.filter(Z => { const s = Z.toks[0]._s; return s.ok === false || (Array.isArray(s.fits) && !s.fits.includes(Z.i)); });
+        car.setAttribute('visible', true); car.object3D.position.x = gap / 2 + 0.25; RKX.fx('whoosh');
+        if (!bad.length) { car.setAttribute('animation__go', `property: position; to: ${f(-gap / 2 - 0.25)} 0.88 ${bz}; dur: 2200; easing: linear`);
+          slots.forEach(Z => { const t = Z.toks[0]; t._fin = true; window.__rkGrab?.delete(t); t.classList.remove('clickable'); }); later(() => win(A.success || 'הגשר עמד בבדיקה! בניתם נכון'), 2300); return; }
+        car.setAttribute('animation__go', `property: position; to: ${f(((n - 1) / 2 - bad[0].i) * 0.22)} 0.88 ${bz}; dur: 900; easing: easeInQuad`);
+        later(() => { fx('wrong'); const why = clean(bad[0].toks[0]._s.why || 'החלק הזה לא מתאים כאן');
+          bad.forEach(Z => { const t = Z.toks[0]; unseat(t); const g = t.components['rk-grab']; if (g) g.vel = new THREE.Vector3((Math.random() - 0.5) * 0.6, 0.6, 0.4); });
+          car.setAttribute('animation__go', `property: position; to: ${f(((n - 1) / 2 - bad[0].i) * 0.22)} 0.1 ${bz}; dur: 600; easing: easeInQuad`);
+          status(`💥 קרס! ${why}`, '#ff5a6a'); later(() => { car.removeAttribute('animation__go'); car.setAttribute('visible', false); car.object3D.position.set(gap / 2 + 0.25, 0.88, +bz); }, 1400); }, 950); };
+      btn(ctrlRow, '0 0 0', A.test || '🧪 בדיקה', test, 0.5, 'rgba(34,197,94,0.95)', '#04210f');
+      break; }
+    // ----- ניסוי סיבה ותוצאה: שמים גורמים בתא, מפעילים ורואים מה קורה -----
+    case 'experiment': {
+      const rules = A.rules || [], goals = rules.filter(r => r.goal), need = Math.min(A.need || goals.length || 1, goals.length || 1), got = new Set();
+      surf(root, '0 0 -0.55', 0.8, 0.5, 0.62, '#475569');
+      const ch = zone(root, {pos: '0 0.62 -0.55', w: 0.64, d: 0.42, h: 0.26, bin: true, color: '#7c3aed', label: A.chamber || '🧪 תא הניסוי', cap: A.max || 3, per: 3, r: 0.42, labelY: 0.55});
+      const res = txt(root, '0 1.45 -1.0', '❔', 0.9, 0.3, 60, 'rgba(10,15,30,0.9)');
+      sideTables((A.factors || []).slice(0, 12));
+      T.judge = () => 'free'; T.keep = true;
+      const run = () => { const ids = ch.toks.map(t => t._s.id || t._s.label).sort(); if (!ids.length) { status('שימו קודם משהו בתא הניסוי', '#ffc53d'); return; }
+        const same = r => { const w = [...(r.when || [])].sort(); return w.length === ids.length && w.every((x, k) => x === ids[k]); };
+        const rule = rules.find(same), out = clean(rule?.result || A.default || 'לא קרה כלום מיוחד. נסו שילוב אחר');
+        RKX.fx('whoosh'); res.setAttribute('he-text', 'value', `*${out}`); res.setAttribute('animation__p', 'property: scale; from: 0.6 0.6 1; to: 1 1 1; dur: 500; easing: easeOutBack');
+        if (rule?.goal && !got.has(rules.indexOf(rule))) { got.add(rules.indexOf(rule)); fx('correct'); status(`✓ גילוי! ${got.size} מתוך ${need}`, '#2fd27a'); speak(out); if (got.size >= need) later(() => win(A.success), 1500); }
+        else status(`התוצאה: ${out}`, '#4da3ff');
+        later(() => [...ch.toks].forEach(home), 2400); };
+      btn(ctrlRow, '0 0 0', '▶ הפעלה', run, 0.42, 'rgba(34,197,94,0.95)', '#04210f');
+      btn(root, '0.48 0.95 -0.55', '▶', run, 0.16, 'rgba(34,197,94,0.95)', '#04210f');
+      if (A.goal) { st.lines.splice(1, 0, `🎯 ${clean(A.goal)}`); draw(); }
+      break; }
+    // ----- קנה מידה: מקטינים את עצמכם לגודל נמלה או מגדילים לענק, ומוצאים מה שרואים רק בגודל הזה -----
+    case 'scale': {
+      const levels = (A.levels || []).slice(0, 3), seen = new Set(); let total = 0, got = 0;
+      const finds = levels.map((L, li) => (L.find || []).slice(0, 4).map((F, k) => { total++; const s = +L.scale || 1, a = k * 1.9 + li, r = s < 1 ? 0.3 + 0.12 * k : 5 + 2 * k;
+        const pos = F.at || `${f(Math.sin(a) * r)} ${f(s < 1 ? 0.03 : 0.4 * s)} ${f(-Math.abs(Math.cos(a)) * r - 0.4)}`;
+        const sz = 0.3 * Math.min(s, 6), e = E(root, 'a-entity', {position: pos, visible: false, scale: `${sz} ${sz} ${sz}`}, e => {
+          E(e, 'a-sphere', {radius: 0.35, class: 'clickable', material: `color: ${F.color || COL[k + li * 3]}; emissive: ${F.color || COL[k + li * 3]}; emissiveIntensity: 0.35`, animation: 'property: scale; from: 0.85 0.85 0.85; to: 1.1 1.1 1.1; dir: alternate; loop: true; dur: 800'});
+          E(e, 'a-entity', {position: '0 0.7 0', 'rk-face': '', 'he-text': `value:${clean(F.label)}; width:1.4; height:0.36; size:70; bg:rgba(10,15,30,0.85)`}); });
+        e.querySelector('a-sphere').addEventListener('click', () => { if (e.dataset.got) return; e.dataset.got = '1'; got++; fx('correct');
+          e.setAttribute('animation__g', 'property: scale; to: 0.001 0.001 0.001; dur: 500; easing: easeInBack');
+          status(`✓ מצאתם: ${clean(F.label)}${F.fact ? ' · ' + clean(F.fact) : ''} · ${got} מתוך ${total}`, '#2fd27a'); if (got >= total) later(() => win(A.success), 1200); });
+        return e; }));
+      const choose = li => { const L = levels[li], s = li < 0 ? 1 : (+L.scale || 1);
+        finds.forEach((g, k) => g.forEach(e => e.setAttribute('visible', k === li))); setScale(s); RKX.fx('whoosh');
+        if (li < 0) { status('חזרתם לגודל רגיל', '#4da3ff'); return; }
+        seen.add(li); status(`${clean(L.label)}: ${clean(L.text || '')}${L.find?.length ? ' · חפשו מסביב' : ''}`, '#4da3ff'); speak(`${L.label}. ${L.text || ''}`);
+        if (!total && seen.size >= levels.length) later(() => win(A.success), 2500); };
+      levels.forEach((L, li) => btn(bwrap, `${f(0.62 - li * 0.6)} -0.62 0`, clean(L.label), () => choose(li), 0.56, 'rgba(77,163,255,0.95)', '#06121f'));
+      btn(ctrlRow, '0 0 0', '↩ גודל רגיל', () => choose(-1), 0.42, 'rgba(71,85,105,0.95)', '#ffffff');
+      break; }
+    // ----- מסע בתחנות: קופצים מתחנה לתחנה לפי הסדר, ובכל תחנה עוצרים, שומעים ופותרים -----
+    case 'journey': {
+      const items = [...el.querySelectorAll('.item')], ids = (A.stops?.length ? A.stops.map(s => s.item) : items.map(i => i.dataset.id)).filter(id => items.some(i => i.dataset.id === id));
+      let k = -1;
+      const goStop = () => { k++; jStarted = true; if (k >= ids.length) { ctx.setEntry?.(`🖐 ${RK_ACT.journey}`); return win(A.success || 'סיימתם את המסע!'); }
+        const it = items.find(i => i.dataset.id === ids[k]), p = it.object3D.getWorldPosition(V()), back = new THREE.Vector3(-p.x, 0, -p.z); if (back.lengthSq() < 0.01) back.set(0, 0, 1);
+        back.normalize().multiplyScalar(1.7); const stand = p.clone().add(back); stand.y = 0;
+        goTo(stand, p, () => { it.emit('click'); const s = A.stops?.find(x => x.item === ids[k]); if (s?.text) later(() => ctx.say?.(`*🧭 תחנה ${k + 1} מתוך ${ids.length}|${clean(s.text)}`, '#4da3ff'), 2500); });
+        ctx.setEntry?.(k + 1 < ids.length ? `➡ תחנה ${k + 2} מתוך ${ids.length}` : '🏁 סיום המסע'); };
+      btn(ctrlRow, '0 0 0', '🚀 יוצאים למסע', goStop, 0.5, 'rgba(34,197,94,0.95)', '#04210f');
+      T.journey = goStop;
+      break; }
+  }
+  // ----- קפיצה אל הפעילות: הראש מגיע לטבעת, מסתכלים אל הלוח -----
+  const goTo = (p, look, then) => { const mv = rig.components['rk-move'], cam = mv?.cam?.object3D; if (!cam) return then?.();
+    const go = () => { const o = rig.object3D, cp = V(), yaw = Math.atan2(-(look.x - p.x), -(look.z - p.z));
+      o.rotation.y += yaw - mv.yaw(); o.updateMatrixWorld(true); cam.getWorldPosition(cp); o.position.x += p.x - cp.x; o.position.z += p.z - cp.z; then?.(); };
+    try { RKX.fx('whoosh'); RKX.haptic('teleport'); } catch {}
+    mv.flash ? mv.flash(220, go) : go(); };
+  const go = () => { if (T.journey && jStarted && !done) return T.journey();
+    goTo(root.object3D.localToWorld(new THREE.Vector3(0, 0, 0)), bwrap.object3D.getWorldPosition(V()), () => { entry(); draw(); speak(`${A.title || RK_ACT[type]}. ${A.intro || RK_ACT_INTRO[type]}`); }); };
+  return {go, root, type, get done(){ return done; }, _dbg: {toks, zones, place, T, win}};
+}
+
 function ctrlButtons(el, cfg, s){ const {session,later}=s;
   const items = () => [...el.querySelectorAll('.item')], seen = new Set(), buzzed = new Set();
   const name = id => cfg.items.find(x => x.id === id)?.he || '';
@@ -2335,7 +2669,7 @@ function ctrlButtons(el, cfg, s){ const {session,later}=s;
     return list[(i0 + 1) % list.length]; };
   el.addEventListener('click', e => { const it = e.target.closest?.('.item'); if (it) seen.add(it.dataset.id); }, {capture:true,signal:session?.signal});
   const again = () => { const q = s.cur();
-    if (q) { s.say(`*🔁 השאלה שוב|${q[0]}|כוונו ולחצו על התחנה שהיא התשובה`, '#ffc53d'); RKX.speak(q[0]); return; }
+    if (q) { const qt = Array.isArray(q) ? q[0] : q.q; s.say(`*🔁 השאלה שוב|${qt}|${Array.isArray(q) ? 'כוונו ולחצו על התחנה שהיא התשובה' : 'בחרו את התשובה בלוח'}`, '#ffc53d'); RKX.speak(qt); return; }
     const a = s.active(); if (!a) { RKX.speak(cfg.welcome || 'בחרו תחנה ולחצו עליה'); return; }
     const d = cfg.items.find(x => x.id === a.dataset.id), t = s.T?.[d.id];
     RKX.speak(`${d.he}. ${d.info.join('. ')}${t && !s.stars.has(d.id) ? `. משימה: ${t.q}` : ''}`, s.wpos(a)); };
@@ -2363,7 +2697,7 @@ function ctrlButtons(el, cfg, s){ const {session,later}=s;
       <a-sphere radius="0.17" position="0 0.06 0" material="shader:flat; color:#fff3b0; opacity:0.22; transparent:true; depthWrite:false"></a-sphere></a-entity>`;
   arrowHost?.append(arrow);
   const mission = () => {
-    if (s.quizOn()) return ['לחצו על התחנה שהיא התשובה לשאלה', null];
+    if (s.quizOn()) return [Array.isArray(s.cur?.()) ? 'לחצו על התחנה שהיא התשובה לשאלה' : 'בחרו את התשובה בלוח ההסבר', null];
     if (s.taskOn?.()) return ['בחרו את התשובה הנכונה בלוח ההסבר', null];
     const left = s.T ? s.nItems - s.stars.size : s.nItems - seen.size;
     if (left <= 0) return [s.T ? 'לחצו על "אתגר הסיום"' : 'לחצו על "מצב חידון" ובדקו את עצמכם', qb];
@@ -4220,6 +4554,11 @@ function registerWorldMove(){
   window.rkGrabNear = (p, max) => { let best = null, bd = max; const b = new THREE.Box3(), sp = new THREE.Sphere();
     for (const e of window.__rkGrab) { const c = e.components?.['rk-grab']; if (!c || c.holder || !e.object3D) continue; let o = e.object3D, vis = true; for (; o; o = o.parent) if (!o.visible) { vis = false; break; } if (!vis) continue;
       b.setFromObject(e.object3D); if (b.isEmpty()) continue; b.getBoundingSphere(sp); const d = Math.max(0, sp.center.distanceTo(p) - sp.radius); if (d < bd) { bd = d; best = e; } } return best; };
+  // משטח (שולחן, מדף): חפץ שנופל עליו נעצר עליו ולא נופל לרצפה (17.12, לתבניות הפעילות)
+  window.__rkSurf = window.__rkSurf || new Set();
+  if (!AFRAME.components?.['rk-surface']) AFRAME.registerComponent('rk-surface', {init(){ window.__rkSurf.add(this.el); this.b = new THREE.Box3(); }, remove(){ window.__rkSurf.delete(this.el); }});
+  const rkSurfTop = (p, y0) => { let top = -Infinity; for (const e of window.__rkSurf) { const c = e.components?.['rk-surface']; if (!c || !e.object3D) continue; c.b.setFromObject(e.object3D);
+    if (p.x > c.b.min.x && p.x < c.b.max.x && p.z > c.b.min.z && p.z < c.b.max.z && c.b.max.y <= y0 + 0.03 && c.b.max.y > top) top = c.b.max.y; } return top; };
   AFRAME.registerComponent('rk-grab', {
     schema: {home: {default: 0}, floor: {default: 0}, throw: {default: true}},
     init(){ window.__rkGrab.add(this.el); this.vel = null; this.hist = []; this.P = new THREE.Vector3(); this.el.classList.add('rk-grabbable'); },
@@ -4240,8 +4579,8 @@ function registerWorldMove(){
       if (this.holder) { o.getWorldPosition(this.P); this.hist.push({p: this.P.clone(), t: performance.now()}); while (this.hist.length > 2 && performance.now() - this.hist[0].t > 100) this.hist.shift(); return; }
       if (!this.vel) return; const d = Math.min(0.05, (dt || 16) / 1000), par = o.parent; if (!par) return;
       // נופל בכוח המשיכה (בעולם), קופץ קצת מהרצפה ונעצר
-      o.getWorldPosition(this.P); this.vel.y -= 9.8 * d; this.P.addScaledVector(this.vel, d);
-      const fl = this.data.floor + 0.05; let rest = false;
+      o.getWorldPosition(this.P); const y0 = this.P.y; this.vel.y -= 9.8 * d; this.P.addScaledVector(this.vel, d);
+      const fl = Math.max(this.data.floor, window.__rkSurf.size ? rkSurfTop(this.P, y0) : -Infinity) + 0.05; let rest = false;
       if (this.P.y < fl) { this.P.y = fl; if (Math.abs(this.vel.y) < 0.6) { this.vel.y = 0; this.vel.x *= 0.85; this.vel.z *= 0.85; if (Math.hypot(this.vel.x, this.vel.z) < 0.05) rest = true; } else { this.vel.y *= -0.35; this.vel.x *= 0.7; this.vel.z *= 0.7; } }
       o.position.copy(par.worldToLocal(this.P.clone())); if (this.P.lengthSq() > 900) rest = true;
       if (rest) { this.vel = null; if (this.data.home > 0 || this.P.lengthSq() > 900) this.homeT = setTimeout(() => this.goHome(), this.P.lengthSq() > 900 ? 0 : this.data.home * 1000); } },
@@ -5245,7 +5584,11 @@ function taskOf(it, w){
   const a = other[Math.floor(R() * other.length)], b = other.filter(f => f !== a)[Math.floor(R() * (other.length - 1))];
   return {q: `איזו עובדה שמעתם בתחנה הזו?`, options: [mine, a, b].map(tclean), answer: 0};
 }
-const quizOf = w => (w.quiz?.length ? w.quiz : w.items.map(i => ({q: `מצאו את: ${i.name}`, answer: i.id}))).filter(q => w.items.some(i => i.id === q.answer)).map(q => [q.q, q.answer]);
+// 17.12: החידון בכמה צורות: [שאלה, תחנה] (מצביעים על התחנה), {type:'tf', q, answer:true/false} (נכון או לא נכון), {type:'mc', q, options:[2-3], answer:0} (בחירה בלוח)
+const qclean = v => String(v || '').replace(/[*|;]/g, '').trim().slice(0, 110);
+const quizForm = q => q && (q.type === 'tf' ? typeof q.answer === 'boolean' && q.q : q.type === 'mc' ? q.q && Array.isArray(q.options) && q.options.filter(Boolean).length >= 2 : false);
+const quizOf = w => (w.quiz?.length ? w.quiz : w.items.map(i => ({q: `מצאו את: ${i.name}`, answer: i.id}))).filter(q => quizForm(q) || w.items.some(i => i.id === q.answer))
+  .map(q => q.type === 'tf' ? {type: 'tf', q: qclean(q.q), answer: q.answer, why: q.why ? tclean(q.why) : ''} : q.type === 'mc' ? {type: 'mc', q: qclean(q.q), options: q.options.filter(Boolean).slice(0, 3).map(tclean), answer: Math.min(+q.answer || 0, 2), why: q.why ? tclean(q.why) : ''} : [q.q, q.answer]);
 function registerWorld(key, w){
   const S = WSTYLES[w.style] || WSTYLES.lab, n = w.items.length;
   const stars = w.style === 'space' ? Array.from({length: 140}, () => { const a = Math.random() * 6.283, e = Math.random() * 1.2 - .1, r = 40;
@@ -5280,7 +5623,8 @@ function registerWorld(key, w){
       return `<a-entity hide-on-enter-ar>${S.room ? wRoom(w.style, S) : wScenery(w.style, S, L)}</a-entity>` + wLayoutDecor(L, w, S, places) + group; })(),
     items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
     envmap: `assets/env/${WENV[w.style] || 'sky'}.png`, envInt: WENV_INT[w.style] || 0.9,
-    quiz: quizOf(w), tasks: w.quest === false ? null : Object.fromEntries(w.items.map(it => [it.id, taskOf(it, w)]).filter(([, t]) => t))
+    quiz: quizOf(w), tasks: w.quest === false ? null : Object.fromEntries(w.items.map(it => [it.id, taskOf(it, w)]).filter(([, t]) => t)),
+    activity: w.activity || null, learn: w.learn || null
   };
 }
 // פתיח כללי לעולמות שנוצרו: סמל הנושא, טבעות, התחנות מקיפות במסלול, מונים

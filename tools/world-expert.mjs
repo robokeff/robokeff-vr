@@ -38,6 +38,49 @@ const SEQ_LAYOUTS = new Set(['path', 'timeline', 'spiral'])
 const INFER = /(למה|מדוע|מה יקרה|מה יכול|אם |איך |איזה .*(מתאים|נכון)|מה ההבדל|במה .*שונה|מה משותף|כמה)/
 const len = s => [...String(s || '')].length
 
+// תבניות הפעילות בידיים (RK_ACT ב-index.html). כל תבנית והשדות שהיא צריכה
+export const ACT_TYPES = {sort: 'מיון לסלים', order: 'סידור לפי הסדר', timeline: 'ציר זמן שהולכים בו', match: 'התאמה', assemble: 'הרכבת חלקים לשלם', collect: 'חיפוש ואיסוף בעולם',
+  balance: 'מאזניים', words: 'הרכבת מילים מאותיות', build: 'בנייה עם חוקים', experiment: 'ניסוי סיבה ותוצאה', scale: 'שינוי קנה מידה', journey: 'מסע בתחנות'}
+export function activityIssues(A, items = []){
+  const out = [], M = m => out.push(['M', m]), S = m => out.push(['S', m]), arr = v => Array.isArray(v) ? v : []
+  if (!A) { M('חסרה פעילות בידיים (activity) מתוך ספריית התבניות: ' + Object.keys(ACT_TYPES).join(', ')); return out }
+  if (!ACT_TYPES[A.type]) { M(`תבנית הפעילות "${A.type}" לא קיימת. אפשר: ${Object.keys(ACT_TYPES).join(', ')}`); return out }
+  if (!String(A.title || '').trim()) S('לפעילות אין כותרת (activity.title)')
+  const labels = l => l.every(x => String(x?.label || '').trim())
+  switch (A.type) {
+    case 'sort': { const b = arr(A.bins), t = arr(A.tokens)
+      if (b.length < 2 || b.length > 5) M(`מיון: צריך 2-5 סלים (יש ${b.length})`)
+      if (t.length < 4 || t.length > 12) M(`מיון: צריך 4-12 כרטיסים (יש ${t.length})`)
+      if (t.some(x => !b.some(y => y.id === x.bin))) M('מיון: יש כרטיס שה-bin שלו לא קיים בסלים')
+      if (b.some(y => !t.some(x => x.bin === y.id))) S('מיון: יש סל ריק, בלי אף כרטיס ששייך אליו'); break }
+    case 'order': case 'timeline': { const t = arr(A.tokens), max = A.type === 'timeline' || A.walk ? 8 : 7
+      if (t.length < 3 || t.length > max) M(`סידור: צריך 3-${max} כרטיסים, לפי הסדר הנכון (יש ${t.length})`)
+      if (A.type === 'timeline' && arr(A.labels).length !== t.length) M('ציר זמן: צריך labels (שנה או תקופה) לכל משבצת, באותו מספר כמו הכרטיסים'); break }
+    case 'match': { const p = arr(A.pairs); if (p.length < 3 || p.length > 7) M(`התאמה: צריך 3-7 זוגות (יש ${p.length})`); if (p.some(x => !x.label || !x.target)) M('התאמה: לכל זוג צריך label ו-target'); break }
+    case 'assemble': { const p = arr(A.parts); if (p.length < 3 || p.length > 10) M(`הרכבה: צריך 3-10 חלקים (יש ${p.length})`); if (!A.whole) S('הרכבה: כדאי לכתוב מה השלם (whole)'); break }
+    case 'collect': { const t = arr(A.tokens), good = t.filter(x => x.ok !== false).length, bad = t.length - good
+      if (good < 3) M(`איסוף: צריך לפחות 3 כרטיסים נכונים (יש ${good})`); if (bad < 2) S('איסוף: כדאי לפחות 2 מסיחים (ok:false) כדי שיהיה צריך לחשוב'); if (t.length > 12) M('איסוף: עד 12 כרטיסים'); break }
+    case 'balance': { const r = arr(A.rounds); if (r.length < 2 || r.length > 5) M(`מאזניים: צריך 2-5 סיבובים (יש ${r.length})`)
+      r.forEach((x, i) => { const L = (Array.isArray(x.left) ? x.left : [x.target ?? x.left]).map(v => +(v?.value ?? v)), T = arr(x.tokens || A.tokens).map(v => +(v?.value ?? v))
+        if (!L.every(Number.isFinite) || !T.length) { M(`מאזניים, סיבוב ${i + 1}: צריך left או target, ו-tokens`); return }
+        const goal = L.reduce((a, b) => a + b, 0), can = new Set([0]); T.forEach(v => [...can].forEach(c => can.add(c + v)))
+        if (!can.has(goal)) M(`מאזניים, סיבוב ${i + 1}: אי אפשר להגיע ל-${goal} מהמשקולות שיש`) }); break }
+    case 'words': { const r = arr(A.rounds); if (r.length < 2 || r.length > 6) M(`מילים: צריך 2-6 מילים (יש ${r.length})`)
+      r.forEach((x, i) => { const w = [...String(x.word || '')]; if (w.length < 2 || w.length > 7) M(`מילים, מילה ${i + 1}: צריך 2-7 אותיות`)
+        if (x.letters) { const pool = [...String(x.letters).replace(/\s/g, '')]; if (!w.every(c => { const k = pool.indexOf(c); if (k < 0) return false; pool.splice(k, 1); return true })) M(`מילים, מילה ${i + 1}: אין מספיק אותיות ב-letters כדי ליצור את "${x.word}"`); if ([...String(x.letters)].length > 9) S(`מילים, מילה ${i + 1}: עד 9 אותיות`) } }); break }
+    case 'build': { const n = +A.slots || 3, t = arr(A.tokens), good = t.filter(x => x.ok !== false).length
+      if (n < 2 || n > 5) M('בנייה: slots בין 2 ל-5'); if (good < n) M(`בנייה: צריך לפחות ${n} חלקים נכונים`); if (!t.some(x => x.ok === false)) M('בנייה: צריך חלקים שגויים (ok:false) עם why, כדי שיהיה מה שקורס')
+      if (t.some(x => x.ok === false && !x.why)) S('בנייה: לכל חלק שגוי כדאי why: למה הוא קורס'); break }
+    case 'experiment': { const f = arr(A.factors), r = arr(A.rules); if (f.length < 2) M('ניסוי: צריך לפחות 2 גורמים (factors)'); if (r.length < 2) M('ניסוי: צריך לפחות 2 חוקים (rules)')
+      if (!r.some(x => x.goal)) M('ניסוי: צריך לפחות חוק אחד עם goal:true (התוצאה שמחפשים)'); const ids = new Set(f.map(x => x.id || x.label))
+      if (r.some(x => arr(x.when).some(w => !ids.has(w)))) M('ניסוי: יש חוק שמזכיר גורם שלא קיים'); if (!A.goal) S('ניסוי: כדאי goal: השאלה שהניסוי עונה עליה'); break }
+    case 'scale': { const l = arr(A.levels); if (l.length < 2 || l.length > 3) M(`קנה מידה: צריך 2-3 רמות (יש ${l.length})`); if (l.some(x => !(+x.scale > 0) || !x.label || !x.text)) M('קנה מידה: לכל רמה צריך label, scale ו-text')
+      if (!l.some(x => arr(x.find).length)) S('קנה מידה: כדאי find (מה מוצאים בכל גודל), כדי שתהיה משימה ולא רק צפייה'); break }
+    case 'journey': { const s = arr(A.stops); if (s.length && s.some(x => !items.some(i => i.id === x.item))) M('מסע: יש עצירה שלא מצביעה על תחנה קיימת'); if (!s.some(x => x.text)) S('מסע: כדאי text בעצירות: מה קורה בדרך בין התחנות'); break }
+  }
+  for (const k of ['tokens', 'factors']) if (arr(A[k]).length && !labels(arr(A[k]).filter(x => typeof x === 'object'))) M(`בפעילות יש ${k} בלי label`)
+  return out
+}
 export function checkWorld(W, {library} = {}){
   const must = [], should = [], items = W.items || [], quiz = W.quiz || []
   const M = s => must.push(s), S = s => should.push(s)
@@ -48,7 +91,13 @@ export function checkWorld(W, {library} = {}){
   if (items.length < 4 || items.length > 8) M(`צריך 4-8 תחנות (יש ${items.length})`)
   const ids = items.map(i => i.id)
   if (new Set(ids).size !== ids.length) M('יש מזהי תחנות כפולים')
-  quiz.forEach((q, i) => { if (!ids.includes(q.answer)) M(`שאלה ${i + 1}: התשובה לא מצביעה על תחנה קיימת`) })
+  // 17.12: שאלה בכמה צורות: {q, answer: id של תחנה}, {type:'tf', q, answer: true/false}, {type:'mc', q, options:[2-3], answer: 0-2}
+  quiz.forEach((q, i) => {
+    if (q.type === 'tf') { if (typeof q.answer !== 'boolean') M(`שאלה ${i + 1} (נכון/לא נכון): answer צריך להיות true או false`) }
+    else if (q.type === 'mc') { const o = (q.options || []).filter(Boolean); if (o.length < 2 || o.length > 3) M(`שאלה ${i + 1} (בחירה בלוח): צריך 2-3 תשובות`); if (!(q.answer >= 0 && q.answer < o.length)) M(`שאלה ${i + 1} (בחירה בלוח): answer צריך להיות מספר התשובה הנכונה (מ-0)`) }
+    else if (!ids.includes(q.answer)) M(`שאלה ${i + 1}: התשובה לא מצביעה על תחנה קיימת`) })
+  const forms = new Set(quiz.map(q => q.type === 'tf' || q.type === 'mc' ? q.type : 'station'))
+  if (quiz.length >= 6 && forms.size < 2) S('כל שאלות החידון באותה צורה. מומלץ לשלב: הצבעה על תחנה, נכון/לא נכון, בחירה בלוח')
   if (quiz.length < 6) M(`צריך לפחות 6 שאלות בחידון (יש ${quiz.length})`)
   else if (quiz.length < 8) S(`מומלץ 8 שאלות בחידון (יש ${quiz.length})`)
   const qs = quiz.map(q => String(q.q).trim())
@@ -74,6 +123,8 @@ export function checkWorld(W, {library} = {}){
   const body = [...items.flatMap(it => [it.name, it.fun, ...(it.facts || []), it.task?.q, ...(it.task?.options || [])]), ...quiz.map(q => q.q)].join(' ')
   const miss = cons.filter(c => !body.includes(c.split(' ')[0]))
   if (cons.length >= 2 && miss.length) S(`מושגים שלא מופיעים בתחנות או בחידון: ${miss.join(', ')}`)
+  // 17.12 (ברוך: "כל פעם רק חידון... זה משעמם"): פעילות בידיים מתוך ספריית התבניות, שמשרתת את מטרת הלמידה
+  activityIssues(W.activity, items).forEach(([k, m]) => (k === 'M' ? M : S)(m))
   const tasks = items.filter(it => it.task?.q).length
   if (items.length && tasks < Math.ceil(items.length / 2) && quiz.length < 6) M('עולם של אווירה בלבד: כמעט אין משימות ואין חידון. עולם כזה נפסל')
 
@@ -86,6 +137,8 @@ export function checkWorld(W, {library} = {}){
   if (library){
     const same = library.filter(o => o !== W && o.layout === W.layout).length
     if (library.length >= 8 && same / library.length > .25) S(`התבנית ${W.layout} כבר בשימוש ב-${same} עולמות. שקלו תבנית פחות נפוצה`)
+    const act = W.activity?.type, sameAct = act ? library.filter(o => o !== W && o.activity?.type === act).length : 0
+    if (library.length >= 8 && sameAct / library.length > .2) S(`תבנית הפעילות ${act} כבר בשימוש ב-${sameAct} עולמות. כדאי לגוון`)
   }
 
   // תחנות
