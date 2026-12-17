@@ -396,13 +396,16 @@
 @media (max-width:900px){.vw-steps{grid-template-columns:1fr 1fr}.vw-box h1{font-size:36px}}
 
 /* צפייה במסך המשקפת: חלון רגיל ומסך מלא שממלא את כל המסך */
-.cast-stage{position:relative;background:#000;border-radius:12px;min-height:260px;display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in}
-.cast-stage img{max-width:100%;max-height:68vh;object-fit:contain}
+.cast-stage{position:relative;background:#000;border-radius:12px;min-height:260px;height:min(72vh,calc(100dvh - 230px));display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in}
+.cast-stage img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+/* מילוי: התמונה מכסה את כל המסך בלי עיוות (חותכים את מה שבולט), תמונה שלמה: רואים הכול עם פסים שחורים */
+.cast-stage.cast-fill img{object-fit:cover}
+.cast-tools{display:none;position:absolute;top:12px;left:12px;z-index:3;gap:8px}
+.cast-tools button{background:#000a;color:#fff;border:1px solid #fff5;border-radius:99px;padding:8px 16px;font-size:15px;cursor:pointer}
 .cast-stage:fullscreen,.cast-stage:-webkit-full-screen,.cast-stage.cast-max{width:100vw;height:100vh;max-width:none;border-radius:0;cursor:zoom-out}
 .cast-stage.cast-max{position:fixed;inset:0;z-index:100000;height:100dvh}
 .cast-stage:fullscreen img,.cast-stage:-webkit-full-screen img,.cast-stage.cast-max img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
-.cast-exit{display:none;position:absolute;top:12px;left:12px;z-index:3;background:#000a;color:#fff;border:1px solid #fff5;border-radius:99px;padding:8px 16px;font-size:15px;cursor:pointer}
-.cast-stage:fullscreen .cast-exit,.cast-stage:-webkit-full-screen .cast-exit,.cast-stage.cast-max .cast-exit{display:block}
+.cast-stage:fullscreen .cast-tools,.cast-stage:-webkit-full-screen .cast-tools,.cast-stage.cast-max .cast-tools{display:flex}
 body.cast-noscroll{overflow:hidden}
 
 /* מסך הבית במשקפת: כרטיסיות מעוצבות למקצועות ולכיתות */
@@ -5822,16 +5825,17 @@ function castViewer(opts){
   const mm = modal({title: `📺 צפייה: ${opts.title}`, wide: true, noFoot: true, body: `
     <div class="cast-stage" data-stage title="לחיצה כפולה: מסך מלא">
       <img data-img alt="מסך המשקפת" style="display:none">
-      <button type="button" class="cast-exit" data-fx>✕ יציאה ממסך מלא</button>
+      <div class="cast-tools"><button type="button" data-fx>✕ יציאה ממסך מלא</button><button type="button" data-fit2></button></div>
       <div data-big style="color:#cbd5e1;font-size:44px">📺</div>
       <div data-msg style="position:absolute;inset:auto 0 0 0;padding:10px 14px;background:#000b;color:#fff;font-size:15px;line-height:1.5;text-align:center"></div></div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
       <span class="muted" data-info style="flex:1;font-size:13px"></span>
-      <button type="button" class="btn sm" data-full>⛶ מסך מלא</button>
+      <button type="button" class="btn sm primary" data-full>⛶ מסך מלא</button>
+      <button type="button" class="btn sm" data-fit></button>
       <button type="button" class="btn sm" data-again>↻ לבקש שוב</button>
       <button type="button" class="btn sm danger" data-stop>⏹ עצירה</button>
       <button type="button" class="btn sm" data-x>סגור</button></div>
-    <p class="muted" style="font-size:13px;margin:8px 0 0">בפעם הראשונה מופיע במשקפת חלון "שיתוף מסך" ומאשרים אותו. השידור נעצר כשסוגרים את החלון הזה, ולבד אחרי 20 דקות. צריך את VRKeff עם שידור מסך.</p>`});
+    <p class="muted" style="font-size:13px;margin:8px 0 0">מסך מלא: הכפתור, לחיצה כפולה על התמונה, ו-Esc ליציאה. "מילוי המסך" מגדיל את התמונה על כל המסך וחותך את השוליים, "תמונה שלמה" מראה הכול. בפעם הראשונה מופיע במשקפת חלון "שיתוף מסך" ומאשרים אותו. השידור נעצר כשסוגרים את החלון הזה, ולבד אחרי 20 דקות. צריך את VRKeff עם שידור מסך.</p>`});
   const E = mm.el, img = E.querySelector('[data-img]'), big = E.querySelector('[data-big]'), msg = E.querySelector('[data-msg]'), info = E.querySelector('[data-info]');
   let since = Date.now(), lastAt = '', stopped = false, busy = false;
   const say = (t, bad = false) => { msg.textContent = t; msg.style.display = t ? '' : 'none'; msg.style.color = bad ? '#fca5a5' : '#fff'; };
@@ -5844,7 +5848,7 @@ function castViewer(opts){
       const c = await opts.get() || {};
       const age = c.updated_at ? (Date.now() - new Date(c.updated_at)) : Infinity;
       if (c.frame && c.updated_at !== lastAt) { lastAt = c.updated_at; img.src = c.frame.startsWith('data:') ? c.frame : 'data:image/jpeg;base64,' + c.frame; img.style.display = ''; big.style.display = 'none'; }
-      info.textContent = c.w ? `${c.w}×${c.h}${c.frames ? ' · ' + c.frames + ' תמונות' : ''}` : '';
+      info.textContent = c.w ? `${c.w}×${c.h}${c.h > c.w ? ' (תמונה אנכית מהמשקפת)' : ''}${c.frames ? ' · ' + c.frames + ' תמונות' : ''}` : '';
       const waited = (Date.now() - since) / 1000;
       if (stopped) say('השידור נעצר. לוחצים "לבקש שוב" כדי לצפות שוב.');
       else if (c.state === 'denied') say('במשקפת לחצו "ביטול" בחלון שיתוף המסך. לוחצים "לבקש שוב" ומאשרים במשקפת.', true);
@@ -5875,6 +5879,14 @@ function castViewer(opts){
   E.querySelector('[data-full]').onclick = goFull;
   stage.ondblclick = goFull;
   E.querySelector('[data-fx]').onclick = e => { e.stopPropagation(); exitFull(); };
+  // מילוי המסך או תמונה שלמה. הבחירה נשמרת בדפדפן הזה
+  const fitBtns = [E.querySelector('[data-fit]'), E.querySelector('[data-fit2]')];
+  const setFill = on => { stage.classList.toggle('cast-fill', on); try { localStorage.setItem('rk_cast_fill', on ? '1' : ''); } catch {}
+    fitBtns.forEach(b => b.textContent = on ? '🖼 תמונה שלמה' : '↔ מילוי המסך'); };
+  let fillPref = false; try { fillPref = localStorage.getItem('rk_cast_fill') === '1'; } catch {}
+  setFill(fillPref);
+  fitBtns.forEach(b => { b.onclick = e => { e.stopPropagation(); setFill(!stage.classList.contains('cast-fill')); }; b.ondblclick = e => e.stopPropagation(); });
+  E.querySelector('.cast-tools').ondblclick = e => e.stopPropagation();
   const escFull = e => { if (e.key === 'Escape' && stage.classList.contains('cast-max')) exitFull(); };
   document.addEventListener('keydown', escFull);
   new MutationObserver((_, o) => { if (!E.isConnected) { exitFull(); document.removeEventListener('keydown', escFull); o.disconnect(); } }).observe(document.body, {childList: true});
