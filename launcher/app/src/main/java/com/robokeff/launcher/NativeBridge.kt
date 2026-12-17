@@ -75,6 +75,16 @@ class NativeBridge(private val act: Activity) {
         return ok
     }
 
+    /** פותח ישירות את הגדרת הגבולות של Meta (בלי לעבור בהגדרות הכלליות) ל-10 דקות */
+    @JavascriptInterface
+    fun openHeadsetBoundary(): Boolean {
+        var ok = false
+        val done = java.util.concurrent.CountDownLatch(1)
+        act.runOnUiThread { try { ok = MetaSettings.openBoundary(act) } finally { done.countDown() } }
+        try { done.await(3, java.util.concurrent.TimeUnit.SECONDS) } catch (e: Exception) {}
+        return ok
+    }
+
     /** מתחיל דיווח ברקע: באיזו אפליקציה המשקפת נמצאת (גם מחוץ ל-VRKeff) */
     @JavascriptInterface
     fun startReport(url: String, key: String, token: String): Boolean {
