@@ -5689,6 +5689,7 @@ function renderLive(m){
       ${isTeacher() ? '<button class="btn" id="myRemote" title="קישור אישי לטלפון שלך: שליטה וצפייה במשקפות שלך, בלי כניסה">📱 השלט שלי</button>'
         : '<button class="btn" id="teacherRemote" title="המורה מקבל קישור בוואטסאפ ושולט במשקפות מהטלפון, בלי כניסה למערכת">📱 שלט למורה</button>'}
       ${isSuper() ? '<button class="btn" id="waConnect" title="חיבור Green API ובדיקת התחברות">🟢 חיבור וואטסאפ</button>' : ''}
+      ${isSuper() && devs.length ? '<button class="btn" id="appUpd" title="שולח לכל המשקפות שבתצוגה פקודה להוריד ולהתקין את הגרסה האחרונה של אפליקציית VRKeff">📲 עדכון האפליקציה בכל המשקפות</button>' : ''}
     </div>
     ${lessonBar()}
     ${devs.length ? `<div class="grid">${devs.map(devCard).join('')}</div>` :
@@ -5699,6 +5700,7 @@ function renderLive(m){
   $('#selall', m).onclick = () => { const ids = devs.filter(isOnline).map(d => d.id); if (n && n === ids.length) st.sel.clear(); else st.sel = new Set(ids); renderMain(); };
   m.querySelectorAll('.dev input').forEach(cb => cb.onchange = () => { cb.checked ? st.sel.add(cb.value) : st.sel.delete(cb.value); renderMain(); });
   m.querySelectorAll('[data-act]').forEach(b => b.onclick = () => doAction(b.dataset.act));
+  const au = $('#appUpd', m); if (au) au.onclick = () => appUpdateAll(devs.filter(d => d.device_token));
   const tr = $('#teacherRemote', m); if (tr) tr.onclick = teacherRemotes;
   const mr = $('#myRemote', m); if (mr) mr.onclick = myRemote;
   m.querySelectorAll('[data-cast]').forEach(b => b.onclick = e => { e.preventDefault(); e.stopPropagation(); const d = st.data.devices.find(x => x.id === b.dataset.cast);
@@ -5963,6 +5965,28 @@ function ago(iso){
   const s = Math.round((Date.now() - new Date(iso).getTime()) / 1000);
   if (s < 60) return `לפני ${s} שנ׳`; if (s < 3600) return `לפני ${Math.round(s / 60)} דק׳`;
   if (s < 86400) return `לפני ${Math.round(s / 3600)} שע׳`; return `לפני ${Math.round(s / 86400)} ימים`;
+}
+// עדכון אפליקציית VRKeff בכל המשקפות: הפקודה נשמרת בשרת, ומשקפת כבויה תתעדכן כשתידלק ותתחבר
+async function latestLauncher(){
+  try { const r = await fetch('https://api.github.com/repos/robokeff/robokeff-vr/releases/tags/launcher-latest', {cache: 'no-store'});
+    const m = String((await r.json()).name || '').match(/(\d+)\.(\d+)\s*$/); return m ? m[1] + '.' + m[2] : ''; } catch { return ''; }
+}
+const verNum = v => { const m = String(v || '').match(/(\d+)\.(\d+)/); return m ? +m[1] * 1000 + +m[2] : 0; };
+async function appUpdateAll(list){
+  if (!list.length) return toast('אין משקפות מצומדות בתצוגה הזאת', true);
+  const latest = await latestLauncher();
+  const row = d => { const v = reportedLauncher(d)?.v || '', old = latest && verNum(v) < verNum(latest);
+    return `<tr><td>${esc(d.name)}</td><td>${v ? esc(v) : 'לא ידוע'}${old ? ' ⬆' : latest && v ? ' ✓' : ''}</td><td>${isOnline(d) ? '🟢 מחוברת' : '⚪ כבויה או לא מחוברת'}</td></tr>`; };
+  modal({title: `עדכון האפליקציה ב־${list.length} משקפות`, okText: 'שלח עדכון לכולן', wide: true,
+    body: `<p>${latest ? `הגרסה האחרונה: <b>${esc(latest)}</b>.` : 'לא הצלחתי לבדוק כרגע מהי הגרסה האחרונה ב־GitHub, אבל אפשר לשלוח את העדכון.'}</p>
+      <table><thead><tr><th>משקפת</th><th>גרסה שדווחה</th><th>מצב</th></tr></thead><tbody>${list.map(row).join('')}</tbody></table>
+      <p class="muted">משקפת מחוברת מורידה את הגרסה עכשיו. משקפת כבויה תקבל את העדכון כשתידלק ואפליקציית VRKeff תיפתח.
+      אם המשקפת לא מוגדרת כ־Device Owner, יופיע בה חלון "התקנה" ומישהו עם המשקפת צריך ללחוץ עליו. הצפייה במסך המשקפת למורים פועלת מגרסה 1.22 ומעלה.</p>`,
+    onOk: async () => {
+      try { await api.send(list.map(d => d.id), 'app_update', {version: latest || null}); }
+      catch (e) { throw new Error('שליחת העדכון נכשלה: ' + (e.message || e)); }
+      toast(`פקודת עדכון נשלחה ל־${list.length} משקפות`);
+    }});
 }
 async function doAction(act){
   const ids = [...st.sel]; if (!ids.length) return;
@@ -7683,6 +7707,11 @@ async function startDevice(){
         else if (c.type === 'message') showMessage(c.payload?.text || '');
         else if (c.type === 'identify') identify();
         else if (c.type === 'reload') reload = true;
+        else if (c.type === 'app_update') {
+          // רק אפליקציית VRKeff יכולה להתקין. בדפדפן של המשקפת משאירים את הפקודה בשרת עד שהאפליקציה תיפתח
+          if (!window.RoboKeffNative?.checkUpdate) { ids.pop(); continue; }
+          try { window.RoboKeffNative.checkUpdate(); showMessage('📲 מתקינים גרסה חדשה של VRKeff. אם מופיע חלון "התקנה", לחצו עליו'); } catch {}
+        }
         else if (c.type === 'apps_open') { P.appsOpenUntil = Date.now() + (+c.payload?.minutes || 45) * 60e3; P.guardKey = null; showMessage(`📱 המורה פתח/ה את האפליקציות ל-${+c.payload?.minutes || 45} דקות`); }
         else if (c.type === 'apps_lock') { P.appsOpenUntil = 0; P.guardKey = null; }
       }

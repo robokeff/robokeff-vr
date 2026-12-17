@@ -23,3 +23,7 @@ revoke all on function public.vr_settings_open(uuid,int) from public;
 revoke all on function public.vr_settings_ok(uuid) from public;
 grant execute on function public.vr_settings_open(uuid,int) to anon, authenticated;
 grant execute on function public.vr_settings_ok(uuid) to anon, authenticated;
+
+-- פקודה חדשה: עדכון אפליקציית VRKeff מרחוק (כפתור "📲 עדכון האפליקציה בכל המשקפות")
+alter table public.vr_commands drop constraint vr_commands_type_check;
+alter table public.vr_commands add constraint vr_commands_type_check check (type = any (array['open','home','lock','unlock','reload','message','identify','apps_open','apps_lock','app_update']));
