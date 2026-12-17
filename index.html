@@ -7745,11 +7745,12 @@ async function startDevice(){
           card.setAttribute('rotation',{x:0,y:Math.atan2(-dir.x,-dir.z)*180/Math.PI,z:0});
           card.setAttribute('scale','0.02 0.02 0.02');
           card.setAttribute('animation__in','property: scale; to: 1 1 1; dur: 900; easing: easeOutBack');
-          card.innerHTML=`<a-ring radius-inner="0.5" radius-outer="0.56" position="0 0.46 -0.02" material="shader:flat; color:${col}; transparent:true; opacity:0.9"
+          // 17.12 (בקשת ברוך): כרטיס הפתיחה מצויר מעל הדגמים והעצים, כדי שהטקסט לא יוסתר בטלפון, במחשב ובמשקפת
+          card.innerHTML=`<a-ring rk-ontop="60" radius-inner="0.5" radius-outer="0.56" position="0 0.46 -0.02" material="shader:flat; color:${col}; transparent:true; opacity:0.9"
               animation="property: scale; from: 0.92 0.92 1; to: 1.08 1.08 1; dir: alternate; loop: true; dur: 900; easing: easeInOutSine"></a-ring>
-            <a-entity position="0 0.46 0" he-text="value:${esc(x.icon||'✨')}; width:0.72; height:0.72; size:300; bg:none"></a-entity>
-            <a-entity position="0 -0.1 0" he-text="value:*${esc(x.title||'')}; width:2.4; height:0.34; size:96; bg:rgba(8,16,40,0.93); border:${col}"></a-entity>
-            <a-entity class="rk-op-line" position="0 -0.46 0" he-text="value:${esc(x.lines[0])}; width:2.2; height:0.24; size:80; bg:rgba(8,16,40,0.82); color:#ffe27a"></a-entity>`;
+            <a-entity rk-ontop="61" position="0 0.46 0" he-text="value:${esc(x.icon||'✨')}; width:0.72; height:0.72; size:300; bg:none"></a-entity>
+            <a-entity rk-ontop="61" position="0 -0.1 0" he-text="value:*${esc(x.title||'')}; width:2.4; height:0.34; size:96; bg:rgba(8,16,40,0.93); border:${col}"></a-entity>
+            <a-entity rk-ontop="61" class="rk-op-line" position="0 -0.46 0" he-text="value:${esc(x.lines[0])}; width:2.2; height:0.24; size:80; bg:rgba(8,16,40,0.82); color:#ffe27a"></a-entity>`;
           set.append(card);
           let i=0,over=false;
           const step=Math.max(1700,Math.min(2600,9000/x.lines.length));

@@ -256,6 +256,8 @@ export function play({root,sc,rig,el,voice,leave}){
     const fade=rig.querySelector('#rkFade')?.getObject3D('mesh')?.material||null
     if(fade)fade.opacity=1
     intro={start:null,card,halo,fade,done,path:null}
+    // 17.12 (בקשת ברוך): בזמן הפתיחה רק לוגו אחד, הלוגו הקבוע בסצנה מוסתר עד סוף הפתיחה
+    sceneLogos.forEach(i=>i.object3D.visible=false)
     screen={text:'',actions:[introSkip],detail:'',target:null};draw()
   }
   function placeIntro(now){
@@ -273,6 +275,7 @@ export function play({root,sc,rig,el,voice,leave}){
     const {card,halo,fade,done}=intro
     intro=null
     card.remove();halo.geometry.dispose();halo.material.dispose()
+    sceneLogos.forEach(i=>i.object3D.visible=true)
     if(fade)fade.opacity=0
     landUntil=0
     if(proceed)done()
@@ -287,6 +290,8 @@ export function play({root,sc,rig,el,voice,leave}){
   const ahead=new T.Vector3()
   function introFrame(now){
     if(!intro.start)placeIntro(now)
+    // 17.12 (בקשת ברוך): כרטיס הפתיחה (לוגו, שם וקבוצה) מצויר מעל הכוורת, העצים והשלטים שבדרך, בטלפון, במחשב ובמשקפת
+    intro.card.object3D.traverse(o=>{if(o.material)[].concat(o.material).forEach(m=>{if(m.depthTest){m.depthTest=false;m.transparent=true}});if(o.isMesh)o.renderOrder=60})
     const s=(now-intro.start)/1000
     if(intro.fade)intro.fade.opacity=Math.max(0,1-s/1.6)
     const fly=Math.min(1,Math.max(0,(s-.4)/6.2)),e=ease(fly)
@@ -502,12 +507,13 @@ export function play({root,sc,rig,el,voice,leave}){
     }
     if(reading)g.meters.forEach((m,i)=>label(labels,String(i?reading.east:reading.west),m.position.x,1.55,.76,.33,.2))
   }
-  const logo=new Image()
+  const logo=new Image(),sceneLogos=[]
   logo.onload=()=>{
     if(abort.signal.aborted)return
     for(const [x,y,z,size] of [[-6,2.63,2.12,.78],[.98,2.1,-.45,.55]]){
       const img=document.createElement('a-image');img.setAttribute('src',logo.src)
       img.setAttribute('position',{x,y,z});img.setAttribute('width',size);img.setAttribute('height',size);root.append(img)
+      sceneLogos.push(img);if(intro)img.setAttribute('visible',false)
     }
   }
   logo.src=new URL('logo.png',import.meta.url).href
