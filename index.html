@@ -490,7 +490,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261217082544'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261217084943'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -7731,7 +7731,6 @@ async function checkVersion(){
     const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
     const {v} = await r.json(); if (!/^\d{14}$/.test(v) || v <= APP_VERSION) return;
     if (new URL(location.href).searchParams.get('v') === v) return; // כבר ניסינו לטעון את הגרסה הזאת (מטמון) — לא נכנסים ללולאה
-    try { window.RoboKeffNative?.checkUpdate?.(); } catch {}   // the headset app checks for its own new version too
     if (!pendingVersion) { pendingVersion = v; pendingSince = Date.now(); }
     if (MODE === 'device') {
       const atHome = !document.querySelector('#stage iframe, #stage video, #stage a-scene, .pover');

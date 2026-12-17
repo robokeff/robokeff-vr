@@ -105,6 +105,20 @@ export function orchard(root){
     put(rotor,'ball',0x79cfcb,.34*Math.cos(a),.34*Math.sin(a),0,.6,.21,.08,a+.25)
   }
   put(rotor,'disc',gold,0,0,.08,.26,.1,.26).rotation.x=Math.PI/2
+  // Turquoise streaks represent ventilation, never counted as particles.
+  const airPaths=group(world)
+  const currents=Array.from({length:9},(_,i)=>put(airPaths,'ball',0x53eadd,0,1.32+i*.083,0,.022,.022,.22))
+  function ventAir(t,active,wind,speed){
+    airPaths.visible=active
+    if(!active)return
+    currents.forEach((o,i)=>{
+      const u=(t*speed*.006+i*.37)%1
+      o.position.z=-.4+u*1.32
+      o.position.x=.23*Math.sin(i*3.7)+wind*u*u*.93
+      o.rotation.y=Math.atan2(wind*u*1.86,1.32)
+      o.scale.z=.24*Math.sin(u*Math.PI)
+    })
+  }
   const cartridge=group(world)
   const plates=group(cartridge),fibres=group(cartridge),charge=group(cartridge)
   for(const side of [-1,1]){
@@ -209,6 +223,90 @@ export function orchard(root){
   shapes.filament=new T.TubeGeometry(new T.CatmullRomCurve3([
     new V(-.06,-.13,0),new V(-.05,-.04,.01),new V(.048,.036,0),new V(.06,.13,.01)
   ]),18,.015,7,false)
+  // A table microscope at the right end of the laboratory bench.
+  const scope=group(world,6.76,1,1.24)
+  put(scope,'box',navy,0,.04,0,.44,.08,.38)
+  put(scope,'disc',green,.12,.32,0,.065,.56,.065)
+  put(scope,'box',navy,0,.24,0,.42,.035,.32)
+  put(scope,'box',0x6cebd1,-.05,.27,0,.21,.013,.1)
+  put(scope,'disc',white,-.02,.53,0,.15,.39,.15,-.39)
+  put(scope,'disc',navy,.075,.76,0,.1,.17,.1,-.39)
+  put(scope,'disc',gold,-.11,.36,0,.085,.09,.085)
+  put(scope,'disc',navy,.12,.54,.05,.15,.1,.15).rotation.x=Math.PI/2
+
+  const study=group(world)
+  study.name='research-station'
+  study.visible=false
+  const lens=group(study)
+  put(lens,'disc',0x092438,0,0,-.28,1.09,.03,1.09).rotation.x=Math.PI/2
+  put(lens,'ring',gold,0,0,.04,1.13)
+  const handle=put(lens,'disc',navy,.51,-.51,0,.088,.38,.088,.785)
+  const specimens=[]
+  const specimen=()=>{const o=group(lens);specimens.push(o);return o}
+  const insect=specimen(),copy=bee.clone()
+  copy.name='bee-under-lens';copy.position.set(0,0,0);copy.rotation.y=.78;copy.scale.setScalar(.61);insect.add(copy)
+  const bloom=specimen()
+  blossom(bloom,0,0,0,.94)
+  const avocado=specimen()
+  put(avocado,'ball',0x88bd47,0,0,0,.51,.94,.07,-.23)
+  put(avocado,'box',0xe6ef8c,0,0,.04,.014,.94,.01,-.23)
+  for(let i=-3;i<=3;i++)for(const side of [-1,1]){
+    put(avocado,'box',0xc9df83,i*.028+side*.083,i*.12+.04,.045,.009,.2,.008,-side*1.05)
+  }
+  const wild=specimen()
+  for(let i=0;i<10;i++){
+    const a=i*Math.PI/5
+    put(wild,'ball',white,.27*Math.sin(a),.27*Math.cos(a),0,.15,.4,.06,-a)
+  }
+  put(wild,'ball',gold,0,0,.045,.27,.27,.08)
+  const crop=specimen()
+  put(crop,'disc',green,0,0,0,.035,.86,.035)
+  for(let i=0;i<3;i++)for(const s of [-1,1])
+    put(crop,'leaf',i%2?0x58ac55:0xa0ce45,s*.15,i*.23-.19,0,.22,.4,.07,-s*.86)
+  const fruit=specimen()
+  put(fruit,'ball',0x689343,0,-.035,0,.66,.86,.11)
+  put(fruit,'ball',0xe1ef91,0,-.035,.045,.59,.8,.07)
+  put(fruit,'ball',brown,0,-.14,.1,.32,.34,.08)
+  const flow=group(study)
+  put(flow,'box',navy,0,0,-.26,2.05,.87,.05)
+  const fan=rotor.clone();fan.scale.setScalar(.42);fan.position.set(-.34,0,-.16);flow.add(fan)
+  const collectors=group(flow)
+  for(const side of [-1,1])put(collectors,'box',gold,.15,side*.3,0,.62,.04,.12)
+  const stream=Array.from({length:10},()=>put(flow,'ball',0x77ffea,0,0,0,.13,.015,.02))
+  const flecks=Array.from({length:30},(_,i)=>put(study,'filament',0x2790ff,0,0,0,.23,.23,.23,i*2.4))
+  let mode=0,source=[],filtered=false
+  function examine(index,particles,filter){
+    mode=index;filtered=filter;source=particles
+    flow.visible=index===-1;lens.visible=!flow.visible
+    collectors.visible=filter;handle.visible=index===0
+    specimens.forEach((o,i)=>o.visible=i===index)
+    flecks.forEach((o,i)=>o.visible=i<source.length)
+  }
+  function inspectFrame(t){
+    if(mode===-1){
+      fan.rotation.z=-t*6
+      stream.forEach((o,i)=>o.position.set(-.93+1.86*((t*.47+i*.317)%1),.19*Math.sin(i*4),-.04))
+    }else{
+      const sway=.045*Math.sin(t*2)
+      specimens[mode].rotation.z=sway
+      if(mode===0)copy.position.y=.022*Math.sin(3*t)
+    }
+    source.forEach((p,i)=>{
+      const dot=flecks[i]
+      if(mode===-1){
+        const u=(t*.27+p.start*1.85)%1
+        const y=(p.path[0][1]-1.65)*.66
+        const bend=Math.max(0,(u-.43)/.24)**2
+        const trapped=filtered&&p.end==='caught'
+        dot.position.set(-.96+1.92*(trapped?Math.min(.67,u):u),
+          trapped?y+(Math.sign(y||1)*.28-y)*Math.min(1,bend):y,.085)
+      }else{
+        const a=i*2.4,r=.06+.165*((i*7)%13)/13
+        const u=Math.min(1,Math.max(0,t*.76-p.start*2))
+        dot.position.set(Math.sin(a)*r*(mode===0?1.24:1),Math.cos(a)*r*(mode===0?.62:1)+.48*(1-u),.29)
+      }
+    })
+  }
   const samples=[0xffa813,0x906046,0x1679ff].map((color,i)=>{
     const g=group(world,3.74+i*.26,1.65,.87)
     if(i===2)put(g,'filament',color,0,0,0,1)
@@ -256,5 +354,5 @@ export function orchard(root){
     world.removeFromParent();trail.material.dispose()
     for(const resource of [...Object.values(shapes),...mats.values(),glass,sky.geometry,sky.material])resource.dispose()
   }
-  return {world,breeze,bee,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
+  return {world,ventAir,study,examine,inspectFrame,breeze,bee,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
 }

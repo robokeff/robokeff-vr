@@ -36,3 +36,11 @@
   .bee-ui footer{max-height:49%}
   .bee-ui nav{max-height:24%;overflow:auto}
 }
+/* Stable, bottom-docked question window with independently scrollable copy. */
+.bee-ui footer{width:min(680px,96%);height:clamp(128px,24vh,170px);display:grid;grid-template-rows:42% 58%;padding:8px 12px;font-size:clamp(14px,1vw,16px);background:#062838f5;border:1px solid #79d6ca75}
+.bee-ui footer section,.bee-ui footer div{overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
+.bee-ui footer div{gap:5px;margin-top:4px;align-content:flex-start}
+.bee-ui footer button{padding:4px 10px;min-height:32px;border-radius:9px}
+.bee-ui aside{max-width:min(280px,38%);font-size:13px}
+@media(max-height:500px){.bee-ui footer{height:42%;padding:4px 7px}}
+.bee-ui.collapsed footer,.bee-ui.collapsed aside,.bee-ui.collapsed nav button:not(:nth-last-child(2)){display:none}

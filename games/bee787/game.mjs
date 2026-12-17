@@ -66,8 +66,8 @@ export function play({root,sc,rig,el,voice,leave}){
     if(fn){
       n.classList.add('clickable')
       n.addEventListener('click',()=>{if(n.isConnected)fn()})
-      n.addEventListener('mouseenter',()=>n.object3D.scale.setScalar(1.05))
-      n.addEventListener('mouseleave',()=>n.object3D.scale.setScalar(1))
+      n.addEventListener('mouseenter',()=>n.setAttribute('he-text','border','#66ffde'))
+      n.addEventListener('mouseleave',()=>n.setAttribute('he-text','border','#ffe197'))
     }
     return n
   }
@@ -82,7 +82,53 @@ export function play({root,sc,rig,el,voice,leave}){
     }
     return lines.join('|')
   }
+  const specimens=[
+    ['זכוכית מגדלת · דבורה','סיבים כחולים עשויים להיצמד לשערות הגוף בביקור בפרח.'],
+    ['פרח אבוקדו','גרגרי האבקה נמצאים על האבקנים סביב מרכז הפרח.'],
+    ['עלה אבוקדו','העורק הראשי מסתעף לעורקים קטנים שמובילים מים.'],
+    ['פרח בר','השוו את עלי הכותרת למבנה של פרח האבוקדו.'],
+    ['שתיל חממה','העלים הצעירים צומחים לאורך הגבעול וקולטים אור.'],
+    ['פרי אבוקדו','בחתך רואים קליפה, ציפה וגלעין המכיל את הזרע.']
+  ]
+  let study=null,anchorNeeded=true,collapsed=false
+  const comparisons=pair({filter:'plates',field:true,wind:1,fan:100,scenario:0})
+  function closeStudy(){
+    const saved=study
+    if(!saved)return
+    const elapsed=performance.now()-saved.start
+    if(animation&&!animation.paused)animation.start+=elapsed
+    if(flight!==null)flight+=elapsed
+    study=null;g.study.visible=false;g.bee.visible=true
+    screen=saved.screen;draw();speak()
+  }
+  function research(index=-1,level=study?.level??0){
+    if(!study){
+      study={start:performance.now(),screen}
+      anchorNeeded=true
+      g.study.visible=true;g.bee.visible=false
+    }
+    Object.assign(study,{index,level,since:performance.now()})
+    const flow=index===-1
+    const particles=comparisons[Math.min(level,1)].particles.filter(p=>p.source==='vent'&&p.kind==='plastic')
+    const sample=level===2?particles.map(p=>({...p,end:'caught'})):particles
+    const deposits=sample.filter(p=>p.end==='tagged')
+    const out=sample.filter(p=>p.end!=='caught').length
+    g.examine(index,flow?sample:deposits,level>0)
+    const mode=['ללא מסנן','מסנן לוחות','סינון מלא להמחשה'][level]
+    const text=flow?'משמאל נכנסים סיבים כחולים עם האוויר. מימין יוצא אוויר בצבע טורקיז.':specimens[index][1]
+    const caption=flow?'מתוך '+sample.length+' סיבים נכנסים, '+out+' יוצאים.':
+      'סיבים שהגיעו לפרח בניסוי: '+deposits.length+'. ההיצמדות לדגימה מומחשת בלבד.'
+    const actions=[
+      ['מצב · '+mode,()=>research(index,(level+1)%3)],
+      [flow?'זכוכית מגדלת':'זרימת אוויר',()=>research(flow?0:-1)],
+      [index>0?'דגימה הבאה':'מיקרוסקופ',()=>research(index>0?index%5+1:1)],
+      [index===0?'פרח אבוקדו':'בדיקת הדבורה',()=>research(index===0?1:0)],
+      ['חזרה למשימה',closeStudy]
+    ]
+    show(text+' '+caption,actions,level===2?'מצב אידיאלי בלבד. בעולם האמיתי חלקיקים יכולים לעבור או להגיע ממקור אחר.':'נתוני הדמיה בתנאים זהים. ההשפעה על בריאות הצמח והדבורה עדיין נחקרת.')
+  }
   function jump(key){
+    anchorNeeded=true
     const [x,z]=locations[key],pos=new T.Vector3()
     sc.camera.getWorldPosition(pos)
     rig.object3D.position.x+=x-pos.x;rig.object3D.position.z+=z-pos.z
@@ -92,31 +138,54 @@ export function play({root,sc,rig,el,voice,leave}){
     sc.querySelectorAll('[raycaster]').forEach(r=>r.components.raycaster?.refreshObjects())
   }
   function show(text,actions=[],detail='',target=null){
+    collapsed=false
     screen={text,actions,detail,target}
     draw();speak()
   }
+  function anchorPanel(){
+    if(!anchorNeeded)return
+    const dir=new T.Vector3()
+    sc.camera.getWorldPosition(controls.object3D.position)
+    sc.camera.getWorldDirection(dir)
+    controls.object3D.rotation.y=Math.atan2(-dir.x,-dir.z)
+    if(study){
+      g.study.rotation.copy(controls.object3D.rotation)
+      g.study.position.set(0,.17,-1.48).applyQuaternion(g.study.quaternion).add(controls.object3D.position)
+      g.study.scale.setScalar(.77)
+    }
+    anchorNeeded=false
+  }
   function draw(){
+    anchorPanel()
     const {text,actions,detail,target}=screen
     const xr=sc.is('vr-mode')
     ui.hidden=xr
-    const title=phase<7?(phase+1)+' / 7 · '+phases[phase]:phases[phase]
-    const common=[['חזור לדבורה',()=>{jump(place);draw()}],['שמע שוב',()=>{muted=false;speak()}],
+    const title=study?(study.index<0?'חתך החממה':specimens[study.index][0]):phase<7?(phase+1)+' / 7 · '+phases[phase]:phases[phase]
+    const common=[[study?'מרכוז':'חזור לדבורה',()=>{anchorNeeded=true;if(!study)jump(place);draw()}],
+      ...(study?[]:[['פינת מחקר',()=>research()],['זכוכית מגדלת',()=>research(0)]]),['שמע שוב',()=>{muted=false;speak()}],
       [muted?'הפעל קול':'השתק',()=>{muted=!muted;draw();speak()}],['התחל מחדש',reset],['חזור ללובי',leave]]
+    const toggle=[collapsed?'הצגת חלון':'מזעור',()=>{collapsed=!collapsed;draw()}]
+    common.splice(common.length-1,0,toggle)
+    ui.classList.toggle('collapsed',collapsed)
     nav.replaceChildren();aside.replaceChildren();footer.replaceChildren()
     for(const [name,fn] of common)button(nav,name,fn)
     if(detail)aside.textContent=detail
-    if(phase===7){const img=new Image();img.src=new URL('branch.jpg',import.meta.url).href;img.alt='הענף שסימנתם';aside.prepend(img)}
+    if(!study&&phase===7){const img=new Image();img.src=new URL('branch.jpg',import.meta.url).href;img.alt='הענף שסימנתם';aside.prepend(img)}
     const caption=document.createElement('strong');caption.textContent=title
     const choices=document.createElement('div')
-    footer.append(caption,text,choices)
+    const message=document.createElement('section');message.append(caption,text)
+    footer.append(message,choices);footer.scrollTop=0
     actions.forEach(([name,fn])=>button(choices,name,fn))
     controls.replaceChildren();objects.replaceChildren()
+    if(!study){
+      label(objects,'מיקרוסקופ',6.76,1.96,1.29,1,.22,()=>research(1),'#075c54')
+    }
     if(target){
       const [x,y,z,index=0]=target
       label(objects,actions[index][0],x,y,z,1.15,.24,actions[index][1],'#006658')
     }
     // Direct selection on the three specimens as well as the seated controls.
-    if(g.flower.scale.x>1 && actions.length>=3){
+    if(!study&&g.flower.scale.x>1 && actions.length>=3){
       g.samples.forEach((o,i)=>{
         const hit=document.createElement('a-sphere')
         hit.setAttribute('radius',.125)
@@ -131,38 +200,35 @@ export function play({root,sc,rig,el,voice,leave}){
       fiber.setAttribute('material','transparent:true;opacity:0;depthWrite:false')
       fiber.classList.add('clickable');fiber.addEventListener('click',actions[0][1]);objects.append(fiber)
     }
-    if(phase===5||phase===8){
+    if(!study&&(phase===5||phase===8)){
       const fan=actions.findIndex(([name])=>name.startsWith('מאוורר ·'))
       const field=actions.findIndex(([name])=>name.endsWith(' שדה'))
       if(fan>=0)label(objects,actions[fan][0],-.42,.78,.18,.79,.24,actions[fan][1],'#056456')
       if(field>=0)label(objects,actions[field][0],.42,.78,.18,.79,.24,actions[field][1],'#056456')
     }
-    if(xr){
+    if(xr&&collapsed){
+      label(controls,toggle[0],1.94,-.86,-2.45,1.15,.28,toggle[1])
+    }else if(xr){
       // Fixed in world space between actions. Reposition only on explicit selections.
-      if(phase===7){
+      if(!study&&phase===7){
         const img=document.createElement('a-image')
         img.setAttribute('src',new URL('branch.jpg',import.meta.url).href)
         img.setAttribute('width',1.35);img.setAttribute('height',.76)
         img.setAttribute('position','-2.85 1.26 -2.7');controls.append(img)
       }
-      const p=new T.Vector3(),dir=new T.Vector3()
-      sc.camera.getWorldPosition(p);sc.camera.getWorldDirection(dir)
-      controls.object3D.position.copy(p)
-      controls.object3D.rotation.y=Math.atan2(-dir.x,-dir.z)
-      const lines=wrap(text)
-      const height=Math.max(.42,lines.split('|').length*.145)
-      label(controls,title,0,.79+height+.18,-2.6,2.6,.23)
-      label(controls,lines,0,.79+height/2,-2.6,3.25,height)
+      // All panel slots are fixed relative to the station, independent of gaze and copy length.
+      label(controls,title,0,-.43,-2.45,2.95,.2)
+      label(controls,wrap(text,46),0,-.815,-2.45,2.95,.54)
       actions.forEach(([name,fn],i)=>{
         const cols=actions.length===1?1:2
-        label(controls,wrap(name,22),cols===1?0:(.5-i%2)*1.74,-.5-Math.floor(i/2)*.36,-2.52,cols===1?2.7:1.67,.32,fn,'#056456')
+        label(controls,wrap(name,22),cols===1?0:(.5-i%2)*1.5,-1.265-Math.floor(i/2)*.32,-2.45,cols===1?2.95:1.45,.29,fn,'#056456')
       })
-      common.forEach(([name,fn],i)=>label(controls,name,2.58,.5-i*.32,-2.48,1.04,.27,fn))
-      if(detail)label(controls,detail.replaceAll('\n','|'),-2.83,0,-2.65,1.85,1.55)
+      common.forEach(([name,fn],i)=>label(controls,name,2.11,.23-i*.29,-2.45,1.07,.25,fn))
+      if(detail)label(controls,detail.replaceAll('\n','|'),-2.46,-.52,-2.45,1.8,1.32)
     }
     refresh()
   }
-  function syncView(){if(screen)draw()}
+  function syncView(){anchorNeeded=true;if(screen)draw()}
   sc.addEventListener('enter-vr',syncView,events)
   sc.addEventListener('exit-vr',syncView,events)
   function board(text){
@@ -200,6 +266,7 @@ export function play({root,sc,rig,el,voice,leave}){
   }
   function info(text,next){show(text,[['לשאלה',next]])}
   function reset(){
+    study=null;g.study.visible=false;g.bee.visible=true
     animation=flight=reading=flagSide=null;landUntil=0
     opts={scenario:0,wind:1,fan:100,filter:'plates',field:true}
     answers={};trial=findings=null;phase=0;seen=new Set()
@@ -461,6 +528,10 @@ export function play({root,sc,rig,el,voice,leave}){
     const dt=Math.min(.08,(now-lastTick)/1000),t=now*.001
     lastTick=now
     g.breeze(t,opts.wind)
+    const spinning=fanOn||phase<3
+    if(spinning)g.rotor.rotation.z-=dt*opts.fan*.06
+    g.ventAir(t,spinning&&!study&&!animation,opts.wind,opts.fan)
+    if(study){g.inspectFrame((now-study.since)/1000);return}
     sc.camera.getWorldPosition(eye)
     sc.camera.getWorldDirection(heading)
     heading.y=0;heading.normalize()
@@ -481,7 +552,7 @@ export function play({root,sc,rig,el,voice,leave}){
     }
     g.bee.lookAt(eye)
     g.bee.rotateZ(.065*Math.sin(t*2))
-    if(fanOn)g.rotor.rotation.z=now*.00009*opts.fan
+
     const a=animation
     if(a&&!a.paused){
       const t=Math.min(1,(now-a.start)/(config.seconds*1000))
