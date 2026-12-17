@@ -4214,6 +4214,39 @@ function registerWorldMove(){
   // - ג'ויסטיק פנימי: עיגול עם כדור מול החזה. צובטים את הכדור (או מכוונים אליו וצובטים) ומזיזים: הרחק = קדימה. ↺ ↻ לסיבוב. פועל רק כשאפשר ללכת בעולם.
   // בבקרים שום דבר לא משתנה: Y חוזר להתחלה, הג'ויסטיקים זזים, והאייקון "Y 🏠" נשאר ליד הכפתור.
   window.rkHandsOn = sc => !!(sc || document.querySelector('a-scene'))?.querySelector?.('[rk-hands]')?.components?.['rk-hands']?.active;
+  // 17.12 (בקשת ברוך: "ההרגשה לתפוס דברים"): חפץ שאפשר לתפוס, להחזיק, לשחרר ולזרוק. בידיים: צביטה ליד החפץ. בשלטים: grip או הדק ליד החפץ.
+  // בכל עולם: מוסיפים rk-grab לישות (אפשר עם home: שניות עד שהוא חוזר למקום, 0 = נשאר איפה שנפל). אירועים: rk-grab, rk-drop (detail.vel)
+  window.__rkGrab = window.__rkGrab || new Set();
+  window.rkGrabNear = (p, max) => { let best = null, bd = max; const b = new THREE.Box3(), sp = new THREE.Sphere();
+    for (const e of window.__rkGrab) { const c = e.components?.['rk-grab']; if (!c || c.holder || !e.object3D) continue; let o = e.object3D, vis = true; for (; o; o = o.parent) if (!o.visible) { vis = false; break; } if (!vis) continue;
+      b.setFromObject(e.object3D); if (b.isEmpty()) continue; b.getBoundingSphere(sp); const d = Math.max(0, sp.center.distanceTo(p) - sp.radius); if (d < bd) { bd = d; best = e; } } return best; };
+  AFRAME.registerComponent('rk-grab', {
+    schema: {home: {default: 0}, floor: {default: 0}, throw: {default: true}},
+    init(){ window.__rkGrab.add(this.el); this.vel = null; this.hist = []; this.P = new THREE.Vector3(); this.el.classList.add('rk-grabbable'); },
+    remove(){ window.__rkGrab.delete(this.el); },
+    // הדגשה כשהיד קרובה: החפץ גדל קצת ומאיר
+    hl(on){ if (this.hlOn === on) return; this.hlOn = on; const o = this.el.object3D;
+      if (!this.s0) this.s0 = o.scale.clone(); if (!this.holder) o.scale.copy(this.s0).multiplyScalar(on ? 1.08 : 1);
+      o.traverse(m => { const mt = m.material; if (!mt?.emissive) return; if (m.userData.rkE === undefined) m.userData.rkE = mt.emissiveIntensity ?? 1, m.userData.rkEc = mt.emissive.getHex();
+        if (on) { mt.emissive.setHex(0x664400); mt.emissiveIntensity = 1; } else { mt.emissive.setHex(m.userData.rkEc); mt.emissiveIntensity = m.userData.rkE; } }); },
+    take(holder, who){ const o = this.el.object3D; if (!this.home0) this.home0 = {parent: o.parent, p: o.position.clone(), q: o.quaternion.clone()};
+      this.hl(false); if (this.s0) o.scale.copy(this.s0); this.parent = o.parent; this.vel = null; this.hist = []; this.holder = holder; this.who = who; clearTimeout(this.homeT);
+      holder.attach(o); this.el.emit('rk-grab', {hand: who}); try { RKX.haptic('grab', who); RKX.fx('select'); } catch {} },
+    drop(){ if (!this.holder) return; const o = this.el.object3D; (this.parent || this.el.sceneEl.object3D).attach(o); this.holder = null;
+      // מהירות הזריקה: מהתנועה בעשירית השנייה האחרונה
+      const h = this.hist, v = new THREE.Vector3(); if (this.data.throw && h.length > 1) { const a = h[0], b = h[h.length - 1], dt = (b.t - a.t) / 1000; if (dt > 0.01) v.subVectors(b.p, a.p).divideScalar(dt); }
+      if (v.length() > 7) v.setLength(7); this.vel = v; this.el.emit('rk-drop', {hand: this.who, vel: v.clone()}); try { RKX.buzz(0.25, 30, this.who); } catch {} this.who = null; },
+    tick(t, dt){ const o = this.el.object3D;
+      if (this.holder) { o.getWorldPosition(this.P); this.hist.push({p: this.P.clone(), t: performance.now()}); while (this.hist.length > 2 && performance.now() - this.hist[0].t > 100) this.hist.shift(); return; }
+      if (!this.vel) return; const d = Math.min(0.05, (dt || 16) / 1000), par = o.parent; if (!par) return;
+      // נופל בכוח המשיכה (בעולם), קופץ קצת מהרצפה ונעצר
+      o.getWorldPosition(this.P); this.vel.y -= 9.8 * d; this.P.addScaledVector(this.vel, d);
+      const fl = this.data.floor + 0.05; let rest = false;
+      if (this.P.y < fl) { this.P.y = fl; if (Math.abs(this.vel.y) < 0.6) { this.vel.y = 0; this.vel.x *= 0.85; this.vel.z *= 0.85; if (Math.hypot(this.vel.x, this.vel.z) < 0.05) rest = true; } else { this.vel.y *= -0.35; this.vel.x *= 0.7; this.vel.z *= 0.7; } }
+      o.position.copy(par.worldToLocal(this.P.clone())); if (this.P.lengthSq() > 900) rest = true;
+      if (rest) { this.vel = null; if (this.data.home > 0 || this.P.lengthSq() > 900) this.homeT = setTimeout(() => this.goHome(), this.P.lengthSq() > 900 ? 0 : this.data.home * 1000); } },
+    goHome(){ const h = this.home0; if (!h || this.holder) return; h.parent.attach(this.el.object3D); this.el.object3D.position.copy(h.p); this.el.object3D.quaternion.copy(h.q); }
+  });
   AFRAME.registerComponent('rk-hands', {
     init(){
       const rig = this.el, sc = rig.sceneEl; this.H = {}; this.active = false; this.gotSel = false;
@@ -4225,7 +4258,7 @@ function registerWorldMove(){
         ray.setAttribute('raycaster', 'objects: .clickable; far: 20; showLine: false; enabled: false');
         ray.setAttribute('cursor', 'fuse: false; downEvents: rk-hdown; upEvents: rk-hup');
         ray.setAttribute('rk-pointer', ''); rig.append(ray);
-        this.H[side] = {side, hand, ray, laser: rig.querySelector(`[laser-controls*="${side}"]`), on: false, down: false};
+        this.H[side] = {side, hand, ray, laser: rig.querySelector(`[laser-controls*="${side}"]`), on: false, down: false}; this.bindGrabCtrl(this.H[side]);
       });
       // הצביטה: אירועי select של המשקפת (אותו כיול כמו בתפריטי Meta). אם לא מגיעים, הזיהוי של A-Frame הוא הגיבוי
       this.onSel = e => { const src = e.inputSource; if (!src?.hand) return; const h = this.H[src.handedness]; if (!h) return; this.gotSel = true; if (e.type === 'selectstart') this.press(h); else this.release(h); };
@@ -4253,6 +4286,9 @@ function registerWorldMove(){
       if (h.side === 'left' && this.palmFacing) return;
       h.down = true; h.t0 = performance.now();
       const xr = this.el.sceneEl.components['rk-xr'], p = this.pinchWorld(h, this.v[0]);
+      // חפץ שאפשר לתפוס (rk-grab) ממש ליד האצבעות: תופסים ומחזיקים עד שפותחים את הצביטה
+      const gb = window.rkGrabNear?.(p, 0.06); if (gb) { const px = h.proxy || (h.proxy = new THREE.Group()); this.el.sceneEl.object3D.add(px); px.position.copy(p); px.quaternion.copy(this.wristWorldQ(h)); px.updateMatrixWorld(true);
+        gb.components['rk-grab'].take(px, h.side); h.mode = 'hold'; h.held = gb; return; }
       // ג'ויסטיק פנימי: צביטה על הכדור
       const mh = this.stick.querySelector?.('.rk-vmove');
       if (this.stick.object3D.visible && mh && mh.object3D.getWorldPosition(this.v[1]).distanceTo(p) < 0.06) { h.mode = 'smove'; this.moving = {hand: h, off: this.stick.object3D.getWorldPosition(this.v[2]).clone().sub(p)}; this.fx(); return; }
@@ -4269,6 +4305,7 @@ function registerWorldMove(){
       if (mode === 'stick') return this.dragEnd();
       if (mode === 'smove') return this.moveEnd();
       if (mode === 'grab') return this.el.sceneEl.components['rk-xr']?.drop(h.hand);
+      if (mode === 'hold') { const g = h.held; h.held = null; return g?.components['rk-grab']?.drop(); }
       // צביטה מזיזה קצת את היד: בצביטה קצרה הלחיצה נשלחת למה שכוונו אליו כשהצביטה התחילה
       const cur = h.ray.components.cursor, rc = h.ray.components.raycaster;
       if (cur && rc && h.pose && performance.now() - h.t0 < 700 && cur.cursorDownEl && cur.intersectedEl !== cur.cursorDownEl) {
@@ -4298,7 +4335,7 @@ function registerWorldMove(){
       }
       if (any !== this.active) { this.active = any; rig.querySelectorAll('.rk-ybtn').forEach(b => { b.object3D.visible = !any; });
         if (any) rig.components['rk-move']?.hint(true); sc.emit('rk-hands', {on: any}); }
-      this.palmTick(t); this.stickTick(); this.pokeTick();
+      this.palmTick(t); this.stickTick(); this.pokeTick(); this.grabTick(t);
     },
     // ---------- תפריט כף היד (במקום Y) ----------
     buildPalm(){
@@ -4423,6 +4460,23 @@ function registerWorldMove(){
         if (near > 0.06 && (!h.pokeAt || h.pokeAt.distanceTo(tip) > 0.08) && !(h.pokeLock && this.pokeHit(tip))) h.pokeLock = false;
       }
     },
+    // 17.12 תפיסה: היד שמחזיקה מזיזה את החפץ, ומדגישים חפץ שהיד או השלט קרובים אליו
+    grabTick(){
+      const near = new Set();
+      for (const h of Object.values(this.H)) {
+        if (h.on && h.mode === 'hold' && h.proxy) { this.pinchWorld(h, h.proxy.position); h.proxy.quaternion.copy(this.wristWorldQ(h)); }
+        else if (h.on && !h.down) { const g = window.rkGrabNear?.(this.pinchWorld(h, this.v[6]), 0.06); if (g) near.add(g); }
+        const lc = h.laser?.components['tracked-controls']?.controller;
+        if (lc && !lc.hand && !h.lHeld) { const g = window.rkGrabNear?.(h.laser.object3D.getWorldPosition(this.v[7]), 0.12); if (g) near.add(g); }
+      }
+      for (const e of window.__rkGrab || []) e.components?.['rk-grab']?.hl(near.has(e));
+    },
+    // שלטים: grip או הדק ליד חפץ (עד 12 ס"מ מהשלט) תופסים, ושחרור הכפתור משחרר (וזורק)
+    bindGrabCtrl(h){ const L = h.laser; if (!L || h.grabBound) return; h.grabBound = true;
+      const down = () => { if (h.on || h.fwd || h.lHeld) return; const lc = L.components['tracked-controls']?.controller; if (!lc || lc.hand) return;
+        const g = window.rkGrabNear?.(L.object3D.getWorldPosition(this.v[7]), 0.12); if (!g) return; window.__rkUiAt = performance.now(); g.components['rk-grab'].take(L.object3D, h.side); h.lHeld = g; };
+      const up = () => { const g = h.lHeld; if (!g) return; h.lHeld = null; window.__rkUiAt = performance.now(); g.components['rk-grab']?.drop(); };
+      L.addEventListener('gripdown', down); L.addEventListener('triggerdown', down); L.addEventListener('gripup', up); L.addEventListener('triggerup', up); },
     // כפתורים שאפשר ללחוץ עליהם באצבע: כל מה שמסומן clickable ונראה, חוץ מהרצפה ומהתפריטים שכבר מטופלים למעלה
     pokeList(){ const now = performance.now(); if (this.pokeAt0 && now - this.pokeAt0 < 300) return this.pokeEls; this.pokeAt0 = now;
       const seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
@@ -8352,7 +8406,12 @@ async function startDevice(){
           ${ring(10,13.5,(i,a,r)=>`<a-entity position="${at(a,r+(i%2)*1.6)}" rotation="0 ${i*37} 0" rk-glb="src:assets/models/${trees[i%3]}.glb;fit:m;size:${(4+(i%3)*.7).toFixed(1)}"></a-entity>`)}
           ${ring(6,30,(i,a,r)=>`<a-entity position="${at(a+.4,r,15+(i%3)*2)}">${[[0,0,0,2.2],[2.1,-.3,.4,1.6],[-2,-.4,.2,1.5],[.8,.8,-.3,1.4]].map(([x,y,z,rr])=>`<a-sphere position="${x} ${y} ${z}" radius="${rr}" material="shader:flat;color:#ffffff"></a-sphere>`).join('')}</a-entity>`)}`;
       }
-      function lobbyEnv(){const L=LOBBY_STYLES[lobbyStyle()];
+      // 17.12: צעצועים לתפוס ולזרוק בלובי (rk-grab), על שולחן קטן מימין לנקודת ההתחלה. חוזרים לשולחן אחרי 8 שניות
+      function lobbyEnv(){return lobbyEnv0()+`<a-entity position="0.85 0 -0.7"><a-cylinder radius=".26" height=".78" position="0 .39 0" color="#1e3a5f"></a-cylinder>
+        <a-box rk-grab="home:8" width=".09" height=".09" depth=".09" position="-.1 .83 0" color="#ffc53d"></a-box>
+        <a-sphere rk-grab="home:8" radius=".055" position=".1 .84 .02" color="#ff5a8a"></a-sphere>
+        <a-cylinder rk-grab="home:8" radius=".04" height=".12" position="0 .84 -.12" color="#38bdf8"></a-cylinder></a-entity>`}
+      function lobbyEnv0(){const L=LOBBY_STYLES[lobbyStyle()];
         if(L.garden)return gardenEnv();
         return `<a-sky color="${L.sky}"></a-sky>
           <a-light type="ambient" intensity="${L.amb}"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
