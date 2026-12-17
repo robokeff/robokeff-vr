@@ -91,6 +91,8 @@
         <!-- שיתוף מסך לבקרה החיה (בדיקה) -->
         <activity android:name=".CastPermissionActivity" android:exported="false"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" android:excludeFromRecents="true" />
+        <!-- שומר את האפליקציה ערה ברקע, כדי שבקשות המורה יגיעו גם כשהמשקפת בדפדפן -->
+        <service android:name=".KeepAliveService" android:exported="false" />
         <service android:name=".CastService" android:exported="false" android:foregroundServiceType="mediaProjection" />
         <!-- תוצאת התקנת עדכון -->
         <receiver android:name=".InstallReceiver" android:exported="false" />

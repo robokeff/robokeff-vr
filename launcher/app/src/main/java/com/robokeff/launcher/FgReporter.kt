@@ -26,6 +26,9 @@ object FgReporter {
     fun start(ctx: Context, u: String, k: String, t: String) {
         if (u.isBlank() || k.isBlank() || t.isBlank()) return
         url = u.trimEnd('/'); key = k; token = t
+        try { ctx.applicationContext.getSharedPreferences("rk_fg", Context.MODE_PRIVATE).edit()
+            .putString("u", url).putString("k", key).putString("t", token).apply() } catch (_: Exception) {}
+        KeepAliveService.start(ctx)
         if (th != null) return
         val app = ctx.applicationContext
         th = HandlerThread("rk-fg").also { it.start() }
@@ -37,6 +40,13 @@ object FgReporter {
                 h?.postDelayed(this, 20_000L)
             }
         })
+    }
+
+    /** אחרי ש-Android הפעיל מחדש את התהליך (בלי שהאתר נטען): ממשיכים לבדוק בקשות של המורה עם הפרטים השמורים */
+    fun restore(ctx: Context) {
+        if (th != null) return
+        val p = ctx.applicationContext.getSharedPreferences("rk_fg", Context.MODE_PRIVATE)
+        start(ctx, p.getString("u", "") ?: "", p.getString("k", "") ?: "", p.getString("t", "") ?: "")
     }
 
     /** האפליקציה האחרונה שעלתה למסך ב-10 הדקות האחרונות (null אם אין הרשאה) */
