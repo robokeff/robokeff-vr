@@ -7043,9 +7043,25 @@ async function startDevice(){
     else toast('ההגדרות פתוחות ל-10 דקות: לחצו על כפתור Meta בשלט הימני ← הגדרות מהירות ← גבולות');
     return 'window';
   }
+  // גבולות לפני הלובי: באפליקציה (שם הכפתור פותח את מסך הגבולות של Meta ישירות) בודקים את האזור פעם ביום,
+  // ורק אז פותחים את הלובי בדפדפן. הלובי מקבל room=1 ולא שואל שוב.
+  const ROOM_KEY='rk_room_ok';
+  const today=()=>new Date().toLocaleDateString('en-CA');
+  const roomOkToday=()=>{try{return localStorage.getItem(ROOM_KEY)===today()}catch{return false}};
+  function boundaryGate(next){
+    if(!window.RoboKeffNative?.openHeadsetSettings||roomOkToday())return next(roomOkToday());
+    const m=modal({title:'🧭 לפני הכניסה ללובי: גבולות ואזור עבודה',okText:'✓ האזור פנוי ובטוח · כניסה ללובי',
+      body:`<p>פנו מכשולים מסביב, ובדקו שגבולות המשחק של המשקפת מתאימים לחדר.</p>
+        <p><button type="button" class="btn primary bigbtn" data-gb>🧭 פתיחת מסך הגבולות</button></p>
+        <p class="muted">אם מסך הגבולות לא נפתח: <button type="button" class="btn" data-gs>⚙ הגדרות המשקפת</button> ← מרחב פיזי ← גבולות.<br>אחרי שמסיימים, חוזרים ל-VRKeff ולוחצים על הכפתור הירוק. השאלה הזו מופיעה פעם ביום.</p>`,
+      onOk:()=>{try{localStorage.setItem(ROOM_KEY,today())}catch{}next(true);}});
+    m.el.querySelector('[data-gb]').onclick=()=>headsetSettings('boundary');
+    m.el.querySelector('[data-gs]').onclick=()=>headsetSettings('settings');
+  }
   async function startCampus(saved=null){
     if (campus || isLocked() || onBreak() || !P.content.length) return;
-    if(window.RoboKeffNative?.openBrowser && !navigator.xr) return openInBrowser({id:'__campus'});
+    if(window.RoboKeffNative?.openBrowser && !navigator.xr) return boundaryGate(ok=>openInBrowser({id:'__campus'},ok));
+    if(PARAMS.get('room')==='1')P.roomConfirmed=true;
     clearTimeout(P.qT); P.welcomed=true; document.querySelector('.vrk-welcome')?.remove();
     const el=$('#stage'), state=campus={};
     el.innerHTML='<div class="empty">מכינים את מרחב בית הספר…</div>';
@@ -7602,8 +7618,8 @@ async function startDevice(){
     };
     new MutationObserver((_, ob) => { if (!document.querySelector('#stage a-scene')) { o.remove(); ob.disconnect(); } }).observe($('#stage'), {childList: true});
   }
-  function openInBrowser(c){
-    const url = location.origin + location.pathname + '?mode=device&tok=' + encodeURIComponent(P.token) + '&open=' + encodeURIComponent(c.id);
+  function openInBrowser(c, room = false){
+    const url = location.origin + location.pathname + '?mode=device&tok=' + encodeURIComponent(P.token) + '&open=' + encodeURIComponent(c.id) + (room ? '&room=1' : '');
     try { return !!window.RoboKeffNative.openBrowser(url); } catch { return false; }
   }
   async function open(c, gesture = false){
@@ -7616,8 +7632,8 @@ async function startDevice(){
       $('#stage').innerHTML = `<div class="pair" style="margin-top:6vh"><div style="font-size:54px">🥽</div><p style="font-size:24px">${esc(c.title)}</p>
         <p class="muted">העולם נפתח בתצוגה מלאה. לוחצים שם על "כניסה ל-VR".<br>כדי לחזור לכאן: כפתור הבית.</p>
         <button class="btn primary bigbtn" data-again>פתח שוב</button> <button class="btn bigbtn" data-home>⌂ חזרה לתכנים</button></div>`;
-      $('#stage [data-again]').onclick = () => openInBrowser(c); $('#stage [data-home]').onclick = () => goHome();
-      openInBrowser(c); return;
+      $('#stage [data-again]').onclick = () => openInBrowser(c, roomOkToday()); $('#stage [data-home]').onclick = () => goHome();
+      boundaryGate(ok => openInBrowser(c, ok)); return;
     }
     if(c.type==='world'||(c.type==='webxr'&&c.url?.startsWith('builtin:'))||['video360','image360'].includes(c.type)){
       closeWin();P.current=null;
