@@ -449,6 +449,7 @@ body.cast-noscroll{overflow:hidden}
 <body>
 <div id="app"></div>
 
+<link rel="stylesheet" href="games/bee787/game.css">
 <script type="module">
 /* =====================================================================
    RoboKeff VR Control — קובץ אחד, שני מצבים:
@@ -460,7 +461,9 @@ const DEMO = !CFG.SUPABASE_URL || !CFG.SUPABASE_ANON_KEY;
 const PARAMS = new URLSearchParams(location.search);
 // שלט למורה: קישור אישי (מוואטסאפ או מברקוד) ?remote=<token>, בלי כניסה למערכת
 const REMOTE_TOKEN = /^[0-9a-f-]{36}$/i.test(PARAMS.get('remote') || '') ? PARAMS.get('remote') : (DEMO && PARAMS.get('remote') === 'demo' ? 'demo' : null);
-const MODE = REMOTE_TOKEN ? 'remote' : (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
+const beePreview=PARAMS.get('bee')==='787';
+const beeContent={id:'78700000-0000-4000-8000-000000000787',type:'webxr',url:'builtin:bee787',category:'מדע',title:'בעקבות הדבורה',thumbnail:'games/bee787/cover.jpg',description:'נבחרת המובילים 787 · המנחיל, רמת גן'};
+const MODE = beePreview?'device':REMOTE_TOKEN ? 'remote' : (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
 /* יומן שגיאות: כל נפילה, תקיעה או כשל נשלחים לטבלה vr_error_log, ומוצגים למנהל-העל בלשונית "יומן שגיאות" */
 const ERRS = {n: 0, seen: new Set()};
@@ -550,6 +553,7 @@ function seed(){
       {id: s2, name: 'בית ספר הדגמה ב׳', city: 'בני ברק'}
     ],
     content: [
+      {...beeContent,school_id:null},
       {id: c.geo,   school_id: null, title: 'גופים הנדסיים: מעבדת VR', type: 'webxr', url: 'builtin:geometry', category: 'מתמטיקה', description: 'מכירים 10 גופים, סופרים פאות, מקצועות וקודקודים, ופותרים חידון'},
       {id: 'c0000000-0000-4000-8000-0000000000aa', school_id: null, title: 'רוכבים בטוח: אופניים וקורקינט', type: 'webxr', url: 'builtin:ride-safe', category: 'זהירות בדרכים', description: 'רוכבים ברחוב עירוני ומחליטים מה בטוח: קסדה, מדרכה, דלת נפתחת, משאית שפונה, טלפון ולילה'},
       {id: c.solar, school_id: null, title: 'מערכת השמש', type: 'webxr', url: 'builtin:solar', category: 'מדע', description: 'השמש ו-8 כוכבי הלכת במסלול, עובדות וחידון'},
@@ -579,6 +583,7 @@ function seed(){
     activity: [], quiz: [],
     requests: [{id: 'r1', full_name: 'דנה לוי', role_title: 'רכזת טכנולוגיה', school_name: 'בית ספר הדגמה ג׳', city: 'חיפה', phone: '050-0000000', email: '', headsets: 12, message: 'נשמח להדגמה לצוות', status: 'pending', created_at: new Date().toISOString()}],
     allowed: [
+      {school_id: s1, content_id: beeContent.id},
       {school_id: s2, content_id: c.ww}
     ],
     devices: [
@@ -4624,6 +4629,10 @@ async function renderContent(c, el, opts = {}){
     } else if (c.type === 'world' && c.world?.items?.length) {
       await loadAframe(); const key = 'world:' + (c.id || 'preview'); registerWorld(key, c.world);
       await playWorld(el, key, h => buildShowcase(h, WORLD_CFG[key], key));
+    } else if(c.type==='webxr'&&u==='builtin:bee787'){
+      const link=document.createElement('a');
+      link.href='?bee=787';link.target='_blank';link.rel='noopener';link.className='btn primary bigbtn';
+      link.textContent='פתיחת בעקבות הדבורה בתצוגת מורה';el.append(link);
     } else if (c.type === 'webxr' && u === 'builtin:ride-safe') {
       await loadAframe(); const go = () => playWorld(el, u, h => buildRideSafe(h));
       // ride again: leave the headset view first (rebuilding under a running VR session left a black screen),
@@ -6327,7 +6336,7 @@ const originOf = c => c.made_with === 'unity' || c.world?.engine === 'unity' || 
 const ACOL = {'מתמטיקה': '#f97316', 'מדע וטכנולוגיה': '#22c55e', 'מדע': '#22c55e', 'גאוגרפיה ומולדת': '#0ea5e9', 'היסטוריה': '#a16207', 'תנ"ך ומורשת': '#d97706', 'אמנות': '#ec4899',
   'מוזיקה': '#8b5cf6', 'אנגלית': '#3b82f6', 'עברית ולשון': '#14b8a6', 'ספרות': '#6366f1', 'רובוטיקה': '#ff7a1a', 'רובוטיקה ותכנות': '#ff7a1a', 'זהירות בדרכים': '#22c55e', 'סיורים': '#10b981'};
 function worldRouteAudit(c){
-  const builtin=['builtin:geometry','builtin:ride-safe','builtin:art-studio','builtin:solar','builtin:digestion','builtin:heart','builtin:robot-parts','builtin:robot-lab'];
+  const builtin=['builtin:bee787','builtin:geometry','builtin:ride-safe','builtin:art-studio','builtin:solar','builtin:digestion','builtin:heart','builtin:robot-parts','builtin:robot-lab'];
   if(c.type==='webxr'&&String(c.url||'').startsWith('builtin:'))return builtin.includes(c.url)?['מסלול קיים','עולם מובנה']:['בעיה','מזהה עולם מובנה לא מוכר'];
   if(c.type==='world'){
     const w=c.world;if(!w||typeof w!=='object')return ['בעיה','חסרים נתוני עולם'];
@@ -6416,7 +6425,7 @@ function contentForm(c){
     <label class="f">כותרת</label><input name="title" required value="${esc(c?.title || '')}">
     <label class="f">סוג</label><select name="type">${Object.entries(TYPES).filter(([k]) => k !== 'world').map(([k, v]) => `<option value="${k}" ${c?.type === k ? 'selected' : ''}>${v.ic} ${v.he}</option>`).join('')}</select>
     <label class="f">כתובת (URL) או קוד הטמעה</label><textarea name="url" required dir="ltr" rows="2" placeholder="https://...  או  <iframe src=...>">${esc(c?.url || '')}</textarea>
-    <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:heart</code> הלב ומחזור הדם · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
+    <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:bee787</code>, <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:heart</code> הלב ומחזור הדם · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
     ${(() => { const seen = new Map(); (st.data.devices || []).forEach(d => (d.apps || []).forEach(a => a?.p && !OUR_PKGS.includes(a.p) && !seen.has(a.p) && seen.set(a.p, a.l || a.p)));
       return `<div data-appbox style="display:none"><label class="f">📱 אפליקציה מהמשקפות</label>
         <select data-apppick><option value="">${seen.size ? 'בחרו אפליקציה שמותקנת במשקפות...' : 'עדיין אין רשימה: פתחו את אפליקציית VRKeff במשקפת מחוברת'}</option>
@@ -6699,12 +6708,12 @@ function userForm(u, preset){
    ===================================================================== */
 const GUARD_HELP = `<p class="muted" style="font-size:14px;line-height:1.6">במשקפות עם התוכנה של רובוכיף (גרסה 1.13 ומעלה): רק התכנים והאפליקציות שאישרת לבית הספר יכולים לרוץ. כל אפליקציה אחרת נסגרת תוך 2-3 שניות, התלמיד חוזר ל-VRKeff, והניסיון מופיע בבקרה החיה. קוד המנהל במשקפת משחרר את הנעילה ל-30 דקות.</p>`;
 async function startDevice(){
-  api = DEMO ? makeDemoApi() : await makeSupabaseApi();
+  api = beePreview ? {} : DEMO ? makeDemoApi() : await makeSupabaseApi();
   // משקפת דמה (נפתחת עם קוד בכתובת) שומרת את החיבור רק בלשונית שלה, כדי שכמה דמה יעבדו במקביל
   const TS = AUTO_PAIR ? {get(k){ try { return sessionStorage.getItem(k); } catch { return null; } }, set(k, v){ try { sessionStorage.setItem(k, v); } catch {} }, del(k){ try { sessionStorage.removeItem(k); } catch {} }} : LS;
   // נפתח מתוכנת RoboKeff בדפדפן של Meta Quest (שתומך ב-VR מלא): החיבור עובר בכתובת, ואז נמחק ממנה
   const URL_TOK = PARAMS.get('tok'), URL_OPEN = PARAMS.get('open');
-  if (URL_TOK) { TS.set('rk_dev_token', URL_TOK); try { history.replaceState(null, '', location.pathname + '?mode=device'); } catch {} }
+  if (URL_TOK&&!beePreview) { TS.set('rk_dev_token', URL_TOK); try { history.replaceState(null, '', location.pathname + '?mode=device'); } catch {} }
   const P = {token: TS.get('rk_dev_token'), current: null, content: [], device: null, school: null,
              locked: false, localUnlock: false, contentKey: '', taps: 0, tapT: 0, online: true};
   /* ---- הגבלת זמן רצוף: סופרים זמן כשתוכן פתוח; בסוף הזמן הפסקה ---- */
@@ -6956,7 +6965,23 @@ async function startDevice(){
         if(!c||opening||leaving||isLocked()||onBreak())return;
         if(!roomReady){anchor=null;history.push(locationState());pending=c.id;mode='room';page=0;menu();return;}
         opening=true;
+        if(c.url==='builtin:bee787')return startBee(c);
         externalVisit(c);
+      }
+      async function startBee(c){
+        clear();state.gallery=null;P.current=c;header();
+        const v=revision;
+        const leave=()=>{
+          if(campus!==state||v!==revision)return;
+          opening=false;anchor=null;menu();
+        };
+        try{
+          const {play}=await import('./games/bee787/game.mjs');
+          if(campus!==state||v!==revision)return;
+          sc.querySelector('.rk-floor').classList.add('clickable');
+          rig.components['rk-move']?.play();
+          state.dispose=play({root:set,sc,rig,el,voice:RKX,leave});
+        }catch(e){console.error(e);leave();toast('טעינת המטע נכשלה',true)}
       }
       state.cleanup=()=>{if(nav.isConnected)nav.remove()};
       const clear=()=>{
@@ -7050,7 +7075,7 @@ async function startDevice(){
         if(mode==='room')gallery.innerHTML='<a-plane width="6.45" height="3.94" position="0 1.98 -4.58" material="shader:flat;color:#081329"></a-plane>';
         function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=gallery){
           const n=document.createElement('a-entity');n.setAttribute('position',{x,y,z});
-          n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:w<.6?570:Math.min(114,Math.floor(520*h/w)),bg:color,border:'#81c8ee'});
+          n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:w<.6?570:Math.min(114,Math.floor(520*h/w)/label.split('|').length),bg:color,border:'#81c8ee'});
           if(action){n.classList.add('clickable');n.addEventListener('click',()=>{if(n.isConnected&&campus===state)action()});n.setAttribute('animation__focus','property:scale;to:1.045 1.045 1;startEvents:mouseenter;dur:130');n.setAttribute('animation__blur','property:scale;to:1 1 1;startEvents:mouseleave;dur:130')}
           parent.append(n);return n;
         }
@@ -7089,7 +7114,7 @@ async function startDevice(){
             const stand=document.createElement('a-entity');
             stand.setAttribute('position','0 0 -4.3');
             pivot.append(stand);
-            const model=campusModel(mode,title,items,i);
+            const model=items[0]?.url==='builtin:bee787'?'flower':campusModel(mode,title,items,i);
             const tilt=['book','scroll','key'].includes(model)?55:0;
             const glow=['#45e5da','#ae99ff','#ffb24d','#70caff','#ff92c2','#a3e771'][i%6];
             stand.innerHTML=`
@@ -7140,7 +7165,14 @@ async function startDevice(){
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
         sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
       }
-      state.refresh=()=>{if(!leaving&&!opening&&!P.current)menu()};roomReady=!!P.roomConfirmed;menu();
+      state.refresh=()=>{if(!leaving&&!opening&&!P.current)menu()};roomReady=!!P.roomConfirmed;
+      const direct=P.content.find(c=>c.id===saved?.direct);
+      if(direct){
+        const headset=await navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false);
+        if(campus!==state)return;
+        if(headset)openWorld(direct);else startBee(direct);
+      }
+      else menu();
       sc.addEventListener('exit-vr',()=>{if(campus===state&&!leaving)goHome()},{once:true});
       if(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false) && campus===state){
         const b=state.overlay=document.createElement('button');b.className='btn primary bigbtn';b.style.cssText='position:absolute;inset:8px auto auto 50%;transform:translateX(-50%);z-index:10';b.textContent='כניסה ללובי ב־VR';
@@ -7213,6 +7245,10 @@ async function startDevice(){
       w.querySelector('.next').onclick = () => row.scrollBy({left: step(), behavior: 'smooth'});
       w.querySelector('.prev').onclick = () => row.scrollBy({left: -step(), behavior: 'smooth'});
       row.addEventListener('scroll', upd, {passive: true}); setTimeout(upd, 50); });
+    if(beePreview){
+      el.innerHTML='<div class="bee-intro" dir="rtl"><div><b>מדע וסביבה · 6–8 דקות</b><h1>בעקבות הדבורה</h1><p>האם נצליח להגן על הפרח ולשמור על אוורור החממה?</p><button class="btn primary bigbtn" data-play>כניסה למטע ←</button> <button class="btn bigbtn" data-campus>לובי VR</button><p>המובילים 787 · בית הספר המנחיל, רמת גן</p></div></div>';
+      el.querySelector('[data-play]').onclick=()=>open(beeContent,true);
+    }
     const gate=el.querySelector('[data-campus]'); if(gate)gate.onclick=()=>startCampus();
     if(gate && (URL_OPEN==='__campus'||(!URL_OPEN && navigator.xr && /Quest|OculusBrowser/i.test(navigator.userAgent))) && !P.welcomed && !onBreak()){startCampus();return;}
     welcomeOnce();
@@ -7303,6 +7339,11 @@ async function startDevice(){
         <button class="btn primary bigbtn" data-again>פתח שוב</button> <button class="btn bigbtn" data-home>⌂ חזרה לתכנים</button></div>`;
       $('#stage [data-again]').onclick = () => openInBrowser(c); $('#stage [data-home]').onclick = () => goHome();
       openInBrowser(c); return;
+    }
+    if(c.url==='builtin:bee787'){
+      closeWin();P.current=null;
+      if(!isLocked()&&!onBreak())return startCampus({mode:'worlds',direct:c.id});
+      return;
     }
     if (gesture) try { RKX.init(); } catch {} if (onBreak()) return breakScreen(); closeWin(); P.current = c; header(); await renderContent(c, $('#stage'), {gesture, onWindow: openWin});
     if(P.current!==c)return;header();exitBtn(); if (IMMERSIVE(c)) autoEnterVR(c, gesture); }
@@ -7420,6 +7461,13 @@ async function startDevice(){
     } finally { busy = false; }
   }
 
+  if(beePreview){
+    P.token=null;P.welcomed=true;P.content=[beeContent];
+    P.school={name:'המובילים 787 · בית הספר המנחיל, רמת גן'};
+    shell();goHome();
+    if(URL_OPEN==='bee787')await open(beeContent,true);
+    return;
+  }
   if (!P.token && AUTO_PAIR) {
     try { const r = await api.pair(AUTO_PAIR); P.token = r.token; TS.set('rk_dev_token', r.token); } catch {}
   }
