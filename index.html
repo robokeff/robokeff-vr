@@ -6803,6 +6803,28 @@ async function startDevice(){
   const subjectsOf = c => [...new Set([c.category, ...(c.world?.subjects || []), subjOf(c)].filter(Boolean))];
   const imgOf = cardImg;
   const KIND = {world: '🥽 עולם VR', webxr: '🥽 עולם VR', image360: '🌄 תמונת 360', video360: '🎥 סרטון 360', video: '🎬 סרטון', web: '🌐 אתר', app: '📱 אפליקציה', lesson: '📖 שיעור'};
+  // Only bundled model names can be interpolated into the scene.
+  const campusThemes=[
+    [/דינוזאור/,'trex'],[/ים התיכון|אוקיינוס|דולפין/,'dolphin'],[/בעלי חיים|חיות/,'fox'],
+    [/חלל|אסטרונומיה/,'spaceship'],[/מתמטיקה|הנדסה|חשבון/,'crystal'],
+    [/רובוט|תכנות|טכנולוג/,'rover'],[/מוזיקה|מוסיקה/,'radio'],[/כימיה/,'potion'],[/מדע/,'planet'],
+    [/טבע|צמח/,'applegrowing'],[/היסטוריה|מורשת/,'crown'],[/תנ.ך|עברית/,'scroll'],
+    [/אנגלית|ספרות|שפה/,'book'],[/גאוגרפיה|גיאוגרפיה/,'planet'],[/סיור/,'sailship'],
+    [/בריאות|גוף האדם/,'firstaid'],[/דרכים/,'trafficlight'],[/אמנות/,'flower']
+  ];
+  const campusProps=['backpack','compass','star','chest','book','spaceship','key','tent','radio','lamp','sailship','crown'];
+  function campusModel(mode,title,items,index){
+    if(mode==='grades')return campusProps[index];
+    const match=text=>campusThemes.find(([pattern])=>pattern.test(text))?.[1];
+    if(mode==='subjects'&&match(title))return match(title);
+    for(const c of items){
+      for(const item of c.world?.items||[]){
+        const name=String(item.model||'').split(':')[0];
+        if(Object.hasOwn(WGLB,name))return name;
+      }
+    }
+    return match(title)||(mode==='worlds'&&match(subjOf(items[0])))||campusProps[index];
+  }
   // One texture and one raycast target per card, including the title and badge.
   function drawCampusCard(tile,title,icon,badge,cover,i){
     const canvas=document.createElement('canvas');
@@ -6813,7 +6835,7 @@ async function startDevice(){
     const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.91,1.08),
       new THREE.MeshBasicMaterial({map:texture,transparent:true,toneMapped:false}));
     tile.setObject3D('mesh',mesh);
-    const accent=['#43e8d4','#a998ff','#ffad62','#75caff','#ff92c2','#a3e771'][i];
+    const accent=['#43e8d4','#a998ff','#ffad62','#75caff','#ff92c2','#a3e771'][i%6];
     function paint(photo){
       ctx.save();
       ctx.beginPath();ctx.roundRect(4,4,760,424,38);ctx.clip();
@@ -6891,7 +6913,7 @@ async function startDevice(){
     try {
       try { RKX.init() } catch {}
       await loadAframe(); if(campus!==state) return;
-      registerHebrewText(); registerXR(); registerWorldMove(); registerGfx();
+      registerHebrewText(); registerXR(); registerWorldMove(); registerGfx(); registerGlb();
       el.innerHTML=`<a-scene embedded loading-screen="enabled:false" xr-mode-ui="enabled:false" device-orientation-permission-ui="enabled:false" webxr="optionalFeatures: hand-tracking, local-floor" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic" rk-xr>
       <a-entity id="campusSet"></a-entity>
       <a-plane class="rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
@@ -6930,7 +6952,7 @@ async function startDevice(){
       }
       function openWorld(c){
         if(opening||leaving||isLocked()||onBreak()||!P.content.includes(c))return;
-        if(!roomReady){history.push(locationState());pending=c.id;mode='room';page=0;menu();return;}
+        if(!roomReady){anchor=null;history.push(locationState());pending=c.id;mode='room';page=0;menu();return;}
         opening=true;
         externalVisit(c);
       }
@@ -6987,6 +7009,7 @@ async function startDevice(){
         const worlds=byGrade.filter(c=>!subject||subjectsOf(c).includes(subject));
         function go(next,g='',k=''){
           if(mode===next&&g===grade&&k===subject&&page===0)return;
+          anchor=null;
           history.push(locationState());
           pending=null;grade=g;subject=k;mode=next;page=0;menu();
         }
@@ -6997,7 +7020,7 @@ async function startDevice(){
         })):mode==='worlds'?worlds.map(c=>({
           title:c.title,icon:c.world?.icon||sIc(subjOf(c)),items:[c],action:()=>openWorld(c)
         })):[];
-        const pages=Math.max(1,Math.ceil(rows.length/6));
+        const capacity=12, pages=Math.max(1,Math.ceil(rows.length/capacity));
         page=Math.max(0,Math.min(page,pages-1));
         // Keep the environment mounted while paging through the catalogue.
         if(!state.gallery)set.innerHTML=`<a-sky color="#101736"></a-sky>
@@ -7014,15 +7037,15 @@ async function startDevice(){
         gallery.setAttribute('rotation',{x:0,y:anchor.yaw,z:0});
         gallery.setAttribute('position',{x:anchor.x,y:Math.max(.02,pos.y-1.62),z:anchor.z});
         set.append(gallery);
-        gallery.innerHTML='<a-plane width="6.45" height="3.94" position="0 1.98 -4.58" material="shader:flat;color:#081329"></a-plane>';
+        if(mode==='room')gallery.innerHTML='<a-plane width="6.45" height="3.94" position="0 1.98 -4.58" material="shader:flat;color:#081329"></a-plane>';
         function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=gallery){
           const n=document.createElement('a-entity');n.setAttribute('position',{x,y,z});
-          n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:Math.min(90,Math.floor(520*h/w)),bg:color,border:'#81c8ee'});
+          n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:w<.6?570:Math.min(114,Math.floor(520*h/w)),bg:color,border:'#81c8ee'});
           if(action){n.classList.add('clickable');n.addEventListener('click',()=>{if(n.isConnected&&campus===state)action()});n.setAttribute('animation__focus','property:scale;to:1.045 1.045 1;startEvents:mouseenter;dur:130');n.setAttribute('animation__blur','property:scale;to:1 1 1;startEvents:mouseleave;dur:130')}
           parent.append(n);return n;
         }
         const school=P.school?.name||'VRKeff';
-        const heading=mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':subject|| (mode==='worlds'?'כל העולמות':'בחירת קטגוריה');
+        const heading=mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
         sign(note||[school,grade&&'כיתה '+grade,heading].filter(Boolean).join('  ·  '),0,3.69,5.96,.39,null,'#142e55');
         if(mode==='room'){
           sign('פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|לחצו על כפתור Meta בשלט הימני ופתחו הגדרות מהירות.|בחרו גבולות והגדירו אזור נייח או שטח פנוי בחדר.|הלובי אינו מחליף את הגנת הגבולות של המשקפת.',0,2.42,5.8,1.55,null,'#17385b');
@@ -7030,34 +7053,80 @@ async function startDevice(){
         }else{
           const tab=(label,x,active,fn)=>sign(label,x,3.19,1.91,.39,fn,active?'#006d70':'#25375d');
           if(grade&&mode==='subjects')tab('כל העולמות לכיתה',2.02,true,()=>go('worlds',grade));
-          else tab('קטגוריות',2.02,mode==='subjects',()=>go('subjects'));
+          else tab('לפי מקצוע',2.02,mode==='subjects',()=>go('subjects'));
           tab('כל העולמות · '+all.length,0,mode==='worlds'&&!grade&&!subject,()=>go('worlds'));
           if(grades.length)tab('לפי כיתה',-2.02,mode==='grades',()=>go('grades'));
-          rows.slice(page*6,page*6+6).forEach(({title,icon,items,action},i)=>{
+          const stations=rows.slice(page*capacity,(page+1)*capacity);
+          const ring=document.createElement('a-entity');
+          gallery.append(ring);
+          // Fill the horizon, keeping small groups together in front of the visitor.
+          const step=300/Math.max(6,stations.length-2);
+          const pivots=[];
+          let offset=0;
+          function arrange(delta){
+            offset=(offset+delta+stations.length)%stations.length;
+            pivots.forEach((pivot,i)=>{
+              const slot=(i-offset+stations.length)%stations.length;
+              const angle=slot>stations.length/2?slot-stations.length:slot;
+              // Nearest neighbours stay in view. Space the remaining models around the back.
+              const degrees=slot===0?0:Math.sign(angle)*(30+(Math.abs(angle)-1)*step);
+              pivot.object3D.rotation.y=THREE.MathUtils.degToRad(degrees);
+            });
+          }
+          stations.forEach(({title,icon,items,action},i)=>{
+            const pivot=document.createElement('a-entity');
+            pivots.push(pivot);ring.append(pivot);
+            const stand=document.createElement('a-entity');
+            stand.setAttribute('position','0 0 -4.3');
+            pivot.append(stand);
+            const model=campusModel(mode,title,items,i);
+            const tilt=['book','scroll','key'].includes(model)?55:0;
+            const glow=['#45e5da','#ae99ff','#ffb24d','#70caff','#ff92c2','#a3e771'][i%6];
+            stand.innerHTML=`
+              <a-cylinder radius=".81" height=".19" position="0 1.31 0" color="#253457"></a-cylinder>
+              <a-torus radius=".79" radius-tubular=".025" rotation="90 0 0" position="0 1.4 0" material="shader:flat;color:${glow}"></a-torus>
+              <a-torus radius=".8" radius-tubular=".018" position="0 1.97 -.62" material="shader:flat;color:${glow}"></a-torus>
+              <a-entity position="0 ${tilt?1.83:1.42} 0" rotation="${tilt} -22 0">
+                <a-entity rk-glb="src:assets/models/${model}.glb;fit:m;size:1.04;fb:star"></a-entity>
+              </a-entity>`;
+            // The full silhouette is selectable even before the GLB has finished loading.
+            const hit=document.createElement('a-box');
+            hit.setAttribute('width',1.66);hit.setAttribute('height',1.48);hit.setAttribute('depth',1.35);
+            hit.setAttribute('position','0 1.95 0');
+            hit.setAttribute('material','transparent:true;opacity:0;depthWrite:false');
             const tile=document.createElement('a-entity');
-            tile.setAttribute('position',{x:(1-i%3)*2.02,y:2.38-Math.floor(i/3)*1.18,z:-4.5});
-            tile.classList.add('clickable');
-            tile.addEventListener('click',()=>{if(tile.isConnected&&campus===state&&!leaving)action()});
-            tile.addEventListener('mouseenter',()=>tile.object3D.scale.setScalar(1.035));
-            tile.addEventListener('mouseleave',()=>tile.object3D.scale.setScalar(1));
-            gallery.append(tile);
-            const covers=items.filter(imgOf);
-            const cover=covers.length?covers[i%covers.length]:items[0];
+            tile.setAttribute('position','0 .79 .54');
+            tile.setAttribute('scale','.81 .81 .81');
+            stand.append(hit,tile);
+            for(const target of [tile,hit]){
+              target.classList.add('clickable');
+              target.addEventListener('click',()=>{if(target.isConnected&&campus===state&&!leaving)action()});
+              target.addEventListener('mouseenter',()=>stand.object3D.scale.setScalar(1.035));
+              target.addEventListener('mouseleave',()=>stand.object3D.scale.setScalar(1));
+            }
+            const cover=items.find(imgOf)||items[0];
             const badge=mode==='worlds'?(KIND[cover.type]||TYPES[cover.type]?.he||subjOf(cover)):items.length+(items.length===1?' עולם':' עולמות');
             drawCampusCard(tile,title,icon,badge,cover,i);
           });
+          if(stations.length){
+            arrange(0);
+            if(stations.length>1){
+              sign('←',-1.06,1.8,.4,.4,()=>arrange(-1),'#164e70',-3.7);
+              sign('→',1.06,1.8,.4,.4,()=>arrange(1),'#164e70',-3.7);
+            }
+          }
           if(!rows.length)sign('אין תכנים זמינים בבחירה זו',0,2,4,.5);
           if(pages>1){
-            if(page>0)sign('הקודם ›',2.02,.41,1.91,.4,()=>{page--;menu()},'#24467d');
-            sign('עמוד '+(page+1)+' מתוך '+pages,0,.41,1.91,.4);
-            if(page+1<pages)sign('‹ הבא',-2.02,.41,1.91,.4,()=>{page++;menu()},'#006d70');
+            if(page>0)sign('הקודם ›',2.02,.05,1.91,.32,()=>{page--;menu()},'#24467d');
+            sign('עמוד '+(page+1)+' מתוך '+pages,0,.05,1.91,.32);
+            if(page+1<pages)sign('‹ הבא',-2.02,.05,1.91,.32,()=>{page++;menu()},'#006d70');
           }
         }
         // Side rails remain visible without covering the cards or paging controls.
-        if(history.length||page)sign('חזרה',3.75,2.55,1.03,.47,back,'#264978');
-        sign('מרכוז',3.75,1.94,1.03,.47,()=>{anchor=null;menu()},'#224064');
-        if(mode!=='room')sign('גבולות',3.75,1.33,1.03,.47,()=>go('room'),'#224064');
-        sign('יציאה',-3.75,2.55,1.03,.47,goHome,'#872e50');
+        if(history.length||page)sign('חזרה',3.78,3.73,1.1,.41,back,'#264978');
+        sign('מרכוז',3.78,3.19,1.1,.41,()=>{anchor=null;menu()},'#224064');
+        if(mode!=='room')sign('גבולות',-3.78,3.19,1.1,.41,()=>go('room'),'#224064');
+        sign('יציאה',-3.78,3.73,1.1,.41,goHome,'#872e50');
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
         sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
       }
