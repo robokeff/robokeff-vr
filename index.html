@@ -463,6 +463,15 @@ const PARAMS = new URLSearchParams(location.search);
 const REMOTE_TOKEN = /^[0-9a-f-]{36}$/i.test(PARAMS.get('remote') || '') ? PARAMS.get('remote') : (DEMO && PARAMS.get('remote') === 'demo' ? 'demo' : null);
 const beePreview=PARAMS.get('bee')==='787';
 const beeContent={id:'78700000-0000-4000-8000-000000000787',type:'webxr',url:'builtin:bee787',category:'מדע',title:'בעקבות הדבורה',thumbnail:'games/bee787/cover.jpg',description:'נבחרת המובילים 787 · המנחיל, רמת גן'};
+// The public demo has no database foreign key until assigned through permissions.
+function isBeeTestSchool(school){
+  const name=(school?.name||'').trim().replace(/\s+/g,' ');
+  return school?.id && ['בדיקה','בית ספר בדיקה'].includes(name);
+}
+function withSchoolBee(rows,school){
+  if(!isBeeTestSchool(school) || rows.some(c=>c.url===beeContent.url))return rows;
+  return [{...beeContent,id:'78700000-0000-4000-8000-000000000039',school_id:school.id,bundledDemo:true},...rows];
+}
 const MODE = beePreview?'device':REMOTE_TOKEN ? 'remote' : (PARAMS.get('mode') === 'device' || /^#device(-[A-Za-z0-9]{6})?$/.test(location.hash)) ? 'device' : 'admin';
 const AUTO_PAIR = PARAMS.get('pair') || (location.hash.match(/^#device-([A-Za-z0-9]{6})$/) || [])[1] || null;
 /* יומן שגיאות: כל נפילה, תקיעה או כשל נשלחים לטבלה vr_error_log, ומוצגים למנהל-העל בלשונית "יומן שגיאות" */
@@ -481,7 +490,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261217080730'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261217081718'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -5958,7 +5967,8 @@ async function doAction(act){
   if (act === 'open') {
     // רק תכנים שמאושרים לכל בתי הספר של המשקפות שנבחרו
     const schools = [...new Set(ids.map(id => st.data.devices.find(d => d.id === id)?.school_id))];
-    const ok = st.data.content.filter(c => schools.every(s => allowedSet(s).has(c.id)));
+    const shared = st.data.content.filter(c => schools.every(s => allowedSet(s).has(c.id)));
+    const ok = schools.length===1 ? withSchoolBee(shared,st.data.schools.find(s=>s.id===schools[0])) : shared;
     const mm = modal({title: `שליחת תוכן ל-${ids.length} משקפות`, noFoot: false, wide: true,
       body: ok.length ? `<p class="muted">רק תכנים שאושרו לבית הספר מוצגים כאן.</p>${pickFilterBar(ok.map(pickMeta))}<div class="pick">${ok.map(c =>
         `<button type="button" data-cid="${c.id}" data-g="${esc(pickMeta(c).g)}" data-s="${esc(pickMeta(c).s)}"><div style="font-size:26px">${TYPES[c.type]?.ic || '📦'}</div><b>${esc(c.title)}</b><div class="muted" style="font-size:12px">${TYPES[c.type]?.he || c.type}</div></button>`).join('')}</div>`
@@ -5966,7 +5976,7 @@ async function doAction(act){
     wirePickFilter(mm.el);
     mm.el.querySelectorAll('[data-cid]').forEach(b => b.onclick = async () => {
       await api.send(ids, 'open', {content_id: b.dataset.cid}); mm.close();
-      toast(`נשלח: ${st.data.content.find(c => c.id === b.dataset.cid)?.title}`);
+      toast(`נשלח: ${ok.find(c => c.id === b.dataset.cid)?.title}`);
     });
     return;
   }
@@ -6363,14 +6373,15 @@ function showWorldAudit(list){
   modal({title:'בדיקת כל העולמות · '+worlds.length,wide:true,body:`<p>בדיקת נתונים ומסלולי טעינה לכל העולמות בספרייה, כולל כל הכיתות והמקצועות. זו אינה בדיקת כניסה פיזית במשקפת.</p><p>בעיות: ${results.filter(x=>x.result[0]==='בעיה').length} · נבדקו: ${results.length}</p><div style="max-height:55vh;overflow:auto"><table><thead><tr><th>עולם</th><th>מקצוע</th><th>מצב</th><th>פירוט</th></tr></thead><tbody>${results.map(({c,result})=>`<tr><td>${esc(c.title)}</td><td>${esc(c.category||c.world?.subjects?.[0]||'כללי')}</td><td>${esc(result[0])}</td><td>${esc(result[1])}</td></tr>`).join('')}</tbody></table></div>`});
 }
 function renderContentTab(m){
-  const list = st.data.content;
+  const school=st.data.schools.find(s=>(st.school==='all'||st.school===s.id)&&isBeeTestSchool(s));
+  const list=withSchoolBee(st.data.content,school);
   m.innerHTML = `<div class="bar"><span class="muted">${isSuper() ? 'תוכן "כללי" זמין לאישור בכל בתי הספר. תוכן של בית ספר שייך רק לו.' : isTeacher() ? 'כל התכנים של בית הספר. שולחים תוכן למשקפות מהבקרה החיה, בכפתור "שלח תוכן".' : 'אפשר להוסיף תכנים של בית הספר. תכני רובוכיף הכלליים מנוהלים על ידי רובוכיף.'}</span>
     <div style="flex:1"></div>${isSuper() ? '<button class="btn" id="prerec" title="מקליט פעם אחת את כל משפטי הקריין בכל העולמות, כדי שבכיתה הכול יישמע מיד (משפט שכבר הוקלט לא עולה שוב)">🔊 הקלטה מראש</button><button class="btn" id="covers" title="יוצר בבינה מלאכותית תמונת שער שמתאימה לכל שיעור, לכרטיס במשקפת ובספרייה">🎨 תמונות שער לעולמות</button>' : ''}${isTeacher() ? '' : '<button class="btn primary" id="addw">✨ יצירת עולם VR</button><button class="btn" id="add">+ הוספת קישור או קובץ</button>'}</div>
     <div class="bar" style="margin-top:0"><input id="cq" placeholder="🔍 חיפוש תוכן..." value="${esc(st.cq || '')}" style="max-width:260px">
       <select id="corg" style="width:auto"><option value="">כל המקורות</option>${Object.entries(ORIGINS).map(([k, v]) => `<option value="${k}" ${st.corg === k ? 'selected' : ''}>${v[0]} ${v[1]}</option>`).join('')}</select>
       <span class="muted" style="font-size:13px">${Object.entries(ORIGINS).map(([k, v]) => { const n = list.filter(c => originOf(c) === k).length; return n ? `${v[0]} ${v[1]}: ${n}` : ''; }).filter(Boolean).join(' · ')}</span></div>
     ${list.length ? `<div class="cgrid">${list.filter(c => (!st.corg || originOf(c) === st.corg) && (!st.cq || (c.title + ' ' + (c.category || '') + ' ' + (c.description || '')).includes(st.cq))).map(c => {
-      const canEdit = !isTeacher() && (isSuper() || c.school_id === st.me.school_id);
+      const canEdit = !c.bundledDemo && !isTeacher() && (isSuper() || c.school_id === st.me.school_id);
       const img = cardImg(c), col = ACOL[c.category || c.world?.subjects?.[0]] || '#64748b', org = ORIGINS[originOf(c)];
       return `<div class="card" style="padding:0;overflow:hidden">
         <div class="cthumb" data-prev="${c.id}" title="תצוגה מקדימה" style="background:linear-gradient(135deg,${col},${shade(col, 0.45)})">
@@ -6395,12 +6406,12 @@ function renderContentTab(m){
   m.querySelectorAll('[data-shot]').forEach(b => b.onclick = () => coverDialog(list.find(x => x.id === b.dataset.shot), () => refresh().catch(() => renderContentTab(m))));
   m.querySelectorAll('[data-edit]').forEach(b => b.onclick = () => { const c = list.find(c => c.id === b.dataset.edit); c.type === 'world' ? worldEditor(c) : contentForm(c); });
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את התוכן? הוא יוסר מכל המשקפות.')) { try { await api.deleteContent(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
-  const cv = $('#covers', m); if (cv) cv.onclick = () => makeCovers(list);
+  const cv = $('#covers', m); if (cv) cv.onclick = () => makeCovers(st.data.content);
   const pr = $('#prerec', m); if (pr) pr.onclick = () => prerecordAll(list);
   m.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => {
     const c = list.find(x => x.id === b.dataset.prev);
     const site = ['link', 'robokeff', 'pdf'].includes(c.type);
-    const canEdit = !isTeacher() && (isSuper() || c.school_id === st.me.school_id);
+    const canEdit = !c.bundledDemo && !isTeacher() && (isSuper() || c.school_id === st.me.school_id);
     const url = toEmbedUrl(c.url);
     const mm = modal({title: 'תצוגה מקדימה: ' + c.title, wide: true, body: `
       ${site ? `<div class="bar" style="margin:8px 0">
@@ -7446,7 +7457,7 @@ async function startDevice(){
   let quizT = null;
   document.addEventListener('rk-quiz', e => {
     if (!P.token || !P.current) return;
-    const r = {content_id: P.current.id, title: P.current.title, correct: e.detail.correct, total: e.detail.total};
+    const r = {content_id: P.current.bundledDemo ? null : P.current.id, title: P.current.title, correct: e.detail.correct, total: e.detail.total};
     clearTimeout(quizT); quizT = setTimeout(() => { if (api.reportQuiz) api.reportQuiz(P.token, r).catch(() => {}); }, 800);
   });
   function closeWin(){ try { if (P.win && !P.win.closed) P.win.close(); } catch {} P.win = null; }
@@ -7594,7 +7605,7 @@ async function startDevice(){
     try {
       let battery = null;
       try { if (navigator.getBattery) { const b = await navigator.getBattery(); battery = Math.round(b.level * 100); } } catch {}
-      const r = await api.sync(P.token, {battery, content_id: P.current?.id, title: P.current?.title});
+      const r = await api.sync(P.token, {battery, content_id: P.current?.bundledDemo ? null : P.current?.id, title: P.current?.title});
       const wasLocked = isLocked();
       P.device = r.device; P.school = r.school; P.locked = !!r.device.locked; P.online = true;
       // תוכנת RoboKeff במשקפת מדווחת אילו אפליקציות מותקנות (פעם בטעינה), כדי שאפשר יהיה לבחור אותן בלוח
@@ -7611,7 +7622,7 @@ async function startDevice(){
         const gk = JSON.stringify([gOn, pk]);
         if (gk !== P.guardKey) { P.guardKey = gk; try { window.RoboKeffNative.setGuard(gOn, JSON.stringify(pk)); } catch {} }
       }
-      // Enrich only worlds already authorized by the device API.
+      r.content=withSchoolBee(r.content,r.school);
       r.content = r.content.map(c => c.url !== beeContent.url ? c : {...c,
         thumbnail:c.thumbnail || beeContent.thumbnail, category:c.category || 'מדע',
         world:{icon:'🐝',grades:['ה','ו','ז','ח'],subjects:['מדעים','סביבה'],...c.world,subtitle:'המובילים 787 דבורים והאבקה '+(c.world?.subtitle||'')}});

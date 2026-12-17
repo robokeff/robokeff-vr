@@ -43,9 +43,26 @@ def test_game(page):
       db.allowed=db.content.map(c=>({school_id,content_id:c.id}))
       localStorage.rk_vr_demo_v8=JSON.stringify(db)
     }""")
-    page.reload()
+    device=base+'?mode=device&pair=DEMO42'
+    page.goto(device)
+    page.wait_for_function("document.querySelector('.hh-stats')?.textContent.includes('38 עולמות')")
+    for name in ['בדיקה','בית ספר בדיקה']:
+        page.evaluate("""name=>{
+          const db=JSON.parse(localStorage.rk_vr_demo_v8)
+          const id=db.allowed[0].school_id
+          db.schools.find(s=>s.id===id).name=name
+          localStorage.rk_vr_demo_v8=JSON.stringify(db)
+        }""",name)
+        page.goto(device)
+        page.wait_for_function("document.querySelector('.hh-stats')?.textContent.includes('39 עולמות')")
+        assert 'בעקבות הדבורה' in page.locator('.tile').first.inner_text()
+    page.goto(base)
+    page.locator('[data-tab=content]').evaluate('e=>e.click()')
+    page.wait_for_selector('.cgrid .card')
+    assert page.locator('.cgrid .card').count()==39
+    assert 'בעקבות הדבורה' in page.locator('.cgrid .card').first.inner_text()
     page.locator('[data-tab=perm]').evaluate('e=>e.click()')
-    school=page.evaluate("JSON.parse(localStorage.rk_vr_demo_v8).devices.find(d=>d.pairing_code==='DEMO42').school_id")
+    school=page.evaluate("JSON.parse(localStorage.rk_vr_demo_v8).allowed[0].school_id")
     page.select_option('#beeSchool',school)
     page.locator('#beeAssign').evaluate('e=>e.click()')
     page.wait_for_function("""id=>{
