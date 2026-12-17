@@ -3936,6 +3936,15 @@ function registerXR(){
       // מציאות מעורבת: בלי ערפל, והשמיים והנוף מוסתרים (hide-on-enter-ar), כך שהתחנות עומדות בכיתה האמיתית
       sc.addEventListener('enter-vr', () => { if (sc.is('ar-mode') && sc.hasAttribute('fog')) { this.fog = sc.getAttribute('fog'); sc.removeAttribute('fog'); } });
       sc.addEventListener('exit-vr', () => { if (this.fog) { sc.setAttribute('fog', this.fog); this.fog = null; } });
+      // 17.12 (מסך שחור אחרי מרכוז של Meta או חזרה מתפריט המערכת): כשהמשקפת חוזרת לאתר מנקים את השחור, ומרכוז של Meta (reset) מודיע ללובי
+      const clearFade = why => { const f = sc.querySelector('#rkFade'); const m = f?.getObject3D('mesh')?.material; if (!f) return;
+        f.removeAttribute('animation__in'); f.removeAttribute('animation__out'); if (m) m.opacity = 0; f.setAttribute('material', 'opacity', 0);
+        const mv = sc.querySelector('[rk-move]')?.components['rk-move']; if (mv) clearTimeout(mv.teleportTimer); };
+      sc.addEventListener('enter-vr', () => setTimeout(() => {
+        const ses = sc.renderer?.xr?.getSession?.(), rs = sc.renderer?.xr?.getReferenceSpace?.();
+        ses?.addEventListener('visibilitychange', () => { if (ses.visibilityState === 'visible') clearFade('visible'); });
+        rs?.addEventListener?.('reset', () => { clearFade('reset'); sc.emit('rk-recenter'); });
+      }, 400));
     },
     tick(){ const r = this.el.renderer; if (r?.shadowMap && !r.shadowMap.autoUpdate && this.el.is('vr-mode')) { if (++this.shTick % 6 === 0) r.shadowMap.needsUpdate = true; } },
     // התחנה שהבקר מכוון אליה
@@ -3963,6 +3972,8 @@ function registerXR(){
       h.parent.attach(h.o); this.tween(h.o, h.pos, h.quat, h.scale.x, 450); RKX.buzz(0.25, 30); },
     tween(o, pos, quat, s, ms){ this.tw = this.tw.filter(t => t.o !== o); this.tw.push({o, p0: o.position.clone(), q0: o.quaternion.clone(), s0: o.scale.x, pos, quat, s, t0: performance.now(), ms}); },
     tick(t){
+      // שומר מסך שחור: רץ תמיד (גם כש-rk-move מושהה בין עולמות)
+      const mvEl = this.mvEl?.isConnected ? this.mvEl : (this.mvEl = this.el.querySelector('[rk-move]')); mvEl?.components['rk-move']?.unblack?.(t);
       if (this.tw.length) this.tw = this.tw.filter(w => { const k = Math.min(1, (performance.now() - w.t0) / w.ms), e = 1 - Math.pow(1 - k, 3);
         w.o.position.lerpVectors(w.p0, w.pos, e); w.o.quaternion.slerpQuaternions(w.q0, w.quat, e); w.o.scale.setScalar(w.s0 + (w.s - w.s0) * e); return k < 1; });
       // נקודת מבט קטנה כשמשתמשים בידיים
@@ -8435,6 +8446,8 @@ async function startDevice(){
           o.updateMatrixWorld(true);const cp=new THREE.Vector3();cam.getWorldPosition(cp);o.position.x-=cp.x;o.position.z-=cp.z;o.updateMatrixWorld(true);}
         anchor={x:0,z:0,yaw:0};};
       state.openGuide=step=>{state.guideOpen=true;state.guideStep=step||0;try{localStorage.removeItem('rk_guide')}catch{}if(campus===state&&!P.current&&!opening)menu()};
+      // מרכוז של Meta (לחיצה ארוכה על כפתור Meta, או צביטה ארוכה ביד): בלובי עומדים שוב בדיוק במרכז, מול הכרטיסים
+      sc.addEventListener('rk-recenter',()=>{if(campus===state&&!P.current&&!opening){state.centerRig();menu()}});
       sc.rkLobbyGuide=(step,opt={})=>{if(campus!==state||P.current||opening)return false;if(!opt.auto)state.openGuide(step);return true};
       // פתיח ללובי (17.12, בקשת ברוך): מוזיקה, כרטיס פתיחה וקריינות קצרה, פעם אחת בכל טעינה, עם "דלג". רק אחרי הכניסה ל-VR במשקפת
       function lobbyIntro(){
