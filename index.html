@@ -4623,7 +4623,8 @@ function registerWorldMove(){
     drop(){ if (!this.holder) return; const o = this.el.object3D; (this.parent || this.el.sceneEl.object3D).attach(o); this.holder = null;
       // מהירות הזריקה: מהתנועה בעשירית השנייה האחרונה
       const h = this.hist, v = new THREE.Vector3(); if (this.data.throw && h.length > 1) { const a = h[0], b = h[h.length - 1], dt = (b.t - a.t) / 1000; if (dt > 0.01) v.subVectors(b.p, a.p).divideScalar(dt); }
-      if (v.length() > 7) v.setLength(7); this.vel = v; this.half = null; this.el.emit('rk-drop', {hand: this.who, vel: v.clone()}); try { RKX.buzz(0.25, 30, this.who); } catch {} this.who = null; },
+      if (this.data.ball) { v.multiplyScalar(1.3); rkHoopAssist(this.el.object3D, v); }
+      if (v.length() > (this.data.ball ? 10 : 7)) v.setLength(this.data.ball ? 10 : 7); this.vel = v; this.half = null; this.el.emit('rk-drop', {hand: this.who, vel: v.clone()}); try { RKX.buzz(0.25, 30, this.who); } catch {} this.who = null; },
     tick(t, dt){ const o = this.el.object3D;
       if (this.holder) { o.getWorldPosition(this.P); this.hist.push({p: this.P.clone(), t: performance.now()}); while (this.hist.length > 2 && performance.now() - this.hist[0].t > 100) this.hist.shift();
         // 18.12 (בקשת ברוך: מחבט וכדור על השולחן): מחבט ביד שפוגע בכדור מעיף אותו לפי מהירות התנועה
@@ -5266,9 +5267,18 @@ function registerWorldMove(){
             if (Math.abs(p.x - k.x) < k.w / 2 && p.z > k.z0 && p.z < k.z1 && p.y < k.top + 0.006 && p.y > k.top - 0.05) { this.down.set(id, i); this.play(i); try { RKX.buzz(0.3, 20, h.side); } catch {} break; } } } } }
   });
   // 18.12 (בקשת ברוך: "עמוד עם סל בפינת המשחקים"): סל כדורסל. כדור שנופל דרך הטבעת מלמעלה = סל (צליל, רטט וקריאה)
+  // 18.12 (ברוך: "זורק כדור לסל, הוא לא נכנס, הוא כאילו נופל"): זריקה שמכוונת בערך לסל מקבלת עזרה, מסלול קשתי שנוחת בתוך הטבעת
+  window.rkHoopAssist = function(o, v){ try { const r = window.__rkHoopRing; if (!r || performance.now() - (window.__rkHoopAt || 0) > 600) return;
+    const P = o.getWorldPosition(new THREE.Vector3()), T = r.getWorldPosition(new THREE.Vector3()); T.y += 0.03;
+    const dx = T.x - P.x, dz = T.z - P.z, dh = Math.hypot(dx, dz), sh = Math.hypot(v.x, v.z); if (dh < 0.3 || dh > 6 || v.length() < 1) return;
+    const cos = sh > 0.2 ? (v.x * dx + v.z * dz) / (sh * dh) : (v.y > 1 ? 0.9 : 0); if (cos < 0.75) return;
+    let tf = Math.min(1.4, Math.max(0.45, dh / Math.max(sh, 2.6))); const dy = T.y - P.y;
+    let vy = (dy + 4.9 * tf * tf) / tf; while (vy - 9.8 * tf > -1.2 && tf < 1.6) { tf += 0.05; vy = (dy + 4.9 * tf * tf) / tf; }
+    const need = new THREE.Vector3(dx / tf, vy, dz / tf), k = Math.min(0.9, 0.55 + (cos - 0.75) * 1.4); v.lerp(need, k);
+    if (k > 0.85) v.copy(need); } catch {} };
   if (!AFRAME.components['rk-hoop']) AFRAME.registerComponent('rk-hoop', {init(){ this.prev = new Map(); this.c = new THREE.Vector3(); this.b = new THREE.Vector3(); this.last = 0; },
     tick(t){ if (!this.el.object3D.visible || !window.__rkGrab) return; let o = this.el.object3D; while (o) { if (!o.visible) return; o = o.parent; }
-      const ring = this.el.querySelector('.rk-hoop-ring'); if (!ring) return; ring.object3D.getWorldPosition(this.c);
+      const ring = this.el.querySelector('.rk-hoop-ring'); if (!ring) return; ring.object3D.getWorldPosition(this.c); window.__rkHoopRing = ring.object3D; window.__rkHoopAt = performance.now();
       for (const e of window.__rkGrab) { const g = e.components?.['rk-grab']; if (!g || !g.data?.ball || !e.object3D) continue;
         e.object3D.getWorldPosition(this.b); const py = this.prev.get(e); this.prev.set(e, this.b.y);
         if (g.holder || py == null) continue;
