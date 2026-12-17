@@ -2703,6 +2703,11 @@ const RKX = {
       errLog('tts', 'קריינות נכשלה: ' + (e.message || e), {voice, style, text: t.slice(0, 120)}); throw e; }
   },
   canTts(voice=this.voice){ return voice !== 'browser' && voice !== 'off' && !DEMO && typeof api !== 'undefined' && api?.tts && !this.noKey && this.init(); },
+  // מד עוצמת הקריינות (0 עד 1), כדי שדמות תזיז את הפה בזמן שהיא מדברת
+  meter(){ if (!this.an) { const c = this.ctx, mute = c.createGain(); this.an = c.createAnalyser(); this.an.fftSize = 512; this.lvBuf = new Uint8Array(512);
+    mute.gain.value = 0; this.an.connect(mute); mute.connect(c.destination); } return this.an; },
+  level(){ if (!this.vo || !this.an) return 0; this.an.getByteTimeDomainData(this.lvBuf); let s = 0;
+    for (const v of this.lvBuf) { const d = (v - 128) / 128; s += d * d; } return Math.min(1, Math.sqrt(s / this.lvBuf.length) * 4.5); },
   shutUp(){ this.sayId++; try { speechSynthesis?.cancel(); } catch {} if (this.vo) { try { this.vo.stop(); } catch {} this.vo = null; } this.fadeMusic(400); },
   // at (לא חובה): נקודה בעולם, והקול יישמע ממנה (קול מרחבי במשקפת)
   speak(text, at, {cloudOnly=false,voice=this.voice,style=this.style}={}){
@@ -2717,6 +2722,7 @@ const RKX = {
           if (at && this.ctx.createPanner) { const pn = this.ctx.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 2.5; pn.rolloffFactor = 0.5;
             try { if (pn.positionX) { pn.positionX.value = at.x; pn.positionY.value = at.y; pn.positionZ.value = at.z; } else pn.setPosition(at.x, at.y, at.z); } catch {}
             src.connect(pn); pn.connect(this.master); } else src.connect(this.master);
+          try { src.connect(this.meter()); } catch {}
           this.vo = src; this.fadeMusic(300);
           src.onended = () => { if (this.vo === src) { this.vo = null; this.fadeMusic(900); } done(); };
           src.start(); return;
@@ -2742,6 +2748,7 @@ const RKX = {
       <button data-k="on" title="כל הצלילים">${this.on ? '🔊' : '🔇'}</button>
       <button data-k="menu" title="בחירת קריין" class="${this.voice !== 'off' && this.on ? '' : 'off'}">🗣</button>
       <button data-k="guide" title="מדריך: איך משחקים">🎮</button>
+      <button data-k="home" title="חזרה לנקודת ההתחלה">🏠</button>
       ${menu ? `<div class="rkx-menu"><b>בחירת קול הקריינות</b>${TTS_VOICES.map(([id, t]) => `<button data-v="${id}" class="${this.voice === id ? 'sel' : ''}">${t}</button>`).join('')}</div>` : ''}`; };
     draw();
     h.onclick = e => {
@@ -2750,6 +2757,7 @@ const RKX = {
       const k = b.dataset.k;
       if (k === 'menu') return draw(!h.querySelector('.rkx-menu'));
       if (k === 'guide') { document.dispatchEvent(new Event('rk-guide')); return; }
+      if (k === 'home') { document.querySelector('#rkRig')?.components['rk-move']?.home(); return; }
       if (k === 'music') { this.music = !this.music; this.fadeMusic(400); }
       if (k === 'on') { this.on = !this.on; this.master && (this.master.gain.value = this.on ? 0.9 : 0); if (!this.on) this.shutUp(); this.fadeMusic(300); }
       this.save(); draw();
@@ -3771,8 +3779,34 @@ function registerWorldMove(){
       this.ku = e => { delete this.keys[e.code]; };
       window.addEventListener('keydown', this.kd); window.addEventListener('keyup', this.ku);
       this.floor?.addEventListener('click', e => { const p = e.detail?.intersection?.point; if (p) this.teleport(p); });
+      // כפתור קבוע על שורש כף היד השמאלית: חזרה לנקודת ההתחלה של העולם (מכוונים אליו עם הבקר הימני)
+      const left = this.el.querySelector('[laser-controls*="left"]');
+      if (left && !left.querySelector('.rk-home-btn')) { const b = document.createElement('a-entity');
+        b.className = 'clickable rk-home-btn'; b.setAttribute('rk-ontop', ''); b.setAttribute('position', '0 0.05 0.08'); b.setAttribute('rotation', '-45 0 0');
+        b.setAttribute('he-text', 'value:🏠 להתחלה; width:0.2; height:0.075; size:76; bg:rgba(25,81,111,0.95); border:#ffe197');
+        b.setAttribute('animation__e', 'property: scale; to: 1.12 1.12 1; startEvents: mouseenter; dur: 120'); b.setAttribute('animation__l', 'property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120');
+        b.addEventListener('click', () => this.home()); left.append(b); }
+      this.kh = e => { if (e.code === 'KeyH' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) this.home(); };
+      window.addEventListener('keydown', this.kh);
     },
-    remove(){ window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); },
+    // נקודת ההתחלה נשמרת כשהעולם מתחיל (play), או במפורש כשעולם נטען בלובי
+    play(){ this.setHome(); },
+    setHome(){ const o = this.el.object3D; this.homePose = {x: o.position.x, y: o.position.y, z: o.position.z, r: o.rotation.y}; },
+    // חזרה לנקודת ההתחלה, מול מרכז העולם. עולם יכול להגדיר rkHome משלו (למשל עולם הדבורה)
+    home(){
+      clearTimeout(this.teleportTimer);
+      const go = () => { this.stick = {x: 0, y: 0};
+        if (typeof this.el.rkHome === 'function') { try { this.el.rkHome(); } catch (e) { console.error(e); } }
+        else { const o = this.el.object3D, h = this.homePose || {x: 0, y: 0, z: 0, r: 0}, cp = new THREE.Vector3();
+          o.rotation.y += h.r - this.yaw(); o.position.y = h.y; o.updateMatrixWorld(true); this.cam.object3D.getWorldPosition(cp);
+          o.position.x += h.x - cp.x; o.position.z += h.z - cp.z; }
+        this.el.sceneEl.emit('rk-home'); };
+      try { RKX.fx('whoosh'); } catch {}
+      if (!this.fade) return go();
+      this.fade.setAttribute('animation__in', 'property: components.material.material.opacity; from: 0; to: 1; dur: 200');
+      this.teleportTimer = setTimeout(() => { go(); this.fade.setAttribute('animation__out', 'property: components.material.material.opacity; from: 1; to: 0; dur: 300'); }, 210);
+    },
+    remove(){ window.removeEventListener('keydown', this.kh); window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); },
     yaw(){ this.cam.object3D.getWorldQuaternion(this.q); const e = new THREE.Euler().setFromQuaternion(this.q, 'YXZ'); return e.y; },
     clamp(){ const p = this.el.object3D.position, r = Math.hypot(p.x, p.z), L = this.data.limit; if (r > L) { p.x *= L / r; p.z *= L / r; } },
     snap(deg){ // סיבוב סביב הראש של המשתמש
@@ -7177,7 +7211,7 @@ async function startDevice(){
           }
           move.stick={x:0,y:0};move.keys={};move.pause();
         }
-        rig.object3D.position.set(0,0,0);rig.object3D.rotation.set(0,0,0);
+        rig.object3D.position.set(0,0,0);rig.object3D.rotation.set(0,0,0);delete rig.rkHome;move?.setHome();
         sc.querySelector('.rk-floor').classList.remove('clickable');
       };
       function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=state.gallery){
@@ -7199,6 +7233,7 @@ async function startDevice(){
           if(actor.hasAttribute('position'))rig.object3D.position.copy(AFRAME.utils.coordinates.parse(actor.getAttribute('position')));
           tools.append(...actor.children);actor.remove();
         }
+        rig.components['rk-move']?.setHome();
         set.append(...src.children);
         if(moving){
           sc.querySelector('.rk-floor').classList.add('clickable');

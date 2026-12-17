@@ -183,6 +183,9 @@ export function orchard(root){
     put(bee,'ball',gold,side*.232,.47,0,.085)
     put(bee,'ball',white,side*.34,-.1,.1,.18)
   }
+  // A mouth that opens with the narration volume (see game.mjs tick).
+  const mouth=put(bee,'ball',0xff4f6d,0,-.1,.36,.15,.035,.05)
+  mouth.name='bee-mouth'
   bee.name='guide-bee'
   bee.scale.setScalar(.58)
   put(bee,'ball',gold,0,-.04,-.38,.44,.44,.68)
@@ -354,5 +357,5 @@ export function orchard(root){
     world.removeFromParent();trail.material.dispose()
     for(const resource of [...Object.values(shapes),...mats.values(),glass,sky.geometry,sky.material])resource.dispose()
   }
-  return {world,ventAir,study,examine,inspectFrame,breeze,bee,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
+  return {world,ventAir,study,examine,inspectFrame,breeze,bee,mouth,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
 }

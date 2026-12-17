@@ -127,6 +127,15 @@ export function play({root,sc,rig,el,voice,leave}){
     ]
     show(text+' '+caption,actions,level===2?'מצב אידיאלי בלבד. בעולם האמיתי חלקיקים יכולים לעבור או להגיע ממקור אחר.':'נתוני הדמיה בתנאים זהים. ההשפעה על בריאות הצמח והדבורה עדיין נחקרת.')
   }
+  // Back to the starting corner facing the hive. The current station is kept for "חזור לדבורה".
+  const mover=()=>rig.components['rk-move']
+  function goHome(){if(mover())mover().home();else rig.rkHome()}
+  rig.rkHome=()=>{
+    if(study)closeStudy()
+    const m=mover();if(m)rig.object3D.rotation.y-=m.yaw()
+    const keep=place;jump('hive');place=keep
+    anchorNeeded=true;draw()
+  }
   function jump(key){
     anchorNeeded=true
     const [x,z]=locations[key],pos=new T.Vector3()
@@ -150,8 +159,9 @@ export function play({root,sc,rig,el,voice,leave}){
     controls.object3D.rotation.y=Math.atan2(-dir.x,-dir.z)
     if(study){
       g.study.rotation.copy(controls.object3D.rotation)
-      g.study.position.set(0,.17,-1.48).applyQuaternion(g.study.quaternion).add(controls.object3D.position)
-      g.study.scale.setScalar(.77)
+      // Smaller and above the text panels, so no sign covers the magnifier.
+      g.study.position.set(0,.24,-1.35).applyQuaternion(g.study.quaternion).add(controls.object3D.position)
+      g.study.scale.setScalar(.5)
     }
     anchorNeeded=false
   }
@@ -161,7 +171,7 @@ export function play({root,sc,rig,el,voice,leave}){
     const xr=sc.is('vr-mode')
     ui.hidden=xr
     const title=study?(study.index<0?'חתך החממה':specimens[study.index][0]):phase<7?(phase+1)+' / 7 · '+phases[phase]:phases[phase]
-    const common=[[study?'מרכוז':'חזור לדבורה',()=>{anchorNeeded=true;if(!study)jump(place);draw()}],
+    const common=[['🏠 נקודת ההתחלה',goHome],[study?'מרכוז':'חזור לדבורה',()=>{anchorNeeded=true;if(!study)jump(place);draw()}],
       ...(study?[]:[['פינת מחקר',()=>research()],['זכוכית מגדלת',()=>research(0)]]),['שמע שוב',()=>{muted=false;speak()}],
       [muted?'הפעל קול':'השתק',()=>{muted=!muted;draw();speak()}],['התחל מחדש',reset],['חזור ללובי',leave]]
     const toggle=[collapsed?'הצגת חלון':'מזעור',()=>{collapsed=!collapsed;draw()}]
@@ -177,6 +187,7 @@ export function play({root,sc,rig,el,voice,leave}){
     footer.append(message,choices);footer.scrollTop=0
     actions.forEach(([name,fn])=>button(choices,name,fn))
     controls.replaceChildren();objects.replaceChildren()
+    labels.object3D.visible=objects.object3D.visible=!study
     if(!study){
       label(objects,'מיקרוסקופ',6.76,1.96,1.29,1,.22,()=>research(1),'#075c54')
     }
@@ -523,7 +534,7 @@ export function play({root,sc,rig,el,voice,leave}){
     animate([p],'הילוך חוזר של הסיב הכחול. שימו לב מאיפה הוא יוצא ואיפה הוא נעצר.',done,true)
   }
   const eye=new T.Vector3(),heading=new T.Vector3(),goal=new T.Vector3()
-  let lastTick=0,landUntil=0
+  let lastTick=0,landUntil=0,talk=0
   function tick(now){
     const dt=Math.min(.08,(now-lastTick)/1000),t=now*.001
     lastTick=now
@@ -538,6 +549,8 @@ export function play({root,sc,rig,el,voice,leave}){
 
 
     g.wings.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.55+.36*Math.sin(now*.027)))
+    talk+=((voice.level?.()||0)-talk)*Math.min(1,dt*18)
+    g.mouth.scale.set(.15-.03*talk,.035+.17*talk,.05)
     if(flight!==null){
       const u=Math.min(1,(now-flight)/6700)
       g.bee.position.set(-5.52+10.01*u,2-.09*u+Math.sin(Math.PI*u)*.87,2.4-1.63*u)
@@ -565,5 +578,5 @@ export function play({root,sc,rig,el,voice,leave}){
   })
   root.beeFrame=tick;root.setAttribute('bee-clock','')
   reset()
-  return ()=>{abort.abort();root.removeAttribute('bee-clock');delete root.beeFrame;ui.remove();g.dispose();voice.shutUp()}
+  return ()=>{abort.abort();delete rig.rkHome;root.removeAttribute('bee-clock');delete root.beeFrame;ui.remove();g.dispose();voice.shutUp()}
 }
