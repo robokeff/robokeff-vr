@@ -9149,6 +9149,8 @@ async function startDevice(){
         gallery.setAttribute('rotation',{x:0,y:anchor.yaw,z:0});
         gallery.setAttribute('position',{x:anchor.x,y:Math.max(.02,pos.y-1.62),z:anchor.z});
         set.append(gallery);
+        // 18.12 (ברוך: "אני עם ידיים ומדליק אותו, והוא לא עובד"): בלובי התנועה הייתה כבויה, ולכן הג'ויסטיק לא הופיע. עכשיו אפשר ללכת בלובי (לפינת המשחקים ולסל): ג'ויסטיק בידיים ובבקרים
+        {const mv=rig.components['rk-move'];if(mv&&!mv.isPlaying&&mode!=='room'&&mode!=='keys')mv.play();}
         if(mode==='room')gallery.innerHTML='<a-plane width="6.45" height="3.94" position="0 1.98 -4.58" material="shader:flat;color:#081329"></a-plane>';
         const school=P.school?.name||'VRKeff';
         const heading=mode==='keys'?'חיפוש בכל העולמות':query&&mode==='worlds'?'תוצאות עבור '+query:mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':mode==='recent'?'המשך מאיפה שעצרתם':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
@@ -9296,7 +9298,7 @@ async function startDevice(){
         if(mode!=='room'){
           // מעבר בין שתי סביבות הלובי בלחיצה אחת, ליד כפתור התפריט (נשמר במשקפת)
           // 18.12: מעבר סביבת הלובי נמצא רק בתפריט ☰ (כדי שלא יעלה על העמודה הימנית)
-          sign(state.menuOpen?'✖ סגירת התפריט':'☰ תפריט',0,ROW_Y,1.05,.34,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#c25a08',-2.6);
+          sign(state.menuOpen?'✖ סגירה':'☰ תפריט',0,ROW_Y,1.05,.34,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#264978');
           if(state.menuOpen){
             const pick=fn=>()=>{state.menuOpen=false;try{RKX.fx('select')}catch{}fn()};
             const shade=document.createElement('a-plane');
