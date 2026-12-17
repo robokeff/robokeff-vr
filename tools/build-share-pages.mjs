@@ -51,6 +51,8 @@ function page(c){
   const img = abs(c.thumbnail);
   const {d, extra, full} = summary(c);
   const chips = [...(w.grades?.length ? ['כיתות ' + list(w.grades)] : []), ...(w.subjects || [])].map(x => `<span class="chip">${esc(x)}</span>`).join('');
+  const waText = `${icon} ${c.title}\n${d}\n${url}`;
+  const waBtn = `<a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(waText)}" target="_blank" rel="noopener"><svg viewBox="0 0 32 32" aria-hidden="true"><path fill="#063b1c" d="M16 3C9 3 3.3 8.6 3.3 15.6c0 2.5.7 4.8 2 6.8L3.2 29l6.8-2.1c1.9 1.1 4 1.6 6.1 1.6 7 0 12.7-5.6 12.7-12.6S23 3 16 3zm0 23.1c-1.9 0-3.8-.5-5.4-1.5l-.4-.2-4 1.2 1.3-3.9-.3-.4c-1.1-1.7-1.7-3.6-1.7-5.6C5.5 10 10.2 5.3 16 5.3s10.5 4.7 10.5 10.4S21.8 26.1 16 26.1z"/></svg>שיתוף בוואטסאפ</a>`;
   const playBtn = c.play ? `<a class="btn primary" href="${esc(c.play)}">▶ לנסות עכשיו בדפדפן</a>` : '';
   return `<!doctype html>
 <html lang="he" dir="rtl"><head><meta charset="utf-8">
@@ -77,6 +79,8 @@ function page(c){
   .chip{display:inline-block;margin:0 0 6px 6px;padding:3px 11px;border-radius:99px;background:#eef1f8;border:1px solid #d8deec;font-size:14px}
   .acts{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
   .btn{display:inline-block;padding:12px 18px;border-radius:12px;text-decoration:none;font-weight:700;border:1px solid #d8deec;color:#141a2e;background:#fff}
+  .btn.wa{background:#25D366;border-color:#25D366;color:#063b1c;display:inline-flex;align-items:center;gap:8px}
+  .btn.wa svg{width:20px;height:20px}
   .btn.primary{background:#ff7a1a;border-color:#ff7a1a;color:#1a0d00}
   .brand{margin-top:16px;font-size:14px;color:#6b7694} .brand b{color:#ff7a1a}
 </style></head>
@@ -87,7 +91,7 @@ function page(c){
     ${d ? `<p class="d">${esc(d)}</p>` : ''}
     ${extra ? `<p class="x">${esc(extra)}</p>` : ''}
     <div>${chips}</div>
-    <div class="acts">${playBtn}<a class="btn${c.play ? '' : ' primary'}" href="../../">🥽 מה זה VRKeff ואיך מצטרפים</a></div>
+    <div class="acts">${playBtn}<a class="btn${c.play ? '' : ' primary'}" href="../../">🥽 מה זה VRKeff ואיך מצטרפים</a>${waBtn}</div>
     <div class="brand">VR<b>KEFF</b> מבית רובוכיף · עולמות VR בעברית לכיתה שלמה במשקפות Meta Quest</div>
   </div>
 </div></body></html>

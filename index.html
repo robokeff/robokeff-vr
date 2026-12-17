@@ -245,6 +245,7 @@
   .wa-float:hover{transform:scale(1.08)}.wa-float svg{width:24px;height:24px}
   .btn.wa{background:#25D366;border-color:#25D366;color:#063b1c;font-weight:700;text-decoration:none;display:inline-flex;align-items:center;gap:8px}
   .btn.wa svg{width:22px;height:22px}
+  .btn.sm.wa svg{width:18px;height:18px}
   @media(max-width:600px){.cookie{right:84px}}
   /* ---------- מצב בהיר (דף הבית וטופס ההצטרפות) ---------- */
   .lp.light{--bg:#f5f7fc;--panel:#ffffff;--panel2:#eef1f8;--line:#d8deec;--text:#141a2e;--muted:#5a6684;
@@ -6647,10 +6648,13 @@ function showWorldAudit(list){
    כדי שבוואטסאפ יופיעו שם העולם, תקציר ותמונה ולא רק "VRKeff" */
 const SHARE_BASE = 'https://robokeff.github.io/robokeff-vr/w/';
 const shareable = c => !!c && !c.school_id && ['world', 'webxr'].includes(c.type);
+// הטקסט שנשלח בוואטסאפ: אייקון ושם, תקציר של שורה, וקישור דף השיתוף (שמציג תמונה ותקציר)
+const shareText = c => `${c.world?.icon || '🥽'} ${c.title}\n${(c.description || c.world?.subtitle || '').trim().split('\n')[0]}\n${SHARE_BASE + c.id + '/'}`;
+const shareWaHref = c => 'https://wa.me/?text=' + encodeURIComponent(shareText(c));
 function shareWorld(c){
   if (!shareable(c)) return toast('אפשר לשתף רק עולמות כלליים', true);
   const url = SHARE_BASE + c.id + '/';
-  const text = `${c.world?.icon || '🥽'} ${c.title}\n${(c.description || c.world?.subtitle || '').trim()}\n${url}`;
+  const text = shareText(c);
   const w = modal({title: '🔗 שיתוף העולם', body: `<p>כשמדביקים את הקישור בוואטסאפ מופיעים שם העולם, תקציר ותמונה.</p>
     <input readonly value="${esc(url)}" dir="ltr" data-u>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn primary" data-cp>📋 העתק קישור</button>
@@ -6702,7 +6706,7 @@ function renderContentTab(m){
         <span class="chip ${c.school_id ? 'blue' : 'brand'}">${c.school_id ? esc(schoolName(c.school_id)) : 'כללי'}</span></div>
         ${(c.description || '').replace(/\s*#Unity\b/gi, '') ? `<div style="font-size:14px">${esc(c.description.replace(/\s*#Unity\b/gi, ''))}</div>` : ''}
         ${c.type === 'world' && c.world?.layout === 'code' ? `<div class="u" dir="rtl">🤖 עולם תכנות · ${c.world.levels?.length || 0} שלבים${(c.world.levels || []).some(l => !codeSolvable(l)) ? ' · <b style="color:#ef4444">⚠️ יש שלב שלא פתיר</b>' : ' · ✅ כל השלבים פתירים'}</div>` : c.type === 'world' ? `<div class="u" dir="rtl">${esc(c.world?.icon || '✨')} ${c.world?.items?.length || 0} תחנות · ${c.world?.quiz?.length || 0} שאלות · ${esc(WSTYLES[c.world?.style]?.name || '')}</div>` : `<div class="u">${esc(c.url)}</div>`}
-        <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>${shareable(c) ? `<button class="btn sm" data-share="${c.id}" title="קישור לשליחה בוואטסאפ, עם שם העולם, תקציר ותמונה">🔗 שיתוף</button>` : ''}
+        <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>${shareable(c) ? `<a class="btn sm wa" href="${esc(shareWaHref(c))}" target="_blank" rel="noopener" title="שיתוף העולם בוואטסאפ, עם שם העולם, תקציר ותמונה" aria-label="שיתוף בוואטסאפ" style="padding:4px 10px">${WA_ICON.replace('#fff', '#063b1c')}</a><button class="btn sm" data-share="${c.id}" title="העתקת הקישור לעולם, עם שם העולם, תקציר ותמונה">🔗 קישור</button>` : ''}
         ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="תמונת שער ב-AI שמתאימה לשיעור">🎨 ${c.thumbnail ? 'תמונת שער' : 'צור תמונת שער'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
   const auditButton=document.createElement('button');auditButton.className='btn';auditButton.textContent='בדיקת כל העולמות';m.querySelector('.bar')?.append(auditButton);auditButton.onclick=()=>showWorldAudit(list);
