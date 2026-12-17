@@ -5189,6 +5189,22 @@ function registerWorldMove(){
     else { g.fillStyle = '#a7a7a7'; g.fillRect(0, 0, 512, 256); for (let i = 0; i < 45; i++) { const x = R() * 512, y = R() * 256, r = 3 + R() * 16; blob(x, y, r, r, '#8a8a8a'); blob(x - r * .25, y - r * .25, r * .55, r * .55, '#bdbdbd'); } }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
   }
+  // 18.12 (ברוך: "כשאני לוחץ על הרדיו, אני רוצה לשמוע רדיו... כיבוי והדלקה"): לחיצה על רדיו בלובי מנגנת מוזיקה (שיר אחר בכל הדלקה), ולחיצה נוספת מכבה.
+  // משתמשים בערוץ המוזיקה הרגיל, ולכן כשנכנסים לעולם הרדיו נעצר לבד (חוק "עולם חדש עוצר את כל השמע של הקודם")
+  window.RK_RADIO = [['space', 'חלל'], ['story', 'סיפור'], ['jungle', 'ג׳ונגל'], ['ocean', 'ים'], ['workshop', 'סדנה'], ['ancient', 'עתיק'], ['arctic', 'קרח'], ['forest', 'יער']];
+  window.rkRadioToggle = function(el){
+    const on = RKX.mus && RKX.__radio && RKX.musTheme === RKX.__radio;
+    let label;
+    if (on) { try { RKX.stopMusic(); } catch {} RKX.__radio = ''; label = '📻 הרדיו כבוי'; try { RKX.fx('select'); } catch {} }
+    else { const i = (window.__rkRadioI = ((window.__rkRadioI ?? -1) + 1) % RK_RADIO.length), [k, n] = RK_RADIO[i];
+      try { RKX.init(); RKX.music = true; RKX.__radio = k; RKX.playMusic(k); } catch {} label = '📻 מנגן: ' + n + '|לחיצה נוספת מכבה'; }
+    if (!el) return; el.querySelector?.('.rk-radio-tip')?.remove();
+    const b = document.createElement('a-entity'); b.className = 'rk-radio-tip';
+    b.setAttribute('position', el.dataset.radio ? '0 2.6 .45' : '0 .32 0'); b.setAttribute('rk-face', ''); b.setAttribute('rk-ontop', '52');
+    b.setAttribute('he-text', {value: '*' + label, width: el.dataset.radio ? 1.3 : .5, height: el.dataset.radio ? .36 : .14, size: 60, bg: 'rgba(10,25,50,.92)', border: '#ffe14d'});
+    el.append(b); setTimeout(() => b.remove(), 3000);
+  };
+  if (!AFRAME.components['rk-radio']) AFRAME.registerComponent('rk-radio', {init(){ this.el.classList.add('clickable'); this.el.addEventListener('click', () => rkRadioToggle(this.el)); }});
   AFRAME.registerComponent('rk-planet', {schema: {type: 'string', default: 'earth'},
     init(){ this.spin = (0.12 + (this.data.length % 4) * 0.05) * (this.data === 'moon' ? 0.5 : 1); },
     tick(t, dt){ const m = this.el.getObject3D('mesh'); if (!m) return;
@@ -8384,8 +8400,11 @@ async function startDevice(){
   const SUBJ = {'מתמטיקה': ['🔢', '#f97316'], 'מדע': ['🔬', '#22c55e'], 'מדע וטכנולוגיה': ['🔬', '#22c55e'], 'גאוגרפיה ומולדת': ['🌍', '#0ea5e9'],
     'היסטוריה': ['🏛️', '#a16207'], 'תנ"ך ומורשת': ['📜', '#d97706'], 'אמנות': ['🎨', '#ec4899'], 'מוזיקה': ['🎵', '#8b5cf6'], 'אנגלית': ['🔤', '#3b82f6'],
     'עברית ולשון': ['✍️', '#14b8a6'], 'ספרות': ['📚', '#6366f1'], 'רובוטיקה': ['🤖', '#ff7a1a'], 'רובוטיקה ותכנות': ['🤖', '#ff7a1a'], 'סיורים': ['🧭', '#10b981'], 'זהירות בדרכים': ['🚦', '#22c55e'], 'סרטונים': ['🎬', '#ef4444'], 'וידאו': ['🎬', '#ef4444'], 'כללי': ['✨', '#64748b']};
-  const subjOf = c => c.category || c.world?.subjects?.[0] || 'כללי', sIc = k => (SUBJ[k] || ['✨'])[0], sCol = k => (SUBJ[k] || [, '#64748b'])[1];
-  const subjectsOf = c => [...new Set([c.category, ...(c.world?.subjects || []), subjOf(c)].filter(Boolean))];
+  // 18.12 (ברוך: "כשאני לוחץ על מקצועות... זה מעורבב"): שם מקצוע אחיד. "מתמטיקה · ג׳–ד׳" או "מדעים" הופכים ל"מתמטיקה" ו"מדע", כדי שברשימת המקצועות יופיעו רק מקצועות ולא שמות שנראים כמו עולמות
+  const SUBJ_ALIAS = {'מדעים': 'מדע', 'מדע וטכנולוגיה': 'מדע', 'רובוטיקה ותכנות': 'רובוטיקה', 'תכנות': 'רובוטיקה', 'עברית': 'עברית ולשון', 'לשון': 'עברית ולשון', 'גאוגרפיה': 'גאוגרפיה ומולדת', 'גיאוגרפיה': 'גאוגרפיה ומולדת', 'מולדת': 'גאוגרפיה ומולדת', 'מוסיקה': 'מוזיקה', 'אומנות': 'אמנות', 'חשבון': 'מתמטיקה', 'וידאו': 'סרטונים'};
+  const subjCanon = k => { const t = String(k || '').split(/[·|•]/)[0].replace(/\s+/g, ' ').trim(); return SUBJ_ALIAS[t] || t; };
+  const subjOf = c => subjCanon(c.category || c.world?.subjects?.[0]) || 'כללי', sIc = k => (SUBJ[k] || ['✨'])[0], sCol = k => (SUBJ[k] || [, '#64748b'])[1];
+  const subjectsOf = c => [...new Set([c.category, ...(c.world?.subjects || []), subjOf(c)].map(subjCanon).filter(Boolean))];
   const imgOf = cardImg;
   // דף הפתיחה של תצוגת המורה: תמונה, מקצוע, כיתות וזמן, כותרת המשנה, התחנות, וכניסה לעולם או ללובי
   // עולמות מובנים בקוד בלי items: התחנות ו"איך משחקים" לדף תצוגת המורה (תבנית העולם)
@@ -8425,6 +8444,9 @@ async function startDevice(){
     const pick=n=>{used.add(n);return n};
     if(mode==='grades')return pick(campusProps.find(n=>!used.has(n))||campusProps[index%campusProps.length]);
     const match=text=>campusThemes.filter(([pattern])=>pattern.test(text||'')).map(t=>t[1]);
+    // 18.12 (ברוך: "רובוטיקה, מראים לו תרמיל. מה הקשר? מתמטיקה... לא מבינים שזה שעון"): במקצועות מציגים רק דגם שמתאים בבירור לשם המקצוע,
+    // גם אם הוא כבר מופיע. בלי דגם מתאים (למשל מתמטיקה) מוצג סמל המקצוע עצמו בגדול (null), ולא חפץ אקראי
+    if(mode==='subjects'){if(/מתמטיקה|חשבון|הנדסה|גאומטריה/.test(title||''))return null;const t=match(title);return t.length?pick(t.find(n=>!used.has(n))||t[0]):null}
     const cands=[...match(title)];
     for(const c of items)for(const item of c.world?.items||[]){
       const name=String(item.model||'').split(':')[0];
@@ -8433,6 +8455,26 @@ async function startDevice(){
     if(mode==='worlds'||mode==='recent')cands.push(...match(subjOf(items[0])));
     cands.push(campusProps[index%campusProps.length],...campusProps,...Object.keys(WGLB));
     return pick(cands.find(n=>n&&!used.has(n))||cands[0]);
+  }
+  // 18.12 (ברוך: "הדגמים לא קשורים... מעבדת השברים מראה רחפן, ציר המספרים מראה מפתח"): הדגם בלובי חייב להראות את הנושא עצמו.
+  // עולם: דגם של תחנה מתוך העולם (עוגת שברים, קוביית מספר...). מקצוע: דגם קבוע שמתאים בבירור. כיתה: רק האות. בלי התאמה ברורה: הסמל של העולם בגדול
+  const SUBJ_MODEL=[[/מתמטיקה|חשבון|הנדסה|גאומטריה/,'fraction:3/4'],[/רובוט|תכנות/,'robot'],[/זהירות בדרכים|דרכים|תחבורה/,'glb:cars'],[/היסטוריה|ארמון/,'castle'],
+    [/תנ.ך|מורשת|יהדות/,'scroll'],[/אנגלית|english/i,'letter:ABC'],[/עברית|לשון/,'letter:אבג'],[/ספרות|סיפור/,'book'],[/אמנות|אומנות|ציור|צבעים/,'palette'],
+    [/מוזיקה|מוסיקה|צלילים|כלי הנגינה/,'glb:radio'],[/גאוגרפיה|גיאוגרפיה|מולדת|יבשות/,'globe'],[/חלל|אסטרונומיה|שמי הלילה|כוכבי הלכת/,'rocket'],
+    [/גוף האדם|בריאות|מחזור הדם/,'heart'],[/כימיה|צבירה/,'flask'],[/מדע/,'microscope'],[/סיור/,'compass'],[/ספורט|חינוך גופני/,'soccer'],[/טבע|צמח|סביבה/,'tree'],[/דינוזאור/,'glb:trex']];
+  function lobbyModel(mode,title,items,used){
+    const html=m=>{const [n,...r]=m.split(':');used.add(m);
+      return n==='glb'?`<a-entity rk-glb="src:assets/models/${r[0]}.glb;fit:m;size:.8;fb:star"></a-entity>`:`<a-entity scale=".78 .78 .78">${wModelHtml({model:m},WSTYLES.lab)}</a-entity>`};
+    if(mode==='grades')return null;
+    const byText=t=>SUBJ_MODEL.find(([p])=>p.test(t||''))?.[1];
+    if(mode==='subjects'){const m=byText(title);return m?html(m):null}
+    const c=items[0];if(!c)return null;
+    if(c.url==='builtin:bee787')return html('glb:flower');
+    const its=(c.world?.items||[]).filter(it=>{const n=String(it.model||'').split(':')[0];return n&&n!=='mini'&&(WMODELS[n]||WGLB[n])});
+    if(its.length){const it=its.find(x=>!used.has(x.model))||its[0];used.add(it.model);
+      return `<a-entity scale=".78 .78 .78">${wModelHtml(it,WSTYLES[c.world.style]||WSTYLES.lab)}</a-entity>`}
+    const m=byText(title)||campusThemes.slice(0,23).find(([p])=>p.test(title||''))?.[1]&&('glb:'+campusThemes.slice(0,23).find(([p])=>p.test(title||''))[1]);
+    return m?html(m):null;
   }
   // 17.12 "הידעת?" לדגמים בלובי: העובדה המפתיעה (fun) של התחנות בעולם, או העובדה הראשונה שלהן. לדבורה: עובדות קבועות
   const BEE_FACTS=['דבורת דבש מבקרת בעשרות פרחים בכל יציאה מהכוורת, ומעבירה אבקה מפרח לפרח.',
@@ -8977,7 +9019,7 @@ async function startDevice(){
         // 18.12 (בקשת ברוך): שולחן שלישי, משחק השחלה (3 עמודים בגבהים שונים ו־6 טבעות בגדלים שונים), ומחבט עם כדור
         const table3=`<a-entity position="0 0 -1.35" rk-toybox><a-box rk-surface width="1.25" height=".72" depth=".42" position="0 .36 0" color="#1e3a5f"></a-box>
           <a-box width="1.27" height=".012" depth=".44" position="0 .72 0" material="shader:flat;color:#ffe14d"></a-box><a-cylinder rk-peg radius=".014" height="0.14" position="-0.42 0.790 -.08" color="#f59e0b"></a-cylinder><a-cylinder radius=".045" height=".012" position="-0.42 .726 -.08" color="#f59e0b"></a-cylinder><a-cylinder rk-peg radius=".014" height="0.2" position="-0.2 0.820 -.08" color="#22c55e"></a-cylinder><a-cylinder radius=".045" height=".012" position="-0.2 .726 -.08" color="#22c55e"></a-cylinder><a-cylinder rk-peg radius=".014" height="0.26" position="0.02 0.850 -.08" color="#3b82f6"></a-cylinder><a-cylinder radius=".045" height=".012" position="0.02 .726 -.08" color="#3b82f6"></a-cylinder><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.045" radius-tubular=".013" rotation="90 0 0" position="-0.52 .735 0.11" color="#ef4444"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.055" radius-tubular=".013" rotation="90 0 0" position="-0.4 .735 0.13" color="#f97316"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.04" radius-tubular=".013" rotation="90 0 0" position="-0.27 .735 0.11" color="#eab308"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.06" radius-tubular=".013" rotation="90 0 0" position="-0.15 .735 0.13" color="#a855f7"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.05" radius-tubular=".013" rotation="90 0 0" position="-0.03 .735 0.11" color="#ec4899"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.045" radius-tubular=".013" rotation="90 0 0" position="0.08 .735 0.13" color="#14b8a6"></a-torus><a-entity rk-grab="home:30;stay:true;bat:true" position=".33 .74 .02" rotation="-90 0 0"><a-cylinder radius=".014" height=".16" position="0 -.06 0" color="#7c4a1e"></a-cylinder><a-box width=".13" height=".15" depth=".02" position="0 .09 0" color="#dc2626"></a-box></a-entity><a-sphere rk-grab="home:8;ball:true" radius=".035" position=".5 .76 -.1" color="#d9f99d"></a-sphere></a-entity>`;
-        return lobbyEnv0()+table3+table(.95,`<a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.16 .86 .05" color="#ffc53d"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position=".02 .86 .14" color="#22c55e"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.02 .86 -.16" color="#a78bfa"></a-box><a-sphere rk-grab="home:25;stay:true" radius=".06" position=".16 .87 .04" color="#ff5a8a"></a-sphere><a-cylinder rk-grab="home:25;stay:true" radius=".045" height=".13" position=".14 .88 -.12" color="#38bdf8"></a-cylinder>`)+table(-.95,`<a-box rk-grab="home:25;stay:true" rk-surface width=".12" height=".12" depth=".12" position=".14 .87 .06" color="#f97316"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".08" height=".08" depth=".08" position=".16 .85 -.13" color="#facc15"></a-box><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".05" height=".14" position="-.14 .88 .08" color="#38bdf8"></a-cylinder><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".035" height=".2" position="-.05 .91 -.15" color="#f472b6"></a-cylinder><a-torus rk-grab="home:25;stay:true" radius=".06" radius-tubular=".016" rotation="90 0 0" position="-.16 .83 -.1" color="#4ade80"></a-torus><a-sphere rk-grab="home:25;stay:true" radius=".05" position=".0 .86 .17" color="#60a5fa"></a-sphere>`)}
+        return lobbyEnv0()+table3+table(.95,`<a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.16 .86 .05" color="#ffc53d"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position=".02 .86 .14" color="#22c55e"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.02 .86 -.16" color="#a78bfa"></a-box><a-sphere rk-grab="home:25;stay:true" radius=".06" position=".16 .87 .04" color="#ff5a8a"></a-sphere><a-cylinder rk-grab="home:25;stay:true" radius=".045" height=".13" position=".14 .88 -.12" color="#38bdf8"></a-cylinder>`)+table(-.95,`<a-entity rk-radio position="-.02 .8 .02"><a-entity rk-glb="src:assets/models/radio.glb;fit:m;size:.16;fb:star"></a-entity><a-box width=".2" height=".16" depth=".14" position="0 .08 0" material="transparent:true;opacity:0;depthWrite:false"></a-box></a-entity><a-box rk-grab="home:25;stay:true" rk-surface width=".12" height=".12" depth=".12" position=".14 .87 .06" color="#f97316"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".08" height=".08" depth=".08" position=".16 .85 -.13" color="#facc15"></a-box><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".05" height=".14" position="-.14 .88 .08" color="#38bdf8"></a-cylinder><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".035" height=".2" position="-.05 .91 -.15" color="#f472b6"></a-cylinder><a-torus rk-grab="home:25;stay:true" radius=".06" radius-tubular=".016" rotation="90 0 0" position="-.16 .83 -.1" color="#4ade80"></a-torus><a-sphere rk-grab="home:25;stay:true" radius=".05" position=".0 .86 .17" color="#60a5fa"></a-sphere>`)}
       function lobbyEnv0(){const L=LOBBY_STYLES[lobbyStyle()];
         if(L.garden)return gardenEnv();
         return `<a-sky color="${L.sky}"></a-sky>
@@ -9015,7 +9057,7 @@ async function startDevice(){
           pending=null;query='';grade=g;subject=k;mode=next;page=0;menu();
         }
         const rows=mode==='grades'?grades.map(g=>({
-          title:'כיתה '+g,icon:'🎓',items:all.filter(c=>inGradeOf(c,g)),action:()=>go('subjects',g)
+          title:'כיתה '+g,icon:String(g),items:all.filter(c=>inGradeOf(c,g)),action:()=>go('subjects',g)
         })):mode==='subjects'?subjects.map(k=>({
           title:k,icon:sIc(k),items:byGrade.filter(c=>subjectsOf(c).includes(k)),action:()=>go('worlds',grade,k)
         })):mode==='recent'?recent.map(c=>({
@@ -9023,7 +9065,7 @@ async function startDevice(){
         })):mode==='worlds'?worlds.map(c=>({
           title:c.title,icon:c.world?.icon||sIc(subjOf(c)),items:[c],action:()=>openWorld(c)
         })):[];
-        const capacity=12, pages=Math.max(1,Math.ceil(rows.length/capacity));
+        const capacity=7, pages=Math.max(1,Math.ceil(rows.length/capacity));
         page=Math.max(0,Math.min(page,pages-1));
         // Keep the environment mounted while paging through the catalogue.
         if(!state.gallery)set.innerHTML=lobbyEnv();
@@ -9068,12 +9110,13 @@ async function startDevice(){
           }));
         }else{
           // 18.12 (בקשת ברוך: "התפריט יותר מדי רחב"): התפריט שבחזית צר ומסודר יותר: 3 לשוניות באמצע ועמודה צרה בכל צד
-          const tab=(label,x,active,fn)=>sign(label,x,3.2,1.45,.37,fn,active?'#006d70':'#25375d');
-          if(grade&&mode==='subjects')tab('כל העולמות לכיתה',1.55,true,()=>go('worlds',grade));
-          else tab('לפי מקצוע',1.55,mode==='subjects',()=>go('subjects'));
-          tab('כל העולמות · '+all.length,0,mode==='worlds'&&!grade&&!subject,()=>go('worlds'));
-          if(grades.length)tab('לפי כיתה',-1.55,mode==='grades',()=>go('grades'));
-          sign('🔎 חיפוש',-2.95,2.68,1.1,.41,()=>{draft=query;go('keys')},'#006d70');
+          const tab=(label,x,active,fn)=>sign(label,x,3.2,1.4,.37,fn,active?'#006d70':'#25375d');
+          // 18.12 (ברוך: "מקצועות... אני מקבל את העולמות, זה מעורבב"): מדרג קבוע. "לפי מקצוע" מציג רק מקצועות, בחירת מקצוע מציגה את העולמות שלו,
+          // "כל העולמות" מציג את כל העולמות (של הכיתה שנבחרה, אם נבחרה), "לפי כיתה" מציג רק אותיות של כיתות
+          tab('לפי מקצוע',1.5,mode==='subjects',()=>go('subjects',grade));
+          tab(grade?'כל העולמות · כיתה '+grade:'כל העולמות · '+all.length,0,mode==='worlds'&&!subject&&!query,()=>go('worlds',grade));
+          if(grades.length)tab('לפי כיתה',-1.5,mode==='grades',()=>go('grades'));
+          sign('🔎 חיפוש',-2.9,2.68,1.1,.37,()=>{draft=query;go('keys')},'#006d70');
           // המשך מאיפה שעצרתי: עולם אחד נפתח ישר, כמה עולמות מוצגים כטבעת (האחרון מקדימה)
           // 18.12 (בקשת ברוך): הוסר השלט "▶ להמשיך" מהתפריט שבחזית. "להמשיך" נשאר בתפריט ☰
           // 17.12 (בקשת ברוך): הוסר השלט הקבוע "בעקבות הדבורה" מעל הדגמים. הכותרת למעלה מתחלפת לפי הכיתה, המקצוע או החיפוש שבוחרים,
@@ -9094,8 +9137,8 @@ async function startDevice(){
               const angle=slot>stations.length/2?slot-stations.length:slot;
               // 17.12 (בקשת ברוך): רק העולם שנבחר עומד מקדימה. כל השאר מפוזרים מסביב לחדר (מ-80 מעלות ועד מאחור),
               // כדי שלא יעמדו מתחת לתפריטים. מסתובבים אליהם או מעבירים ב-← →
-              const half=Math.max(1,Math.ceil((stations.length-1)/2)),spread=half>1?95/(half-1):0;
-              const degrees=slot===0?0:Math.sign(angle)*(80+(Math.abs(angle)-1)*spread);
+              // 18.12 (ברוך: "כל העולמות... מה הוא עושה?"): כל העולמות בעמוד עומדים מולכם בקשת (עד 7, 28 מעלות בין במה לבמה), ולא מאחור
+              const degrees=angle*28;
               pivot.object3D.rotation.y=THREE.MathUtils.degToRad(degrees);
             });
           }
@@ -9105,16 +9148,21 @@ async function startDevice(){
             const stand=document.createElement('a-entity');
             stand.setAttribute('position','0 0 -4.3');
             pivot.append(stand);
-            const model=items[0]?.url==='builtin:bee787'?'flower':campusModel(mode==='recent'?'worlds':mode,title,items,i,usedModels);
-            const tilt=['book','scroll','key'].includes(model)?55:0;
+            const modelHtml=lobbyModel(mode==='recent'?'worlds':mode,title,items,usedModels), tilt=0;
+            if(/glb:radio/.test(modelHtml||'')||/radio\.glb/.test(modelHtml||''))stand.dataset.radio='1';
             const glow=['#45e5da','#ae99ff','#ffb24d','#70caff','#ff92c2','#a3e771'][i%6];
             stand.innerHTML=`
-              <a-cylinder radius=".81" height=".19" position="0 1.31 0" color="#253457"></a-cylinder>
-              <a-torus radius=".79" radius-tubular=".025" rotation="90 0 0" position="0 1.4 0" material="shader:flat;color:${glow}"></a-torus>
-              <a-torus radius=".8" radius-tubular=".018" position="0 1.97 -.62" material="shader:flat;color:${glow}"></a-torus>
+              <a-cylinder radius=".34" height=".03" position="0 .015 0" color="#1a2747"></a-cylinder>
+              <a-cylinder radius=".07" height="1.2" position="0 .62 0" color="#31456f"></a-cylinder>
+              <a-cone radius-bottom=".07" radius-top=".3" height=".22" position="0 1.12 0" color="#31456f"></a-cone>
+              <a-cylinder radius=".62" height=".14" position="0 1.31 0" color="#253457"></a-cylinder>
+              <a-torus radius=".61" radius-tubular=".02" rotation="90 0 0" position="0 1.38 0" material="shader:flat;color:${glow}"></a-torus>
+              <a-torus radius=".62" radius-tubular=".014" position="0 1.97 -.5" material="shader:flat;color:${glow}"></a-torus>
               <a-entity class="fxm" position="0 ${tilt?1.83:1.42} 0" rotation="${tilt} -22 0">
-                <a-entity rk-glb="src:assets/models/${model}.glb;fit:m;size:.86;fb:star"></a-entity>
+                ${modelHtml?modelHtml:`<a-entity position="0 .45 0" he-text="value:${String(icon||'⭐').replace(/[;:"<>]/g,'')}; width:.8; height:.8; size:420; bg:none"><a-entity position="0 0 -.01" rotation="0 180 0" he-text="value:${String(icon||'⭐').replace(/[;:"<>]/g,'')}; width:.8; height:.8; size:420; bg:none"></a-entity></a-entity>`}
               </a-entity>`;
+            // 18.12 (בקשת ברוך: "רגל יפה לכל העיגולים... שכל עיגול יהיה בנפרד"): כל במה קטנה יותר (קוטר 1.24), עומדת על רגל עם בסיס,
+            // ובעמוד יש עד 9 עולמות, כך שיש מרווח בין הבמות
             // The full silhouette is selectable even before the GLB has finished loading.
             const hit=document.createElement('a-box');
             hit.setAttribute('width',1.66);hit.setAttribute('height',1.48);hit.setAttribute('depth',1.35);
@@ -9132,6 +9180,7 @@ async function startDevice(){
               if(!hit.isConnected||campus!==state||stand.dataset.dragged)return;
               const m=stand.querySelector('.fxm');if(!m)return;
               m.setAttribute('animation__spin',`property:rotation;to:${tilt} ${(m.object3D.rotation.y*180/Math.PI|0)+338} 0;dur:900;easing:easeOutCubic`);
+              if(stand.dataset.radio){rkRadioToggle(stand);return}
               try{RKX.fx('boing')}catch{}
               // 17.12 (בקשת ברוך): לחיצה על הדגם משמיעה "הידעת?" מתוך העולם עצמו (העובדה המפתיעה של תחנה), ומציגה אותה בבועה מעל הדגם.
               // כל לחיצה עוברת לעובדה הבאה (עד 4 לעולם, כדי לא להקליט הרבה משפטים חדשים)
@@ -9149,7 +9198,8 @@ async function startDevice(){
             tile.addEventListener('click',()=>{if(tile.isConnected&&campus===state&&!stand.dataset.dragged)action()});
             tile.addEventListener('mouseenter',()=>stand.object3D.scale.setScalar(1.035));
             tile.addEventListener('mouseleave',()=>stand.object3D.scale.setScalar(1));
-            const cover=items.find(imgOf)||items[0];
+            // 18.12 (ברוך: התמונות למטה לא מתאימות למקצוע): בכרטיס של מקצוע או כיתה מוצג סמל המקצוע בגדול, ולא תמונה של עולם אקראי
+            const cover=(mode==='subjects'||mode==='grades')?{title:items[0]?.title||title,url:''}:items.find(imgOf)||items[0];
             const badge=mode==='recent'&&i===0?'נפתח לאחרונה':(mode==='worlds'||mode==='recent')&&cover.url===beeContent.url?'המובילים 787':(mode==='worlds'||mode==='recent')?(KIND[cover.type]||TYPES[cover.type]?.he||subjOf(cover)):items.length+(items.length===1?' עולם':' עולמות');
             drawCampusCard(tile,title,icon,badge,cover,i);
           });
@@ -9197,18 +9247,18 @@ async function startDevice(){
           }
         }
         // Side rails remain visible without covering the cards or paging controls.
-        if(history.length||page)sign('חזרה',2.95,3.72,1.1,.41,back,'#264978');
+        if(history.length||page)sign('חזרה',2.9,3.72,1.1,.37,back,'#264978');
         // מרכוז (17.12, בקשת ברוך: "אני אהיה בדיוק במרכז החדר"): מזיזים את הרוכב כך שהראש בדיוק במרכז הלובי ומול הכרטיסים
-        sign('מרכוז',2.95,3.2,1.1,.41,()=>{state.centerRig();menu()},'#224064');
+        sign('מרכוז',2.9,3.2,1.1,.37,()=>{state.centerRig();menu()},'#224064');
         // 17.12: גרסה חדשה עלתה בזמן שהמשקפת בתוך הלובי ב-VR. לחיצה טוענת אותה (ואז נכנסים שוב ל-VR)
         if(window.__rkNewVer&&window.__rkNewVer>APP_VERSION)sign('⬆ גרסה חדשה · לחצו לעדכון',0,4.25,2.9,.38,()=>reloadToVersion(window.__rkNewVer),'#b45309');
         if(!state.onNewVer){state.onNewVer=()=>{if(campus===state&&!P.current&&mode!=='keys')menu()};window.addEventListener('rk-new-version',state.onNewVer)}
-        if(ROOM_FLOW&&mode!=='room')sign('גבולות',-2.95,3.2,1.1,.41,()=>go('room'),'#224064');
+        if(ROOM_FLOW&&mode!=='room')sign('גבולות',-2.9,3.2,1.1,.37,()=>go('room'),'#224064');
         // מצב משחק: ישיבה, עמידה או הליכה בחדר. לחיצה עוברת למצב הבא
-        if(!ROOM_FLOW)sign(PLAY_MODES[rkPlayMode()],-2.95,3.2,1.1,.41,()=>{const k=Object.keys(PLAY_MODES),m=k[(k.indexOf(rkPlayMode())+1)%k.length];rkSetPlayMode(m);
+        if(!ROOM_FLOW)sign(PLAY_MODES[rkPlayMode()],-2.9,3.2,1.1,.37,()=>{const k=Object.keys(PLAY_MODES),m=k[(k.indexOf(rkPlayMode())+1)%k.length];rkSetPlayMode(m);
           // 17.12 (בקשת ברוך בבדיקה במשקפת: "לחצתי על מצב עמידה, הוא לא הקריא"): צליל קצר ואחריו שם המצב בקול (משפט קצר שנשמר בספרייה)
           try{RKX.fx('select')}catch{}menu();try{RKX.speak({seat:'מצב ישיבה',stand:'מצב עמידה',room:'מצב הליכה בחדר'}[m])}catch{}},'#224064');
-        sign('יציאה',-2.95,3.72,1.1,.41,goHome,'#872e50');
+        sign('יציאה',-2.9,3.72,1.1,.37,goHome,'#872e50');
         // מדריך מאויר לידיים (17.12, בקשת ברוך): לוח בצד ימין שלא מסתיר את הכרטיסים, עם יד מונפשת לכל שלב ו"הבא"/"הקודם" למורה.
         // נסגר ב-✖ (נשמר במשקפת) ונפתח שוב ב"📖 מדריך ידיים", בתפריט או בתפריט כף היד. בבדיקת הגבולות הוא נפתח בשלב הגבולות
         if(mode!=='keys'){
@@ -9221,7 +9271,7 @@ async function startDevice(){
             gd.addEventListener('rk-guide-step',e=>{state.guideStep=e.detail.step});
             gd.addEventListener('rk-guide-close',()=>{state.guideOpen=false;try{localStorage.setItem('rk_guide','off')}catch{}menu()});
             gallery.append(gd);
-          }else sign('📖 מדריך ידיים',2.95,2.68,1.1,.41,()=>state.openGuide(0),'#7a3db8');
+          }else sign('📖 מדריך ידיים',2.9,2.68,1.1,.37,()=>state.openGuide(0),'#7a3db8');
         }
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
         // Y בשלט השמאלי בלובי: חזרה להתחלה (המסך הראשון של הלובי, מול הכרטיסים). בעולם, clear() מוחק את זה
