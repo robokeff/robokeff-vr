@@ -9292,15 +9292,16 @@ async function startDevice(){
           if(pages>1){
             // 17.12 (בקשת ברוך: "לא למטה"): השורה עברה למעלה, מעל הדגמים ומתחת לכפתורי המקצועות
             // 18.12 (ברוך: "תפריטים עולים אחד על השני"): שורת הדפים באותה רשת של העמודות (y 2.68), רק בין העמודות, בלי שלט "עמוד x מתוך y" נפרד
-            if(page>0)sign('הקודם ›',1.2,ROW_Y,1.05,.34,()=>{page--;menu()},'#24467d',ROW_Z);
-            if(page+1<pages)sign('‹ הבא · '+(page+1)+'/'+pages,-1.2,ROW_Y,1.05,.34,()=>{page++;menu()},'#006d70',ROW_Z);
+            // 18.12 (ברוך: "הייתי משאיר באמצע ריק... לצד שמאל"): ☰, הבא והקודם בעמודה אחת משמאל לעולם שבאמצע, כדי שלא יסתירו את הדגם
+            if(page>0)sign('הקודם ›',-1.5,ROW_Y-.88,.95,.34,()=>{page--;menu()},'#24467d',ROW_Z);
+            if(page+1<pages)sign('‹ הבא · '+(page+1)+'/'+pages,-1.5,ROW_Y-.44,.95,.34,()=>{page++;menu()},'#006d70',ROW_Z);
           }
         }
         // תבנית העולם גם בלובי (17.12, בקשת ברוך): כפתור "☰ תפריט" כתום עם חזרה להתחלה, כמו בעולמות. Y בשלט עושה אותו דבר
         if(mode!=='room'){
           // מעבר בין שתי סביבות הלובי בלחיצה אחת, ליד כפתור התפריט (נשמר במשקפת)
           // 18.12: מעבר סביבת הלובי נמצא רק בתפריט ☰ (כדי שלא יעלה על העמודה הימנית)
-          sign(state.menuOpen?'✖ סגירה':'☰ תפריט',0,ROW_Y,1.05,.34,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#264978');
+          sign(state.menuOpen?'✖ סגירה':'☰ תפריט',-1.5,ROW_Y,.95,.34,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#264978',ROW_Z);
           if(state.menuOpen){
             const pick=fn=>()=>{state.menuOpen=false;try{RKX.fx('select')}catch{}fn()};
             const shade=document.createElement('a-plane');
