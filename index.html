@@ -7769,9 +7769,29 @@ async function startDevice(){
       }
       // סגנונות לובי (17.12, בקשת ברוך: "יש כאלה שאוהבים, יש כאלה שלא"): כהה (המקורי) ובהיר. הבחירה נשמרת במכשיר
       const LOBBY_STYLES={dark:{name:'🌙 לובי כהה',sky:'#101736',amb:1.3,ring:'#318ab4',floor:'',balls:['#8068ef','#1598bd','#ef8956'],torus:'#8eeaff'},
-        light:{name:'☀️ לובי בהיר',sky:'#bfe2ff',amb:1.75,ring:'#2f7fb8',floor:'#e8f2fb',balls:['#a78bfa','#38bdf8','#fb923c'],torus:'#ffffff'}};
+        // 17.12 (בקשת ברוך): סביבה שנייה מוארת ומעוצבת אחרת: גן פתוח עם שמיים, דשא, רחבה, עצים, שיחים, ערוגות ועננים
+        light:{name:'☀️ לובי גן מואר',garden:true}};
       const lobbyStyle=()=>{try{return LOBBY_STYLES[localStorage.getItem('rk_lobby_style')]?localStorage.getItem('rk_lobby_style'):'dark'}catch{return 'dark'}};
+      function gardenEnv(){
+        const ring=(n,r,f)=>Array.from({length:n},(_,i)=>f(i,i*2*Math.PI/n,r)).join('');
+        const at=(a,r,y=0)=>`${(Math.sin(a)*r).toFixed(2)} ${y} ${(-Math.cos(a)*r).toFixed(2)}`;
+        const trees=['tree','pine','birch'];
+        return `<a-sky color="#a8dcff" material="shader:flat"></a-sky>
+          <a-sphere position="20 24 -34" radius="3.2" material="shader:flat;color:#fff4b8"></a-sphere>
+          <a-sphere position="20 24 -34.4" radius="4.6" material="shader:flat;color:#fffbe0;transparent:true;opacity:.35"></a-sphere>
+          <a-light type="ambient" intensity="1.5"></a-light><a-light type="hemisphere" color="#ffffff" ground-color="#7cc46a" intensity=".7"></a-light>
+          <a-light type="directional" position="3 8 2" intensity="1.25"></a-light>
+          <a-circle radius="45" rotation="-90 0 0" position="0 -.01 0" material="shader:flat;color:#8fd16f"></a-circle>
+          <a-circle radius="6.4" rotation="-90 0 0" position="0 .001 0" material="shader:flat;color:#f4ecdc"></a-circle>
+          ${[1.9,4,6.4].map(r=>`<a-ring radius-inner="${r}" radius-outer="${r+.06}" rotation="-90 0 0" position="0 .003 0" material="shader:flat;color:#e0bf84"></a-ring>`).join('')}
+          <a-ring radius-inner="7.3" radius-outer="7.9" rotation="-90 0 0" position="0 .002 0" material="shader:flat;color:#eadfc6"></a-ring>
+          ${ring(16,8.8,(i,a,r)=>`<a-sphere position="${at(a,r,.12)}" radius=".26" material="color:${['#ff6f91','#ffd23f','#a78bfa','#ff9f43'][i%4]};roughness:.8"></a-sphere>`)}
+          ${ring(8,10.4,(i,a,r)=>`<a-entity position="${at(a+.2,r)}" rk-glb="src:assets/models/bush.glb;fit:m;size:1.3"></a-entity>`)}
+          ${ring(10,13.5,(i,a,r)=>`<a-entity position="${at(a,r+(i%2)*1.6)}" rotation="0 ${i*37} 0" rk-glb="src:assets/models/${trees[i%3]}.glb;fit:m;size:${(4+(i%3)*.7).toFixed(1)}"></a-entity>`)}
+          ${ring(6,30,(i,a,r)=>`<a-entity position="${at(a+.4,r,15+(i%3)*2)}">${[[0,0,0,2.2],[2.1,-.3,.4,1.6],[-2,-.4,.2,1.5],[.8,.8,-.3,1.4]].map(([x,y,z,rr])=>`<a-sphere position="${x} ${y} ${z}" radius="${rr}" material="shader:flat;color:#ffffff"></a-sphere>`).join('')}</a-entity>`)}`;
+      }
       function lobbyEnv(){const L=LOBBY_STYLES[lobbyStyle()];
+        if(L.garden)return gardenEnv();
         return `<a-sky color="${L.sky}"></a-sky>
           <a-light type="ambient" intensity="${L.amb}"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
           ${L.floor?`<a-circle radius="9" rotation="-90 0 0" position="0 .001 0" material="shader:flat;color:${L.floor}"></a-circle>`:''}
@@ -7782,7 +7802,8 @@ async function startDevice(){
         try{localStorage.setItem('rk_lobby_style',next)}catch{}
         [...set.children].forEach(c=>{if(c!==state.gallery)c.remove()});
         set.insertAdjacentHTML('afterbegin',lobbyEnv());
-        try{RKX.speak(next==='light'?'לובי בהיר':'לובי כהה')}catch{}
+        try{RKX.speak(next==='light'?'לובי גן מואר':'לובי כהה')}catch{}
+        if(campus===state&&!P.current)menu();
       }
       function menu(note=''){
         if(campus!==state)return;
@@ -7947,6 +7968,8 @@ async function startDevice(){
         }
         // תבנית העולם גם בלובי (17.12, בקשת ברוך): כפתור "☰ תפריט" כתום עם חזרה להתחלה, כמו בעולמות. Y בשלט עושה אותו דבר
         if(mode!=='room'){
+          // מעבר בין שתי סביבות הלובי בלחיצה אחת, ליד כפתור התפריט (נשמר במשקפת)
+          sign(LOBBY_STYLES[lobbyStyle()==='dark'?'light':'dark'].name,pages>1&&mode!=='keys'?2.75:1.1,.42,1.1,.3,switchLobbyStyle,'#3b5b8c',-2.6);
           sign(state.menuOpen?'✖ סגירת התפריט':'☰ תפריט',pages>1&&mode!=='keys'?1.65:0,.42,1,.3,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#c25a08',-2.6);
           if(state.menuOpen){
             const pick=fn=>()=>{state.menuOpen=false;try{RKX.fx('select')}catch{}fn()};
