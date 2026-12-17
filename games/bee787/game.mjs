@@ -39,8 +39,30 @@ export function play({root,sc,rig,el,voice,leave}){
     animal.setAttribute('position',{x,y:0,z})
     animal.setAttribute('rotation',{x:0,y:yaw,z:0})
     animal.setAttribute('rk-glb',{src:'assets/models/'+name+'.glb',fit:'h',size:h})
+    // 17.12 (בקשת ברוך): גם החיות מגיבות ללחיצה, קופצות עם צליל
+    animal.classList.add('clickable')
+    animal.addEventListener('click',()=>{if(intro)return;sfx('boing')
+      animal.setAttribute('animation__hop',{property:'position',from:{x,y:0,z},to:{x,y:.45,z},dir:'alternate',loop:2,dur:260,easing:'easeOutQuad'})})
   }
   controls.object3D.scale.set(.77,.77,1)
+  // ---------- 17.12 (בקשת ברוך): כל חפץ בעולם מגיב ללחיצה ----------
+  // הדבורה מחייכת ועושה סיבוב, הפרח נפתח ונסגר, מהכוורת יוצאות דבורים קטנות, החיות קופצות. כל אחד עם צליל משלו
+  function sfx(...k){k.forEach(n=>{try{voice.fx(n)}catch{}});try{voice.haptic?.('click')}catch{}}
+  let smileUntil=0,flipAt=0,bloom=null
+  const smile=new THREE.Mesh(new THREE.TorusGeometry(.11,.024,8,20,Math.PI),new THREE.MeshBasicMaterial({color:0x7a1430}))
+  smile.rotation.z=Math.PI;smile.position.set(0,-.02,.54);smile.visible=false;g.bee.add(smile)
+  function tapSpot(x,y,z,r,fn){const h=entity();h.setAttribute('geometry',{primitive:'sphere',radius:r})
+    h.setAttribute('material','opacity:0;transparent:true;depthWrite:false');h.object3D.position.set(x,y,z)
+    h.classList.add('clickable');h.addEventListener('click',()=>{if(!intro&&!study)fn()});return h}
+  const beeSpot=tapSpot(0,0,0,.2,()=>{smileUntil=performance.now()+2600;flipAt=performance.now();sfx('chime','buzz')})
+  tapSpot(config.flower[0],config.flower[1],config.flower[2],.28,()=>{
+    if(!bloom)bloom={at:performance.now(),base:g.flower.scale.x,set:g.flower.scale.x};sfx('pop','chime')})
+  tapSpot(-6,.9,2.1,.62,()=>{sfx('buzz')
+    for(let i=0;i<7;i++){const b=entity(),a=i/7*6.283,r=.9+Math.random()*.8
+      b.setAttribute('geometry',{primitive:'sphere',radius:.045});b.setAttribute('material','color:#ffc21a;emissive:#ff9d00;emissiveIntensity:.5')
+      b.object3D.position.set(-6,1.11,2.68)
+      b.setAttribute('animation',{property:'position',to:{x:-6+Math.cos(a)*r,y:1.4+Math.random()*1.2,z:2.68+Math.abs(Math.sin(a))*r},dur:1400,easing:'easeOutQuad'})
+      setTimeout(()=>b.remove(),1500)}})
   let phase,place,opts,answers,findings,trial,flight,animation,flagSide,reading,
     chosen,holding,installed,fanOn,fieldOn,reveal,muted=false,screen,windPrediction,seen,quizDone
   // ---------- Narration ----------
@@ -813,6 +835,12 @@ export function play({root,sc,rig,el,voice,leave}){
     g.wings.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.28+.52*Math.sin(now*beat)))
     talk+=((voice.level?.()||0)-talk)*Math.min(1,dt*18)
     g.mouth.scale.set(.15-.03*talk,.035+.17*talk,.05)
+    const smiling=now<smileUntil;smile.visible=smiling;g.mouth.visible=!smiling||talk>.15
+    beeSpot.object3D.position.copy(g.bee.position)
+    if(bloom){const u=Math.min(1,(now-bloom.at)/1300)
+      // אם הסיפור שינה את גודל הפרח בינתיים, עוצרים את האנימציה ומשאירים את הגודל החדש
+      if(Math.abs(g.flower.scale.x-bloom.set)>1e-4)bloom=null
+      else{bloom.set=bloom.base*(1+.42*Math.sin(Math.PI*u));g.flower.scale.setScalar(u<1?bloom.set:bloom.base);if(u===1)bloom=null}}
     if(intro){
       introFrame(now)
     }else if(flight!==null){
@@ -828,6 +856,7 @@ export function play({root,sc,rig,el,voice,leave}){
       g.bee.position.lerp(goal,1-Math.exp(-dt*3.4))
     }
     if(!intro)g.bee.lookAt(eye)
+    if(now-flipAt<900)g.bee.rotateY(Math.PI*2*Math.min(1,(now-flipAt)/900))
     g.bee.rotateZ(.065*Math.sin(t*2))
     g.bee.rotateX(.05*Math.sin(t*1.3))
 

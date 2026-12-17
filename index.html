@@ -3192,6 +3192,11 @@ const RKX = {
     if (kind === 'correct') { [523, 659, 784, 1047].forEach((f, i) => this.tone(f, t + i * 0.08, 0.35, {type: 'triangle', g: 0.2})); this.buzz(0.7, 90); setTimeout(() => this.buzz(0.9, 140), 180); }
     if (kind === 'wrong') { this.tone(330, t, 0.22, {type: 'square', g: 0.06, to: 250}); this.tone(247, t + 0.2, 0.3, {type: 'square', g: 0.06, to: 180}); this.buzz(0.6, 120); }
     if (kind === 'whoosh') this.noise(t, 0.9, {g: 0.12, f: 300, to: 3000, q: 0.8});
+    // 17.12 (בקשת ברוך): צלילי תגובה כשלוחצים על חפץ בעולם
+    if (kind === 'boing') { this.tone(240, t, 0.16, {to: 640, g: 0.17}); this.tone(640, t + 0.15, 0.24, {to: 300, g: 0.13}); }
+    if (kind === 'chime') [1047, 1319, 1568].forEach((f, i) => this.tone(f, t + i * 0.07, 0.55, {type: 'triangle', g: 0.11}));
+    if (kind === 'pop') { this.tone(950, t, 0.09, {to: 280, g: 0.2}); this.noise(t, 0.07, {g: 0.07, f: 2200, q: 1}); }
+    if (kind === 'buzz') { this.tone(218, t, 0.7, {type: 'sawtooth', g: 0.035, to: 236}); this.tone(224, t + 0.05, 0.65, {type: 'sawtooth', g: 0.03, to: 210}); }
     if (kind === 'boom') { this.tone(90, t, 1.2, {to: 40, g: 0.45, att: 0.005}); this.noise(t, 0.6, {g: 0.1, f: 200, q: 0.5}); }
     if (kind === 'win') { [523, 659, 784].forEach((f, i) => this.tone(f, t + i * 0.14, 0.3, {type: 'triangle', g: 0.2}));
       [523, 659, 784, 1047].forEach(f => this.tone(f, t + 0.45, 1.6, {type: 'triangle', g: 0.12, att: 0.03})); this.buzz(0.8, 200); }
@@ -4557,10 +4562,12 @@ function registerWorldMove(){
   // משטח (שולחן, מדף): חפץ שנופל עליו נעצר עליו ולא נופל לרצפה (17.12, לתבניות הפעילות)
   window.__rkSurf = window.__rkSurf || new Set();
   if (!AFRAME.components?.['rk-surface']) AFRAME.registerComponent('rk-surface', {init(){ window.__rkSurf.add(this.el); this.b = new THREE.Box3(); }, remove(){ window.__rkSurf.delete(this.el); }});
-  const rkSurfTop = (p, y0) => { let top = -Infinity; for (const e of window.__rkSurf) { const c = e.components?.['rk-surface']; if (!c || !e.object3D) continue; c.b.setFromObject(e.object3D);
-    if (p.x > c.b.min.x && p.x < c.b.max.x && p.z > c.b.min.z && p.z < c.b.max.z && c.b.max.y <= y0 + 0.03 && c.b.max.y > top) top = c.b.max.y; } return top; };
+  const rkSurfTop = (p, y0, self) => { let top = -Infinity; for (const e of window.__rkSurf) { const c = e.components?.['rk-surface']; if (!c || !e.object3D || e === self || e.components['rk-grab']?.holder) continue; c.b.setFromObject(e.object3D);
+    if (p.x > c.b.min.x && p.x < c.b.max.x && p.z > c.b.min.z && p.z < c.b.max.z && c.b.max.y <= y0 + 0.07 && c.b.max.y > top) top = c.b.max.y; } return top; };
+  if (!AFRAME.components?.['rk-toybox']) AFRAME.registerComponent('rk-toybox', {init(){ this.el.addEventListener('rk-grab', e => setTimeout(() => this.el.querySelectorAll('[rk-grab]').forEach(t => { const c = t.components['rk-grab'];
+    if (t !== e.target && c && !c.holder && !c.vel) c.vel = new THREE.Vector3(); }), 60)); }});
   AFRAME.registerComponent('rk-grab', {
-    schema: {home: {default: 0}, floor: {default: 0}, throw: {default: true}},
+    schema: {home: {default: 0}, floor: {default: 0}, throw: {default: true}, stay: {default: false}},
     init(){ window.__rkGrab.add(this.el); this.vel = null; this.hist = []; this.P = new THREE.Vector3(); this.el.classList.add('rk-grabbable'); },
     remove(){ window.__rkGrab.delete(this.el); },
     // הדגשה כשהיד קרובה: החפץ גדל קצת ומאיר
@@ -4574,15 +4581,19 @@ function registerWorldMove(){
     drop(){ if (!this.holder) return; const o = this.el.object3D; (this.parent || this.el.sceneEl.object3D).attach(o); this.holder = null;
       // מהירות הזריקה: מהתנועה בעשירית השנייה האחרונה
       const h = this.hist, v = new THREE.Vector3(); if (this.data.throw && h.length > 1) { const a = h[0], b = h[h.length - 1], dt = (b.t - a.t) / 1000; if (dt > 0.01) v.subVectors(b.p, a.p).divideScalar(dt); }
-      if (v.length() > 7) v.setLength(7); this.vel = v; this.el.emit('rk-drop', {hand: this.who, vel: v.clone()}); try { RKX.buzz(0.25, 30, this.who); } catch {} this.who = null; },
+      if (v.length() > 7) v.setLength(7); this.vel = v; this.half = null; this.el.emit('rk-drop', {hand: this.who, vel: v.clone()}); try { RKX.buzz(0.25, 30, this.who); } catch {} this.who = null; },
     tick(t, dt){ const o = this.el.object3D;
       if (this.holder) { o.getWorldPosition(this.P); this.hist.push({p: this.P.clone(), t: performance.now()}); while (this.hist.length > 2 && performance.now() - this.hist[0].t > 100) this.hist.shift(); return; }
       if (!this.vel) return; const d = Math.min(0.05, (dt || 16) / 1000), par = o.parent; if (!par) return;
       // נופל בכוח המשיכה (בעולם), קופץ קצת מהרצפה ונעצר
       o.getWorldPosition(this.P); const y0 = this.P.y; this.vel.y -= 9.8 * d; this.P.addScaledVector(this.vel, d);
-      const fl = Math.max(this.data.floor, window.__rkSurf.size ? rkSurfTop(this.P, y0) : -Infinity) + 0.05; let rest = false;
+      // 17.12: נעצר כשהתחתית שלו נוגעת במשטח (לפי חצי הגובה שלו), כדי שגליל גבוה לא ישקע בשולחן
+      if (this.half == null) { const bb = new THREE.Box3().setFromObject(o); this.half = bb.isEmpty() ? 0.05 : Math.min(0.3, Math.max(0.02, (bb.max.y - bb.min.y) / 2 * 0.98)); }
+      const fl = Math.max(this.data.floor, window.__rkSurf.size ? rkSurfTop(this.P, y0, this.el) : -Infinity) + this.half; let rest = false;
       if (this.P.y < fl) { this.P.y = fl; if (Math.abs(this.vel.y) < 0.6) { this.vel.y = 0; this.vel.x *= 0.85; this.vel.z *= 0.85; if (Math.hypot(this.vel.x, this.vel.z) < 0.05) rest = true; } else { this.vel.y *= -0.35; this.vel.x *= 0.7; this.vel.z *= 0.7; } }
       o.position.copy(par.worldToLocal(this.P.clone())); if (this.P.lengthSq() > 900) rest = true;
+      // stay: חפץ שהונח על שולחן (משטח) נשאר עליו ולא חוזר למקום (17.12, צעצועי הלובי)
+      if (rest && this.data.stay && fl > this.data.floor + this.half + 0.01 && this.P.lengthSq() <= 900) { this.vel = null; return; }
       if (rest) { this.vel = null; if (this.data.home > 0 || this.P.lengthSq() > 900) this.homeT = setTimeout(() => this.goHome(), this.P.lengthSq() > 900 ? 0 : this.data.home * 1000); } },
     goHome(){ const h = this.home0; if (!h || this.holder) return; h.parent.attach(this.el.object3D); this.el.object3D.position.copy(h.p); this.el.object3D.quaternion.copy(h.q); }
   });
@@ -4728,7 +4739,9 @@ function registerWorldMove(){
         <a-entity data-k="L" rk-ontop="56" position="-0.125 0 0" he-text="value:*↺; width:0.05; height:0.05; size:80; bg:rgba(25,81,111,0.96); border:#ffe197"></a-entity>
         <a-entity data-k="R" rk-ontop="56" position="0.125 0 0" he-text="value:*↻; width:0.05; height:0.05; size:80; bg:rgba(25,81,111,0.96); border:#ffe197"></a-entity>
         <a-entity class="rk-vlabel" rk-ontop="56" position="0 0.105 0" he-text="value:🕹 צובטים את הכדור ומזיזים; width:0.3; height:0.036; size:60; bg:rgba(0,0,0,0.55); color:#fff"></a-entity>
-        <a-entity class="rk-vmove" data-k="move" rk-ontop="56" position="0 -0.1 0" he-text="value:*✋ להזזת הג׳ויסטיק; width:0.2; height:0.04; size:60; bg:rgba(122,61,184,0.95); border:#ffe197"></a-entity>`;
+        <a-entity class="rk-vmove" data-k="move" rk-ontop="56" position="0 -0.11 0" he-text="value:*✋ להזזת הג׳ויסטיק; width:0.24; height:0.05; size:60; bg:rgba(122,61,184,0.95); border:#ffe197"></a-entity>`;
+      // 17.12 (בקשת ברוך: "שיהיה נוח ללחוץ"): הג'ויסטיק והכפתורים שלו גדולים פי 1.35
+      g.object3D.scale.setScalar(1.35);
       this.el.append(g); g.object3D.visible = false; this.knob = g.querySelector('.rk-vknob');
       this.knob.addEventListener('mousedown', e => { const c = e.detail?.cursorEl; if (c && g.object3D.visible) { this.dragging = {cursor: c, t0: performance.now(), max: 0}; this.fx(); } });
       g.querySelectorAll('[data-k=L],[data-k=R]').forEach(b => b.addEventListener('click', () => this.turn(b.dataset.k)));
@@ -4748,8 +4761,8 @@ function registerWorldMove(){
     moveEnd(){ this.moving = null; const cam = this.el.sceneEl.camera?.el?.object3D, o = this.stick.object3D; if (!cam) return;
       const yaw = this.stickYaw ?? new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y, dx = o.position.x - cam.position.x, dz = o.position.z - cam.position.z;
       const off = {x: dx * Math.cos(-yaw) + dz * Math.sin(-yaw), y: o.position.y - cam.position.y, z: -dx * Math.sin(-yaw) + dz * Math.cos(-yaw)};
-      try { localStorage.setItem('rk_stick_pos', JSON.stringify(off)); } catch {} try { RKX.buzz(0.3, 30); } catch {} },
-    stickOff(){ try { const o = JSON.parse(localStorage.getItem('rk_stick_pos') || 'null'); if (o && [o.x, o.y, o.z].every(Number.isFinite) && Math.hypot(o.x, o.z) < 1.2 && Math.abs(o.y) < 1.2) return o; } catch {} return {x: 0, y: -0.42, z: -0.4}; },
+      try { localStorage.setItem('rk_stick_pos2', JSON.stringify(off)); } catch {} try { RKX.buzz(0.3, 30); } catch {} },
+    stickOff(){ try { const o = JSON.parse(localStorage.getItem('rk_stick_pos2') || 'null'); if (o && [o.x, o.y, o.z].every(Number.isFinite) && Math.hypot(o.x, o.z) < 1.2 && Math.abs(o.y) < 1.2) return o; } catch {} return {x: 0.05, y: -0.4, z: -0.58}; },
     turn(k){ const mv = this.el.components['rk-move']; if (!mv || rkPlayMode() === 'room') return; mv.snap(k === 'L' ? 30 : -30); this.placeStick(); },
     placeStick(){
       const cam = this.el.sceneEl.camera?.el?.object3D, o = this.stick.object3D; if (!cam) return;
@@ -4767,8 +4780,9 @@ function registerWorldMove(){
       if (want !== g.object3D.visible) { if (want) this.placeStick(); else if (this.dragging) this.dragEnd(true); g.object3D.visible = want; this.clickable(g, want); }
       if (!want || !cam) { if (this.moving) this.moving = null; return; }
       if (this.moving) return this.moveTick();
-      // הראש הסתובב הרבה: הג'ויסטיק עובר שוב לפנים
-      if (!this.dragging) { const yaw = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y; let d = Math.abs(yaw - this.stickYaw) % (Math.PI * 2); if (d > Math.PI) d = Math.PI * 2 - d; if (d > 1.2 || Math.abs(cam.position.y - (this.stickCamY ?? cam.position.y)) > 0.25) this.placeStick(); return; }
+      // 17.12 (בקשת ברוך: "כל פעם שאני מתקרב אליו הוא בורח"): הג'ויסטיק נשאר במקומו כשמתכופפים, מתקרבים או מסובבים את הראש.
+      // הוא זז רק בידית הסגולה, בכפתור 🏠 או בכפתורי הסיבוב
+      if (!this.dragging) return;
       const dr = this.dragging; let p = null;
       if (dr.hand) { if (!dr.hand.down || !dr.hand.on) return this.dragEnd(); p = this.pinchWorld(dr.hand, this.v[0]); }
       else { const cur = dr.cursor?.components?.cursor, ray = dr.cursor?.components?.raycaster?.raycaster?.ray; if (!cur?.isCursorDown || !ray) return this.dragEnd();
@@ -5475,6 +5489,11 @@ function registerWorldFx(){
     play(){ const el = this.el, sc = el.sceneEl, d = this.data, p = new THREE.Vector3(); el.object3D.getWorldPosition(p);
       const add = (html, ms) => { const t = document.createElement('a-entity'); t.setAttribute('position', `${p.x} ${p.y} ${p.z}`); t.innerHTML = html; sc.appendChild(t); setTimeout(() => t.remove(), ms); };
       const m = el.querySelector('.fxm');
+      // 17.12 (בקשת ברוך: "כל פריט שלוחצים עליו מגיב"): הדגם קופץ, נמעך ומתנער, עם צליל שמתחלף בין התחנות
+      if (m) { const y0 = m.dataset.y0 ?? (m.dataset.y0 = m.object3D.position.y), x = m.object3D.position.x, z = m.object3D.position.z;
+        m.setAttribute('animation__hop', `property: position; from: ${x} ${y0} ${z}; to: ${x} ${+y0 + 0.28} ${z}; dir: alternate; loop: 2; dur: 240; easing: easeOutQuad`);
+        m.setAttribute('animation__squash', 'property: scale; from: 1.2 0.78 1.2; to: 1 1 1; dur: 700; easing: easeOutElastic'); }
+      try { const id = String(el.dataset.id || ''), k = [...id].reduce((a, ch) => a + ch.charCodeAt(0), 0); RKX.fx(['boing', 'chime', 'pop'][k % 3]); } catch {}
       if (d.type === 'burst') add(Array.from({length: 14}, (_, k) => { const a = k / 14 * 6.283, e = (k % 3 - 1) * 0.6;
         return `<a-sphere radius="0.05" material="color:${d.color}; emissive:${d.color}; emissiveIntensity:1" animation="property: position; to: ${f3(1.1 * Math.cos(a))} ${f3(0.8 * e + 0.3)} ${f3(1.1 * Math.sin(a))}; dur: 700; easing: easeOutQuad"
           animation__s="property: scale; to: 0.1 0.1 0.1; dur: 700; easing: easeInQuad"></a-sphere>`; }).join(''), 750);
@@ -8302,6 +8321,15 @@ async function startDevice(){
     cands.push(campusProps[index%campusProps.length],...campusProps,...Object.keys(WGLB));
     return pick(cands.find(n=>n&&!used.has(n))||cands[0]);
   }
+  // 17.12 "הידעת?" לדגמים בלובי: העובדה המפתיעה (fun) של התחנות בעולם, או העובדה הראשונה שלהן. לדבורה: עובדות קבועות
+  const BEE_FACTS=['דבורת דבש מבקרת בעשרות פרחים בכל יציאה מהכוורת, ומעבירה אבקה מפרח לפרח.',
+    'הכנפיים של הדבורה מנפנפות יותר ממאתיים פעמים בשנייה, ומשם בא הזמזום.',
+    'בעולם הזה תחקרו איך מסנן בחממה עוזר לשמור על הפרחים מחלקיקים של פלסטיק.'];
+  function lobbyFacts(items){const out=[];
+    for(const c of items||[]){if(c.url===beeContent.url)out.push(...BEE_FACTS);
+      for(const it of c.world?.items||[]){const f=String(it.fun||it.facts?.[0]||'').trim();if(f&&!out.includes(f))out.push(f)}
+      if(out.length>=4)break}
+    return out.slice(0,4)}
   // One texture and one raycast target per card, including the title and badge.
   const beeLogo='games/bee787/logo.png';
   function drawCampusCard(tile,title,icon,badge,cover,i){
@@ -8625,6 +8653,8 @@ async function startDevice(){
       const ROW_Y=2.55,ROW_Z=-3.6; // שורת הדפים והתפריט בלובי
       function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=state.gallery){
         const n=document.createElement('a-entity');n.setAttribute('position',{x,y,z});
+        // 17.12 (בקשת ברוך, "טיפה להקטין אותם"): שלטי הלובי קטנים ב-14%, באותו מקום, כדי שלא יעלו אחד על השני
+        if(parent===state.gallery){w*=.86;h*=.86}
         // 17.12 (בקשת ברוך): כל שלט ותפריט בלובי מצויר מעל הדגמים ונבחר לפניהם, גם כשמתקרבים לדגם
         n.setAttribute('rk-ontop','');
         n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:w<.6?570:Math.min(114,Math.floor(520*h/w)/label.split('|').length),bg:color,border:'#81c8ee'});
@@ -8825,11 +8855,11 @@ async function startDevice(){
           ${ring(10,13.5,(i,a,r)=>`<a-entity position="${at(a,r+(i%2)*1.6)}" rotation="0 ${i*37} 0" rk-glb="src:assets/models/${trees[i%3]}.glb;fit:m;size:${(4+(i%3)*.7).toFixed(1)}"></a-entity>`)}
           ${ring(6,30,(i,a,r)=>`<a-entity position="${at(a+.4,r,15+(i%3)*2)}">${[[0,0,0,2.2],[2.1,-.3,.4,1.6],[-2,-.4,.2,1.5],[.8,.8,-.3,1.4]].map(([x,y,z,rr])=>`<a-sphere position="${x} ${y} ${z}" radius="${rr}" material="shader:flat;color:#ffffff"></a-sphere>`).join('')}</a-entity>`)}`;
       }
-      // 17.12: צעצועים לתפוס ולזרוק בלובי (rk-grab), על שולחן קטן מימין לנקודת ההתחלה. חוזרים לשולחן אחרי 8 שניות
-      function lobbyEnv(){return lobbyEnv0()+`<a-entity position="0.85 0 -0.7"><a-cylinder radius=".26" height=".78" position="0 .39 0" color="#1e3a5f"></a-cylinder>
-        <a-box rk-grab="home:8" width=".09" height=".09" depth=".09" position="-.1 .83 0" color="#ffc53d"></a-box>
-        <a-sphere rk-grab="home:8" radius=".055" position=".1 .84 .02" color="#ff5a8a"></a-sphere>
-        <a-cylinder rk-grab="home:8" radius=".04" height=".12" position="0 .84 -.12" color="#38bdf8"></a-cylinder></a-entity>`}
+      // 17.12 (בקשת ברוך): צעצועים לתפוס, לזרוק ולבנות בלובי, על שני שולחנות עגולים לפני נקודת ההתחלה.
+      // מה שמניחים על שולחן או על קובייה נשאר שם (rk-surface + stay); מה שנפל לרצפה חוזר לשולחן אחרי 25 שניות
+      function lobbyEnv(){const table=(x,toys)=>`<a-entity position="${x} 0 -0.75" rk-toybox><a-cylinder rk-surface radius=".36" height=".8" position="0 .4 0" color="#1e3a5f"></a-cylinder>
+        <a-torus radius=".36" radius-tubular=".012" rotation="90 0 0" position="0 .8 0" material="shader:flat;color:#ffe14d"></a-torus>${toys}</a-entity>`;
+        return lobbyEnv0()+table(.95,`<a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.16 .86 .05" color="#ffc53d"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position=".02 .86 .14" color="#22c55e"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.02 .86 -.16" color="#a78bfa"></a-box><a-sphere rk-grab="home:25;stay:true" radius=".06" position=".16 .87 .04" color="#ff5a8a"></a-sphere><a-cylinder rk-grab="home:25;stay:true" radius=".045" height=".13" position=".14 .88 -.12" color="#38bdf8"></a-cylinder>`)+table(-.95,`<a-box rk-grab="home:25;stay:true" rk-surface width=".12" height=".12" depth=".12" position=".14 .87 .06" color="#f97316"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".08" height=".08" depth=".08" position=".16 .85 -.13" color="#facc15"></a-box><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".05" height=".14" position="-.14 .88 .08" color="#38bdf8"></a-cylinder><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".035" height=".2" position="-.05 .91 -.15" color="#f472b6"></a-cylinder><a-torus rk-grab="home:25;stay:true" radius=".06" radius-tubular=".016" rotation="90 0 0" position="-.16 .83 -.1" color="#4ade80"></a-torus><a-sphere rk-grab="home:25;stay:true" radius=".05" position=".0 .86 .17" color="#60a5fa"></a-sphere>`)}
       function lobbyEnv0(){const L=LOBBY_STYLES[lobbyStyle()];
         if(L.garden)return gardenEnv();
         return `<a-sky color="${L.sky}"></a-sky>
@@ -8936,7 +8966,6 @@ async function startDevice(){
           const ring=document.createElement('a-entity');
           gallery.append(ring);
           // Fill the horizon, keeping small groups together in front of the visitor.
-          const step=300/Math.max(6,stations.length-2);
           const pivots=[];
           let offset=0;
           function arrange(delta){
@@ -8944,8 +8973,10 @@ async function startDevice(){
             pivots.forEach((pivot,i)=>{
               const slot=(i-offset+stations.length)%stations.length;
               const angle=slot>stations.length/2?slot-stations.length:slot;
-              // Nearest neighbours stay in view. Space the remaining models around the back.
-              const degrees=slot===0?0:Math.sign(angle)*(30+(Math.abs(angle)-1)*step);
+              // 17.12 (בקשת ברוך): רק העולם שנבחר עומד מקדימה. כל השאר מפוזרים מסביב לחדר (מ-80 מעלות ועד מאחור),
+              // כדי שלא יעמדו מתחת לתפריטים. מסתובבים אליהם או מעבירים ב-← →
+              const half=Math.max(1,Math.ceil((stations.length-1)/2)),spread=half>1?95/(half-1):0;
+              const degrees=slot===0?0:Math.sign(angle)*(80+(Math.abs(angle)-1)*spread);
               pivot.object3D.rotation.y=THREE.MathUtils.degToRad(degrees);
             });
           }
@@ -8982,8 +9013,16 @@ async function startDevice(){
               if(!hit.isConnected||campus!==state||stand.dataset.dragged)return;
               const m=stand.querySelector('.fxm');if(!m)return;
               m.setAttribute('animation__spin',`property:rotation;to:${tilt} ${(m.object3D.rotation.y*180/Math.PI|0)+338} 0;dur:900;easing:easeOutCubic`);
-              try{RKX.fx('select')}catch{}
-              if(!state.enterTip){state.enterTip=true;try{RKX.speak('כדי להיכנס לעולם, לוחצים על הכרטיס שמתחת לדגם')}catch{}}
+              try{RKX.fx('boing')}catch{}
+              // 17.12 (בקשת ברוך): לחיצה על הדגם משמיעה "הידעת?" מתוך העולם עצמו (העובדה המפתיעה של תחנה), ומציגה אותה בבועה מעל הדגם.
+              // כל לחיצה עוברת לעובדה הבאה (עד 4 לעולם, כדי לא להקליט הרבה משפטים חדשים)
+              const facts=lobbyFacts(items),k=stand.dataset.fact|0;stand.dataset.fact=k+1;
+              const say=facts.length?'הידעת? '+facts[k%facts.length]:(items[0]?.description?title+'. '+items[0].description:title);
+              stand.querySelector('.rk-fact')?.remove();const b=document.createElement('a-entity');b.className='rk-fact';
+              b.setAttribute('position','0 2.6 .45');b.setAttribute('rk-ontop','52');
+              b.setAttribute('he-text',{value:'*'+say.replace(/[|*]/g,' ')+(state.enterTip?'':'|👇 כדי להיכנס, לוחצים על הכרטיס'),width:1.9,height:state.enterTip?.42:.56,size:60,bg:'rgba(10,25,50,.92)',border:'#ffe14d'});
+              stand.append(b);clearTimeout(stand.factT);stand.factT=setTimeout(()=>b.remove(),9000);state.enterTip=true;
+              try{RKX.speak(say)}catch{}
             });
             tile.classList.add('clickable');
             tile.addEventListener('click',()=>{if(tile.isConnected&&campus===state&&!stand.dataset.dragged)action()});
@@ -9040,8 +9079,8 @@ async function startDevice(){
         if(ROOM_FLOW&&mode!=='room')sign('גבולות',-3.78,3.19,1.1,.41,()=>go('room'),'#224064');
         // מצב משחק: ישיבה, עמידה או הליכה בחדר. לחיצה עוברת למצב הבא
         if(!ROOM_FLOW)sign(PLAY_MODES[rkPlayMode()],-3.78,3.19,1.1,.41,()=>{const k=Object.keys(PLAY_MODES),m=k[(k.indexOf(rkPlayMode())+1)%k.length];rkSetPlayMode(m);
-          // 17.12 (בקשת ברוך): בלי הקראה כשמחליפים מצב. השלט עצמו מראה את המצב, וצליל קצר מאשר
-          try{RKX.fx('select')}catch{}menu()},'#224064');
+          // 17.12 (בקשת ברוך בבדיקה במשקפת: "לחצתי על מצב עמידה, הוא לא הקריא"): צליל קצר ואחריו שם המצב בקול (משפט קצר שנשמר בספרייה)
+          try{RKX.fx('select')}catch{}menu();try{RKX.speak({seat:'מצב ישיבה',stand:'מצב עמידה',room:'מצב הליכה בחדר'}[m])}catch{}},'#224064');
         sign('יציאה',-3.78,3.73,1.1,.41,goHome,'#872e50');
         // מדריך מאויר לידיים (17.12, בקשת ברוך): לוח בצד ימין שלא מסתיר את הכרטיסים, עם יד מונפשת לכל שלב ו"הבא"/"הקודם" למורה.
         // נסגר ב-✖ (נשמר במשקפת) ונפתח שוב ב"📖 מדריך ידיים", בתפריט או בתפריט כף היד. בבדיקת הגבולות הוא נפתח בשלב הגבולות
