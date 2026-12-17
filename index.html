@@ -6800,8 +6800,71 @@ async function startDevice(){
     'היסטוריה': ['🏛️', '#a16207'], 'תנ"ך ומורשת': ['📜', '#d97706'], 'אמנות': ['🎨', '#ec4899'], 'מוזיקה': ['🎵', '#8b5cf6'], 'אנגלית': ['🔤', '#3b82f6'],
     'עברית ולשון': ['✍️', '#14b8a6'], 'ספרות': ['📚', '#6366f1'], 'רובוטיקה': ['🤖', '#ff7a1a'], 'רובוטיקה ותכנות': ['🤖', '#ff7a1a'], 'סיורים': ['🧭', '#10b981'], 'זהירות בדרכים': ['🚦', '#22c55e'], 'סרטונים': ['🎬', '#ef4444'], 'וידאו': ['🎬', '#ef4444'], 'כללי': ['✨', '#64748b']};
   const subjOf = c => c.category || c.world?.subjects?.[0] || 'כללי', sIc = k => (SUBJ[k] || ['✨'])[0], sCol = k => (SUBJ[k] || [, '#64748b'])[1];
+  const subjectsOf = c => [...new Set([c.category, ...(c.world?.subjects || []), subjOf(c)].filter(Boolean))];
   const imgOf = cardImg;
   const KIND = {world: '🥽 עולם VR', webxr: '🥽 עולם VR', image360: '🌄 תמונת 360', video360: '🎥 סרטון 360', video: '🎬 סרטון', web: '🌐 אתר', app: '📱 אפליקציה', lesson: '📖 שיעור'};
+  // One texture and one raycast target per card, including the title and badge.
+  function drawCampusCard(tile,title,icon,badge,cover,i){
+    const canvas=document.createElement('canvas');
+    canvas.width=768;canvas.height=432;
+    const ctx=canvas.getContext('2d');
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;
+    const mesh=new THREE.Mesh(new THREE.PlaneGeometry(1.91,1.08),
+      new THREE.MeshBasicMaterial({map:texture,transparent:true,toneMapped:false}));
+    tile.setObject3D('mesh',mesh);
+    const accent=['#43e8d4','#a998ff','#ffad62','#75caff','#ff92c2','#a3e771'][i];
+    function paint(photo){
+      ctx.save();
+      ctx.beginPath();ctx.roundRect(4,4,760,424,38);ctx.clip();
+      const sky=ctx.createLinearGradient(0,0,730,360);
+      sky.addColorStop(0,accent);sky.addColorStop(1,'#172650');
+      ctx.fillStyle=sky;ctx.fillRect(0,0,768,432);
+      if(photo){
+        const scale=Math.max(768/photo.width,294/photo.height);
+        const w=photo.width*scale,h=photo.height*scale;
+        ctx.drawImage(photo,(768-w)/2,(294-h)/2,w,h);
+      }else{
+        ctx.fillStyle='#ffffffaa';
+        for(let n=0;n<56;n++){
+          ctx.beginPath();ctx.arc(n*173%768,n*n*31%294,1+n%4,0,Math.PI*2);ctx.fill();
+        }
+        ctx.strokeStyle='#ffffff70';ctx.lineWidth=5;
+        ctx.beginPath();ctx.ellipse(384,151,240,78,-.24,0,2*Math.PI);ctx.stroke();
+        ctx.fillStyle='#142657';ctx.beginPath();ctx.arc(384,151,118,0,2*Math.PI);ctx.fill();
+        ctx.font='142px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
+        ctx.fillStyle='white';ctx.fillText(icon,384,157,190);
+      }
+      ctx.fillStyle='#0c1934';ctx.fillRect(0,294,768,138);
+      ctx.fillStyle='#09162dee';ctx.beginPath();ctx.roundRect(484,22,258,72,28);ctx.fill();
+      ctx.direction='rtl';ctx.textBaseline='middle';ctx.textAlign='center';
+      ctx.font='bold 38px Arial';ctx.fillStyle='white';ctx.fillText(badge,613,59,228);
+      ctx.fillStyle=accent;ctx.font='bold 72px Arial';ctx.fillText('←',68,360);
+      ctx.textAlign='right';ctx.fillStyle='white';ctx.font='bold 60px Arial';
+      const words=String(title).split(/\s+/);
+      if(ctx.measureText(title).width>610&&words.length>1){
+        const mid=Math.ceil(words.length/2);
+        ctx.font='bold 48px Arial';
+        ctx.fillText(words.slice(0,mid).join(' '),732,331,610);
+        ctx.fillText(words.slice(mid).join(' '),732,388,610);
+      }else ctx.fillText(title,732,363,610);
+      ctx.restore();
+      ctx.strokeStyle=accent;ctx.lineWidth=7;ctx.beginPath();ctx.roundRect(4,4,760,424,38);ctx.stroke();
+      texture.needsUpdate=true;
+    }
+    paint();
+    const image=new Image();
+    image.crossOrigin='anonymous';
+    const sources=[...new Set([imgOf(cover),cover.thumbnail].filter(Boolean))];
+    const loadNext=()=>{if(sources.length)image.src=sources.shift()};
+    image.onerror=loadNext;
+    image.onload=()=>{if(tile.isConnected&&image.naturalWidth)paint(image)};
+    loadNext();
+    tile.addEventListener('disconnected',()=>{
+      image.onload=image.onerror=null;
+      mesh.geometry.dispose();mesh.material.dispose();texture.dispose();
+    },{once:true});
+  }
   function card(c){ const k = subjOf(c), col = sCol(k), img = imgOf(c), w = c.world || {}, ics = (w.items || []).map(x => x.icon).filter(Boolean).slice(0, 5);
     const g = (w.grades || []).length ? `כיתות ${w.grades.join(', ')}` : '';
     return `<button class="tile hcard" data-id="${c.id}" ${isLocked() ? 'disabled' : ''} style="--c:${col}">
@@ -6819,7 +6882,7 @@ async function startDevice(){
     const old = campus; campus = null;
     if(old){ old.dispose?.(); old.cleanup?.(); old.overlay?.remove(); }
   }
-  async function startCampus(){
+  async function startCampus(saved=null){
     if (campus || isLocked() || onBreak() || !P.content.length) return;
     if(window.RoboKeffNative?.openBrowser && !navigator.xr) return openInBrowser({id:'__campus'});
     clearTimeout(P.qT); P.welcomed=true; document.querySelector('.vrk-welcome')?.remove();
@@ -6844,16 +6907,34 @@ async function startDevice(){
       const sc=el.querySelector('a-scene'), rig=sc.querySelector('#rkRig'), set=sc.querySelector('#campusSet'), tools=sc.querySelector('#campusTools');
       await new Promise(ok=>sc.hasLoaded?ok():sc.addEventListener('loaded',ok,{once:true}));
       if(campus!==state)return;
-      let grade='',subject='',mode='home',page=0,revision=0,leaving=false;
+      let {grade='',subject='',mode='subjects',page=0}=saved||{};
+      const history=saved?.history||[];
+      let revision=0, leaving=false, pending=null;
+      const locationState=()=>({grade,subject,mode,page});
+      function back(){
+        pending=null;
+        ({grade,subject,mode,page}=history.pop()||{grade:'',subject:'',mode:'subjects',page:0});
+        menu();
+      }
       const camera=rig.querySelector('[camera]'), nav=document.createElement('a-entity');set.append(nav);
-      let anchor=null, roomReady=false, roomNote='', opening=false;
+      let anchor=null, roomReady=false, opening=false;
       const builtins={'builtin:solar':SOLAR,'builtin:heart':HEART,'builtin:digestion':DIGEST,'builtin:robot-parts':PARTS};
       const supported=c=>c.type==='world' && c.world?.layout!=='code' && c.world?.items?.length || c.type==='webxr' && Object.hasOwn(builtins,c.url);
       const available=()=>P.content.filter(supported);
       function roomStatus(){const session=sc.xrSession||sc.renderer?.xr?.getSession?.();const space=sc.renderer?.xr?.getReferenceSpace?.();return {active:!!session,bounds:space?.boundsGeometry?.length||0};}
-      function confirmRoom(){roomReady=true;P.roomConfirmed=true;mode='home';page=0;menu();}
-      function openWorld(c){if(opening||leaving)return;if(!roomReady){mode='room';menu();return;} opening=true;return externalVisit(c);}
-      state.cleanup=()=>nav.remove();
+      function confirmRoom(){
+        roomReady=P.roomConfirmed=true;
+        const target=pending===null?null:P.content.find(c=>c.id===pending);
+        back();
+        if(target)openWorld(target);
+      }
+      function openWorld(c){
+        if(opening||leaving||isLocked()||onBreak()||!P.content.includes(c))return;
+        if(!roomReady){history.push(locationState());pending=c.id;mode='room';page=0;menu();return;}
+        opening=true;
+        externalVisit(c);
+      }
+      state.cleanup=()=>{if(nav.isConnected)nav.remove()};
       const clear=()=>{
         revision++; state.dispose?.(); state.dispose=null; RKX.stop();
         const xr=sc.components['rk-xr'];if(xr?.held)xr.drop(xr.held.hand); set.replaceChildren(); tools.replaceChildren(); nav.replaceChildren(); sc.removeAttribute('fog');
@@ -6888,92 +6969,99 @@ async function startDevice(){
       }
       function externalVisit(c){
         if(leaving||isLocked()||onBreak()||!P.content.some(x=>x.id===c.id)){opening=false;return;}
-        const resume=()=>{if(campus!==state)return;if(isLocked()||onBreak()||!P.content.some(x=>x.id===c.id)){leaving=false;return goHome();}dismissCampus();P.returnCampus=true;open(c,true);};
+        const resume=()=>{if(campus!==state)return;if(isLocked()||onBreak()||!P.content.some(x=>x.id===c.id)){leaving=false;return goHome();}P.campusView={...locationState(),history};dismissCampus();P.returnCampus=true;open(c,true);};
         if(sc.is('vr-mode')){leaving=true;let done=false;const finish=()=>{if(done)return;done=true;resume()};sc.addEventListener('exit-vr',finish,{once:true});try{Promise.resolve(sc.exitVR()).catch(()=>{if(!done){sc.removeEventListener('exit-vr',finish);leaving=false;opening=false;menu('לא ניתן לפתוח כרגע, נסו שוב');}})}catch{sc.removeEventListener('exit-vr',finish);leaving=false;opening=false;menu('לא ניתן לפתוח כרגע, נסו שוב');}}else resume();
       }
       function menu(note=''){
         if(campus!==state)return;
         if(isLocked()||onBreak())return goHome();
-        clear();P.current=null;header();
-        const all=P.content.filter(c=>['world','webxr','image360','video360'].includes(c.type)), grades=[...new Set(all.flatMap(c=>c.world?.grades||[]))].sort((a,b)=>a.localeCompare(b,'he'));
+        if(state.gallery)state.gallery.remove();
+        else clear();
+        P.current=null;header();
+        const all=P.content;
+        const grades=[...new Set(all.flatMap(c=>c.world?.grades||[]))].filter(Boolean).sort((a,b)=>String(a).localeCompare(String(b),'he'));
         if(!grades.includes(grade))grade='';
         const byGrade=all.filter(c=>!grade||c.world?.grades?.includes(grade));
-        const subjects=[...new Set(byGrade.flatMap(c=>[subjOf(c),...(c.world?.subjects||[])]))];
+        const subjects=[...new Set(byGrade.flatMap(subjectsOf))];
         if(!subjects.includes(subject))subject='';
-        const worlds=byGrade.filter(c=>!subject||subjOf(c)===subject||c.world?.subjects?.includes(subject));
-        const go=m=>{mode=m;page=0;menu()};
-        const rows=mode==='grades'?['',...grades].map(g=>[g?'כיתה '+g:'כל הכיתות',()=>{grade=g;subject='';go('subjects')}]):
-          mode==='subjects'?['',...subjects].map(k=>[k?sIc(k)+' '+k:'כל המקצועות',()=>{subject=k;go('worlds')}]):
-          mode==='worlds'?worlds.map(c=>[(c.world?.icon||sIc(subjOf(c)))+' '+c.title,()=>openWorld(c)]):
-          mode==='room'?[['אישור · אזור פנוי ובטוח',confirmRoom],['הוראות הגדרת גבולות',()=>{roomNote='לחצו על כפתור Meta בשלט הימני, פתחו הגדרות מהירות ובחרו גבולות.|הגדירו שטח בטוח במערכת Quest וחזרו לדפדפן.|האתר אינו יכול לפתוח את הגדרות המערכת בעצמו.';menu()}],['חזרה',()=>go('home')]]:
-          [['כיתות',()=>roomReady?go('grades'):go('room')],['מקצועות',()=>roomReady?go('subjects'):go('room')],['כל העולמות',()=>{grade=subject='';go(roomReady?'worlds':'room')}],['הגדרת אזור החדר',()=>go('room')]];
-        const pages=Math.max(1,Math.ceil(rows.length/6));page=Math.max(0,Math.min(page,pages-1));
-        set.innerHTML=`<a-sky color="#9adbf5"></a-sky><a-plane width="13" height="13" rotation="-90 0 0" position="0 -.025 0" color="#c2ac92"></a-plane>
-        <a-light type="ambient" intensity="1.3"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
-        <a-ring radius-inner="1.9" radius-outer="2" rotation="-90 0 0" color="#238d98"></a-ring>
-        <a-torus position="0 4 0" rotation="90 0 0" radius="4.9" radius-tubular=".25" color="#18637b"></a-torus>
-        ${Array.from({length:16},(_,i)=>`<a-entity rotation="0 ${i*22.5} 0"><a-cylinder position="0 2 -5" height="4" radius=".14" color="#fff8e6"></a-cylinder><a-box width="2" height="1" depth=".14" position="0 .5 -5.1" color="#45959e"></a-box><a-sphere position="0 -.25 -8" radius="2.2" color="${i%2?'#549b83':'#78b798'}"></a-sphere></a-entity>`).join('')}
-        <a-sphere position="0 3.65 -3.8" radius=".32" color="#1484bd" animation="property:rotation;to:0 360 0;loop:true;dur:30000;easing:linear"><a-torus radius=".43" radius-tubular=".028" rotation="65 0 20" color="#ffce58"></a-torus></a-sphere>`;
-        // A spacious gallery anchored to the visitor's current viewing direction.
+        const worlds=byGrade.filter(c=>!subject||subjectsOf(c).includes(subject));
+        function go(next,g='',k=''){
+          if(mode===next&&g===grade&&k===subject&&page===0)return;
+          history.push(locationState());
+          pending=null;grade=g;subject=k;mode=next;page=0;menu();
+        }
+        const rows=mode==='grades'?grades.map(g=>({
+          title:'כיתה '+g,icon:'🎓',items:all.filter(c=>c.world?.grades?.includes(g)),action:()=>go('subjects',g)
+        })):mode==='subjects'?subjects.map(k=>({
+          title:k,icon:sIc(k),items:byGrade.filter(c=>subjectsOf(c).includes(k)),action:()=>go('worlds',grade,k)
+        })):mode==='worlds'?worlds.map(c=>({
+          title:c.title,icon:c.world?.icon||sIc(subjOf(c)),items:[c],action:()=>openWorld(c)
+        })):[];
+        const pages=Math.max(1,Math.ceil(rows.length/6));
+        page=Math.max(0,Math.min(page,pages-1));
+        // Keep the environment mounted while paging through the catalogue.
+        if(!state.gallery)set.innerHTML=`<a-sky color="#101736"></a-sky>
+          <a-light type="ambient" intensity="1.3"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
+          ${[1.9,4,7].map(r=>`<a-ring radius-inner="${r}" radius-outer="${r+.035}" rotation="-90 0 0" position="0 .002 0" material="shader:flat;color:#318ab4"></a-ring>`).join('')}
+          ${Array.from({length:12},(_,i)=>`<a-entity rotation="0 ${i*30+15} 0"><a-sphere position="0 ${i%3+4} -9" radius="${i%2?.44:.7}" color="${['#8068ef','#1598bd','#ef8956'][i%3]}"><a-torus radius=".96" radius-tubular=".024" rotation="67 0 25" color="#8eeaff"></a-torus></a-sphere></a-entity>`).join('')}`;
         const gallery=document.createElement('a-entity');
         const pos=new THREE.Vector3(), direction=new THREE.Vector3();camera.object3D.getWorldPosition(pos);camera.object3D.getWorldDirection(direction);
         // THREE camera points along -Z; use the tracked camera when available.
         const tracked=sc.camera; if(tracked){tracked.getWorldPosition(pos);tracked.getWorldDirection(direction);}
         direction.y=0;if(direction.lengthSq()<.001)direction.set(0,0,-1);direction.normalize();
         if(!anchor)anchor={x:pos.x,z:pos.z,yaw:Math.atan2(-direction.x,-direction.z)*180/Math.PI};
-        gallery.setAttribute('position',{x:anchor.x,y:0,z:anchor.z});gallery.setAttribute('rotation',{x:0,y:anchor.yaw,z:0});set.append(gallery);
-        gallery.setAttribute('scale','0.72 0.72 0.72');gallery.setAttribute('position',{x:anchor.x,y:0.45,z:anchor.z});
-        const backdrop=document.createElement('a-plane');backdrop.setAttribute('position','0 1.75 -4.62');backdrop.setAttribute('width',5.95);backdrop.setAttribute('height',3.45);backdrop.setAttribute('material',{shader:'flat',color:'#071525',opacity:1,side:'double'});gallery.append(backdrop);
-        const representative=list=>list.filter(c=>c.thumbnail).slice(0,3);
-        const artFor=(index)=>{
-          if(mode==='worlds')return [worlds[index]].filter(c=>c&&imgOf(c));
-          if(mode==='subjects'){const k=['',...subjects][index];return k?representative(byGrade.filter(c=>subjOf(c)===k)):[];}
-          if(mode==='grades')return []; // grade cards are explicitly labeled, not illustrated by arbitrary subject photos
-          return [];
-        };
+        state.gallery=gallery;
+        gallery.setAttribute('rotation',{x:0,y:anchor.yaw,z:0});
+        gallery.setAttribute('position',{x:anchor.x,y:Math.max(.02,pos.y-1.62),z:anchor.z});
+        set.append(gallery);
+        gallery.innerHTML='<a-plane width="6.45" height="3.94" position="0 1.98 -4.58" material="shader:flat;color:#081329"></a-plane>';
         function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=gallery){
           const n=document.createElement('a-entity');n.setAttribute('position',{x,y,z});
           n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:Math.min(90,Math.floor(520*h/w)),bg:color,border:'#81c8ee'});
           if(action){n.classList.add('clickable');n.addEventListener('click',()=>{if(n.isConnected&&campus===state)action()});n.setAttribute('animation__focus','property:scale;to:1.045 1.045 1;startEvents:mouseenter;dur:130');n.setAttribute('animation__blur','property:scale;to:1 1 1;startEvents:mouseleave;dur:130')}
           parent.append(n);return n;
         }
-        function photo(c,x,y,w,h,parent){
-          const url=imgOf(c);if(!url)return;
-          const panel=document.createElement('a-plane');panel.setAttribute('position',{x,y,z:.035});panel.setAttribute('width',w);panel.setAttribute('height',h);
-          panel.setAttribute('material',{shader:'flat',color:'#ffffff',src:url,side:'double'});
-          panel.addEventListener('materialtextureerror',()=>{if(c.thumbnail&&url!==c.thumbnail)panel.setAttribute('material','src',c.thumbnail);else panel.setAttribute('visible',false)},{once:true});
-          parent.append(panel);
+        const school=P.school?.name||'VRKeff';
+        const heading=mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':subject|| (mode==='worlds'?'כל העולמות':'בחירת קטגוריה');
+        sign(note||[school,grade&&'כיתה '+grade,heading].filter(Boolean).join('  ·  '),0,3.69,5.96,.39,null,'#142e55');
+        if(mode==='room'){
+          sign('פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|לחצו על כפתור Meta בשלט הימני ופתחו הגדרות מהירות.|בחרו גבולות והגדירו אזור נייח או שטח פנוי בחדר.|הלובי אינו מחליף את הגנת הגבולות של המשקפת.',0,2.42,5.8,1.55,null,'#17385b');
+          sign('האזור פנוי ובטוח · המשך',0,1.18,3.8,.58,confirmRoom,'#086555');
+        }else{
+          const tab=(label,x,active,fn)=>sign(label,x,3.19,1.91,.39,fn,active?'#006d70':'#25375d');
+          if(grade&&mode==='subjects')tab('כל העולמות לכיתה',2.02,true,()=>go('worlds',grade));
+          else tab('קטגוריות',2.02,mode==='subjects',()=>go('subjects'));
+          tab('כל העולמות · '+all.length,0,mode==='worlds'&&!grade&&!subject,()=>go('worlds'));
+          if(grades.length)tab('לפי כיתה',-2.02,mode==='grades',()=>go('grades'));
+          rows.slice(page*6,page*6+6).forEach(({title,icon,items,action},i)=>{
+            const tile=document.createElement('a-entity');
+            tile.setAttribute('position',{x:(1-i%3)*2.02,y:2.38-Math.floor(i/3)*1.18,z:-4.5});
+            tile.classList.add('clickable');
+            tile.addEventListener('click',()=>{if(tile.isConnected&&campus===state&&!leaving)action()});
+            tile.addEventListener('mouseenter',()=>tile.object3D.scale.setScalar(1.035));
+            tile.addEventListener('mouseleave',()=>tile.object3D.scale.setScalar(1));
+            gallery.append(tile);
+            const covers=items.filter(imgOf);
+            const cover=covers.length?covers[i%covers.length]:items[0];
+            const badge=mode==='worlds'?(KIND[cover.type]||TYPES[cover.type]?.he||subjOf(cover)):items.length+(items.length===1?' עולם':' עולמות');
+            drawCampusCard(tile,title,icon,badge,cover,i);
+          });
+          if(!rows.length)sign('אין תכנים זמינים בבחירה זו',0,2,4,.5);
+          if(pages>1){
+            if(page>0)sign('הקודם ›',2.02,.41,1.91,.4,()=>{page--;menu()},'#24467d');
+            sign('עמוד '+(page+1)+' מתוך '+pages,0,.41,1.91,.4);
+            if(page+1<pages)sign('‹ הבא',-2.02,.41,1.91,.4,()=>{page++;menu()},'#006d70');
+          }
         }
-        sign(mode==='home'?(P.school?.name||'בית הספר שלי')+' · VRKeff':({grades:'בחירת כיתה',subjects:'בחירת מקצוע',worlds:'בחירת עולם',room:'הגדרת אזור החדר'})[mode],0,3.12,4.8,.43);
-        sign(note||(mode==='room'?'בדקו את גבולות Quest ואת השטח הפנוי לפני תחילת הפעילות':[grade?'כיתה '+grade:'כל הכיתות',subject||'כל המקצועות',worlds.length+' תכנים בלובי'].join('  ·  ')),0,2.66,4.5,.28,null,'#175974');
-        if(mode==='room')sign(roomNote||'פנו מכשולים. בכפתור Meta פתחו הגדרות מהירות ואז גבולות.|בחרו גבול נייח או בקנה מידה של חדר לפי השטח.|VRKeff אינו מחליף את הגנת הגבולות של Quest.',0,3.7,5.2,.65,null,'#19475e');
-        rows.slice(page*6,page*6+6).forEach(([label,fn],i)=>{
-          const x=(1-i%3)*1.82,y=1.97-Math.floor(i/3)*1.16,color=['#075985','#5b3898','#9a4a22'][i%3],z=-4.5;
-          const frame=document.createElement('a-entity');frame.setAttribute('position',{x,y,z});gallery.append(frame);
-          const bg=document.createElement('a-box');bg.setAttribute('width',1.72);bg.setAttribute('height',1.09);bg.setAttribute('depth',.055);bg.setAttribute('material',{color,metalness:.12,roughness:.4});frame.append(bg);
-          const arts=mode==='room'?[]:artFor(page*6+i);const images=mode==='worlds'?arts.slice(0,1):arts;
-          images.forEach((c,j)=>{const w=1.6/images.length;photo(c,(j-(images.length-1)/2)*w,.15,w-.025,.66,frame)});
-          if(!images.length){const k=mode==='subjects'?['',...subjects][page*6+i]:'';const g=mode==='grades'?['',...grades][page*6+i]:'';const visual=mode==='grades'?(g?'כיתה '+g:'כל הכיתות'):mode==='subjects'?(k?sIc(k)+' '+k:'כל המקצועות'):label.split('|')[0];sign(visual,0,.13,1.59,.55,null,k?sCol(k):color,.04,frame);}
-          sign(label.split('|')[0],0,-.38,1.61,.28,null,'#102643',.065,frame);
-          const hit=document.createElement('a-plane');hit.setAttribute('position','0 0 .09');hit.setAttribute('width',1.72);hit.setAttribute('height',1.09);hit.setAttribute('material',{opacity:0.01,transparent:true,depthWrite:false,side:'double'});hit.classList.add('clickable');hit.addEventListener('click',e=>{e.stopPropagation();if(hit.isConnected&&campus===state&&!leaving)fn()});frame.append(hit);
-          hit.addEventListener('mouseenter',()=>frame.setAttribute('scale','1.04 1.04 1.04'));hit.addEventListener('mouseleave',()=>frame.setAttribute('scale','1 1 1'));
-        });
-        if(!rows.length)sign('אין עולמות זמינים בבחירה זו',0,1.45,3.2,.38);
-        if(pages>1){
-          if(page>0)sign('הקודם',1.65,2.43,.95,.25,()=>{page--;menu()});
-          if(page+1<pages)sign('הבא',-1.65,2.43,.95,.25,()=>{page++;menu()});
-          sign((page+1)+' / '+pages,0,2.43,.7,.2);
-        }
-        // Fixed world-space navigation: never attached to the camera or head.
-        sign('⌂ לובי',1.5,.28,.93,.3,()=>go('home'),'#193555',-4.1);
-        sign('חזרה',.5,.28,.93,.3,()=>go(mode==='worlds'?'subjects':mode==='subjects'?'grades':'home'),'#19516f',-4.1);
-        sign('מרכז תפריט',-.5,.28,.93,.3,()=>{anchor=null;menu()},'#175974',-4.1);
-        sign('יציאה',-1.5,.28,.93,.3,()=>goHome(),'#7f1d1d',-4.1);
-        if(pages>1){/* pagination remains anchored with the gallery */}
+        // Side rails remain visible without covering the cards or paging controls.
+        if(history.length||page)sign('חזרה',3.75,2.55,1.03,.47,back,'#264978');
+        sign('מרכוז',3.75,1.94,1.03,.47,()=>{anchor=null;menu()},'#224064');
+        if(mode!=='room')sign('גבולות',3.75,1.33,1.03,.47,()=>go('room'),'#224064');
+        sign('יציאה',-3.75,2.55,1.03,.47,goHome,'#872e50');
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
         sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
       }
-      state.refresh=()=>{if(!leaving&&!opening&&!P.current)menu()};mode='home';roomReady=!!P.roomConfirmed;menu();
+      state.refresh=()=>{if(!leaving&&!opening&&!P.current)menu()};roomReady=!!P.roomConfirmed;menu();
       sc.addEventListener('exit-vr',()=>{if(campus===state&&!leaving)goHome()},{once:true});
       if(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false) && campus===state){
         const b=state.overlay=document.createElement('button');b.className='btn primary bigbtn';b.style.cssText='position:absolute;inset:8px auto auto 50%;transform:translateX(-50%);z-index:10';b.textContent='כניסה ללובי ב־VR';
@@ -6984,17 +7072,17 @@ async function startDevice(){
   }
   function goHome(){ dismissCampus(); $('#rkEnterVR')?.remove(); $('#rkNoVR')?.remove();
     closeWin(); P.current = null; const el = $('#stage'); exitVR(el);
-    const cats = [...new Set(P.content.map(subjOf))];
+    const cats = [...new Set(P.content.flatMap(subjectsOf))];
     if (P.cat && !cats.includes(P.cat)) P.cat = null;
     const ORD = 'אבגדהוזחטיכיאיב', grades = [...new Set(P.content.flatMap(c => c.world?.grades || []))].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
     if (P.grade && !grades.includes(P.grade)) P.grade = null;
     const q = (P.q || '').trim().toLowerCase();
-    const shown = P.content.filter(c => (!P.cat || subjOf(c) === P.cat) && (!P.grade || (c.world?.grades || []).includes(P.grade))
+    const shown = P.content.filter(c => (!P.cat || subjectsOf(c).includes(P.cat)) && (!P.grade || (c.world?.grades || []).includes(P.grade))
       && (!q || (c.title + ' ' + (c.description || '') + ' ' + (c.world?.subtitle || '')).toLowerCase().includes(q)));
     const GCOL = ['#f472b6', '#fb923c', '#facc15', '#4ade80', '#2dd4bf', '#38bdf8', '#818cf8', '#c084fc', '#f87171', '#a3e635', '#22d3ee', '#e879f9'];
     const gCol = g => GCOL[Math.max(0, ORD.indexOf(g)) % GCOL.length];
     const inGrade = (c, g) => !g || (c.world?.grades || []).includes(g);
-    const ofSubj = (k, list = P.content) => list.filter(c => subjOf(c) === k);
+    const ofSubj = (k, list = P.content) => list.filter(c => subjectsOf(c).includes(k));
     const gRange = list => { const gs = [...new Set(list.flatMap(c => c.world?.grades || []))].sort((a, b) => ORD.indexOf(a) - ORD.indexOf(b));
       return !gs.length ? '' : gs.length === 1 ? `כיתה ${gs[0]}` : `כיתות ${gs[0]}–${gs[gs.length - 1]}`; };
     // כרטיס מקצוע: צבע וסמל של המקצוע, כמה עולמות, טווח כיתות, והצצה לתמונות של העולמות
@@ -7018,7 +7106,7 @@ async function startDevice(){
       main = banner(sIc(P.cat), sCol(P.cat), P.cat, `${all.length} ${all.length === 1 ? 'עולם' : 'עולמות'} ${gRange(all) ? '· ' + gRange(all) : ''}`, P.grade ? 'up' : 'all')
         + (gs.length > 1 ? `<div class="ggrid row">${[null, ...gs].map(g => gCard(g, 0, true)).join('')}</div>` : '') + grid(shown);
     } else if (P.grade) { // כיתה בלי מקצוע: באנר הכיתה, המקצועות שלה, והעולמות
-      const forG = P.content.filter(c => inGrade(c, P.grade)), ks = cats.filter(k => forG.some(c => subjOf(c) === k));
+      const forG = P.content.filter(c => inGrade(c, P.grade)), ks = cats.filter(k => forG.some(c => subjectsOf(c).includes(k)));
       main = banner(`<span style="display:inline-flex;width:84px;height:84px;border-radius:50%;align-items:center;justify-content:center;background:#fff;color:#0b1020;font-weight:900;font-size:48px">${esc(P.grade)}</span>`, gCol(P.grade),
           `כיתה ${P.grade}׳`, `${forG.length} ${forG.length === 1 ? 'עולם' : 'עולמות'} ב-${ks.length} ${ks.length === 1 ? 'מקצוע' : 'מקצועות'}`, 'all')
         + (ks.length > 1 ? `<div class="hlead">📚 בחרו מקצוע</div><div class="sgrid">${ks.map(k => sCard(k, ofSubj(k, forG), true)).join('')}</div>` : '')
@@ -7046,7 +7134,7 @@ async function startDevice(){
       w.querySelector('.next').onclick = () => row.scrollBy({left: step(), behavior: 'smooth'});
       w.querySelector('.prev').onclick = () => row.scrollBy({left: -step(), behavior: 'smooth'});
       row.addEventListener('scroll', upd, {passive: true}); setTimeout(upd, 50); });
-    const gate=el.querySelector('[data-campus]'); if(gate)gate.onclick=startCampus;
+    const gate=el.querySelector('[data-campus]'); if(gate)gate.onclick=()=>startCampus();
     if(gate && (URL_OPEN==='__campus'||(!URL_OPEN && navigator.xr && /Quest|OculusBrowser/i.test(navigator.userAgent))) && !P.welcomed && !onBreak()){startCampus();return;}
     welcomeOnce();
     header();
@@ -7076,7 +7164,7 @@ async function startDevice(){
   function closeWin(){ try { if (P.win && !P.win.closed) P.win.close(); } catch {} P.win = null; }
   function openWin(url){ closeWin(); try { P.win = window.open(url, '_blank'); } catch {} }
   const IMMERSIVE = c => ['world', 'webxr', 'image360', 'video360'].includes(c.type);
-  function finishContent(){const back=P.returnCampus;P.returnCampus=false;goHome();if(back&&!isLocked()&&!onBreak())startCampus();}
+  function finishContent(){const back=P.returnCampus;P.returnCampus=false;goHome();if(back&&!isLocked()&&!onBreak())startCampus(P.campusView);P.campusView=null;}
   document.addEventListener('rk-exit', () => { if (P.current) finishContent(); });
   // כפתור "סיום" גדול לכל תוכן שפתוח, כדי שהילדים לא יחפשו את ה-X של החלון
   function exitBtn(){ $('#rkExit')?.remove(); const b = document.createElement('button'); b.id = 'rkExit'; b.className = 'rk-exit'; b.textContent = P.returnCampus ? '⌂ חזרה ללובי' : '✖ סיום';
