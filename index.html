@@ -1107,11 +1107,15 @@ function registerHebrewText(){
       if (d.border) { g.lineWidth = 10; g.strokeStyle = d.border; g.stroke(); }
       const lines = String(d.value).split('|');
       g.fillStyle = d.color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
-      const lh = d.size * 1.3, top = H / 2 - (lines.length - 1) * lh / 2;
+      // 17.12 (בקשת ברוך: "צריך להתאים את הטקסט לחלון"): הגופן קטן עד שכל השורות נכנסות לרוחב ולגובה של החלון, בלי חיתוך ובלי מעיכה
+      const font = (bold, sz) => `${bold ? 700 : 500} ${bold ? sz * 1.15 : sz}px Rubik, Arial, sans-serif`;
+      let wMax = 0; lines.forEach(ln => { const bold = ln.startsWith('*'); g.font = font(bold, d.size); wMax = Math.max(wMax, g.measureText(bold ? ln.slice(1) : ln).width); });
+      const pad = Math.min(60, H * 0.12), fit = Math.min(1, (W - 2 * pad) / Math.max(1, wMax), (H - pad) / (lines.length * d.size * 1.3 + (lines[0].startsWith('*') ? d.size * 0.2 : 0)));
+      const sz = d.size * fit, lh = sz * 1.3, top = H / 2 - (lines.length - 1) * lh / 2;
       lines.forEach((ln, i) => {
         const bold = ln.startsWith('*'); const t = bold ? ln.slice(1) : ln;
-        g.font = `${bold ? 700 : 500} ${bold ? d.size * 1.15 : d.size}px Rubik, Arial, sans-serif`;
-        g.fillText(t, W / 2, top + i * lh, W - 60);
+        g.font = font(bold, sz);
+        g.fillText(t, W / 2, top + i * lh, W - 2 * pad);
       });
       if (!this.mesh) {
         this.tex = new THREE.CanvasTexture(cv); this.tex.colorSpace = THREE.SRGBColorSpace; this.tex.anisotropy = 4;
@@ -1401,7 +1405,7 @@ async function buildRideSafe(el, session){
     n.setAttribute('he-text', {value: t, width: 0.8, height: 0.06 + 0.055 * t.split('|').length, size: 64, bg: 'rgba(25,81,111,0.95)', border: '#ffe197', color: '#ffffff'});
     cam.append(n); later(() => n.remove(), ms); };
   const mv = () => rigEl?.components?.['rk-move'];
-  const blink = fn => { const f = mv()?.fade; if (!f) return fn();
+  const blink = fn => { const f = mv()?.fade; if (!f) return fn(); mv().fadeAt = performance.now() + 500;
     f.removeAttribute('animation__in'); f.setAttribute('animation__in', 'property: components.material.material.opacity; from: 0; to: 1; dur: 180');
     setTimeout(() => { try { fn(); } catch (e) { console.warn(e); } f.removeAttribute('animation__out'); f.setAttribute('animation__out', 'property: components.material.material.opacity; from: 1; to: 0; dur: 300'); }, 190); };
   // Y בשלט השמאלי (וגם "נקודת ההתחלה" בתפריט): חוזרים לנקודה של התחנה הנוכחית, בנתיב, עם הפנים קדימה לאורך הרחוב
@@ -4027,10 +4031,13 @@ function registerWorldMove(){
       const now = Date.now(); if (!this.el.sceneEl.is('vr-mode') || (!force && now - (this.hintAt || 0) < 60000)) return; this.hintAt = now;
       const cam = this.cam; if (!cam) return; cam.querySelector('.rk-hint')?.remove();
       const n = document.createElement('a-entity'); n.className = 'rk-hint'; n.setAttribute('rk-ontop', ''); n.setAttribute('position', '0 -0.32 -1.1');
+      // 17.12 (בקשת ברוך: "ההוראות ממש גדולות, עם היד"): בידיים נפתח המדריך המאויר הגדול מול הפנים, ונסגר לבד אחרי 40 שניות אם לא נוגעים בו
+      // חלון קטן ומסודר (17.12, בקשת ברוך: הטקסט מתאים לחלון). המדריך המאויר הגדול נפתח ב-📖 בתפריט כף היד
+      n.setAttribute('position', '0 -0.3 -1.2');
       n.setAttribute('he-text', window.rkHandsOn?.(this.el.sceneEl)
-        ? 'value:*🖐 משחקים בידיים|מכוונים ביד וצובטים (אגודל + אצבע) כדי ללחוץ|מפנים את כף יד שמאל אליכם: 🏠 להתחלה · ⌂ לובי · 🕹 ג׳ויסטיק; width:0.86; height:0.21; size:74; bg:rgba(25,81,111,0.95); border:#ffe197'
-        : 'value:*🏠 כפתור Y בשלט השמאלי: חזרה להתחלה|החזקה של שנייה: חזרה ללובי; width:0.78; height:0.16; size:74; bg:rgba(25,81,111,0.95); border:#ffe197');
-      cam.append(n); setTimeout(() => n.remove(), 6000);
+        ? 'value:*🖐 משחקים בידיים|צובטים (אגודל + אצבע) כדי ללחוץ|כף יד שמאל אליכם: 🏠 התחלה · ⌂ לובי · 🕹 ג׳ויסטיק · 📖 מדריך; width:1.0; height:0.3; size:64; bg:rgba(25,81,111,0.95); border:#ffe197'
+        : 'value:*🏠 כפתור Y בשלט השמאלי: חזרה להתחלה|החזקה של שנייה: חזרה ללובי; width:0.9; height:0.22; size:64; bg:rgba(25,81,111,0.95); border:#ffe197');
+      cam.append(n); setTimeout(() => n.remove(), 9000);
     },
     // חזרה לנקודת ההתחלה, מול מרכז העולם. עולם יכול להגדיר rkHome משלו (למשל עולם הדבורה)
     home(){
@@ -4042,9 +4049,7 @@ function registerWorldMove(){
           o.position.x += h.x - cp.x; o.position.z += h.z - cp.z; }
         this.el.sceneEl.emit('rk-home'); };
       try { RKX.fx('whoosh'); } catch {}
-      if (!this.fade) return go();
-      this.fade.setAttribute('animation__in', 'property: components.material.material.opacity; from: 0; to: 1; dur: 200');
-      this.teleportTimer = setTimeout(() => { go(); this.fade.setAttribute('animation__out', 'property: components.material.material.opacity; from: 1; to: 0; dur: 300'); }, 210);
+      this.flash(200, go);
     },
     remove(){ window.removeEventListener('rk-play-mode', this.modeFn); window.removeEventListener('keydown', this.kh); window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); },
     yaw(){ this.cam.object3D.getWorldQuaternion(this.q); const e = new THREE.Euler().setFromQuaternion(this.q, 'YXZ'); return e.y; },
@@ -4055,16 +4060,30 @@ function registerWorldMove(){
       o.position.x = cp.x + dx * Math.cos(a) + dz * Math.sin(a); o.position.z = cp.z - dx * Math.sin(a) + dz * Math.cos(a); o.rotation.y += a;
       try { RKX.fx('whoosh'); } catch {}
     },
+    // מעבר מהיר דרך שחור (17.12, תיקון מסך שחור): קודם האנימציות נמחקות, כדי שכל מעבר יתחיל מחדש גם כשלוחצים פעמיים מהר
+    // (בעבר לחיצה שנייה ביטלה את החזרה מהשחור, והאנימציה הזהה לא רצה שוב, כך שהמסך נשאר שחור). בנוסף, שומר ב-tick מחזיר את המסך אם השחור נשאר
+    flash(ms, go){
+      clearTimeout(this.teleportTimer); const f = this.fade; if (!f) return go();
+      const A = (from, to, dur) => `property: components.material.material.opacity; from: ${from}; to: ${to}; dur: ${dur}`;
+      f.removeAttribute('animation__out'); f.removeAttribute('animation__in'); f.setAttribute('animation__in', A(0, 1, ms)); this.fadeAt = performance.now();
+      this.teleportTimer = setTimeout(() => { try { go(); } catch (e) { console.error(e); }
+        f.removeAttribute('animation__in'); f.removeAttribute('animation__out'); f.setAttribute('animation__out', A(1, 0, ms + 100)); this.fadeAt = performance.now(); }, ms + 10);
+    },
+    unblack(t){
+      if (!this.fade || t - (this.blackT || 0) < 250) return; this.blackT = t;
+      const m = this.fade.getObject3D('mesh')?.material; if (!m || m.opacity < 0.02 || performance.now() - (this.fadeAt || 0) < 1500) return;
+      this.fade.removeAttribute('animation__in'); this.fade.removeAttribute('animation__out'); m.opacity = 0; this.fade.setAttribute('material', 'opacity', 0);
+      try { errLog('vr', 'מסך שחור תוקן אוטומטית (rkFade נשאר אטום)', {o: m.opacity}); } catch {}
+    },
     teleport(p){
       clearTimeout(this.teleportTimer);
       const go = () => { const o = this.el.object3D, cp = new THREE.Vector3(); this.cam.object3D.getWorldPosition(cp);
         o.position.x += p.x - cp.x; o.position.z += p.z - cp.z; this.clamp(); };
-      if (!this.fade) return go();
-      this.fade.setAttribute('animation__in', 'property: components.material.material.opacity; from: 0; to: 1; dur: 130');
-      this.teleportTimer=setTimeout(() => { go(); this.fade.setAttribute('animation__out', 'property: components.material.material.opacity; from: 1; to: 0; dur: 220'); }, 140);
+      this.flash(130, go);
       try { RKX.fx('whoosh'); } catch {}
     },
     tick(t, dt){
+      this.unblack(t);
       if (!dt) return; dt = Math.min(dt, 100);
       let fx = this.stick.x, fy = -this.stick.y, k = this.keys;
       if (k.KeyW || k.ArrowUp) fy = 1; if (k.KeyS || k.ArrowDown) fy = -1; if (k.KeyA || k.ArrowLeft) fx = -1; if (k.KeyD || k.ArrowRight) fx = 1;
@@ -4181,7 +4200,7 @@ function registerWorldMove(){
       if (h.down || !h.on) return; h.down = true; h.t0 = performance.now();
       const xr = this.el.sceneEl.components['rk-xr'], p = this.pinchWorld(h, this.v[0]);
       // ג'ויסטיק פנימי: צביטה על הכדור
-      if (this.stick.object3D.visible && this.knob.object3D.getWorldPosition(this.v[1]).distanceTo(p) < 0.07) { h.mode = 'stick'; this.dragging = {hand: h}; this.fx(); return; }
+      if (this.stick.object3D.visible && this.knob.object3D.getWorldPosition(this.v[1]).distanceTo(p) < 0.07) { h.mode = 'stick'; this.dragging = {hand: h, t0: performance.now(), max: 0}; this.fx(); return; }
       // צביטה ממש ליד דגם: תופסים אותו
       const it = xr?.near?.(p, 0.12);
       if (it && !xr.held) { xr.proxy.position.copy(p); xr.proxy.quaternion.copy(this.wristWorldQ(h)); xr.grab(h.hand, xr.proxy, it); h.mode = 'grab'; return; }
@@ -4222,8 +4241,8 @@ function registerWorldMove(){
     // ---------- תפריט כף היד (במקום Y) ----------
     buildPalm(){
       const g = this.palm = document.createElement('a-entity'); g.className = 'rk-palm';
-      g.innerHTML = [['home', '🏠 להתחלה'], ['lobby', '⌂ ללובי'], ['stick', '🕹 ג׳ויסטיק']].map(([k, label], i) =>
-        `<a-entity data-k="${k}" rk-ontop="60" position="0 ${(0.052 - i * 0.052).toFixed(3)} 0" he-text="value:*${label}; width:0.14; height:0.044; size:70; bg:rgba(25,81,111,0.96); border:#ffe197"></a-entity>`).join('');
+      g.innerHTML = [['home', '🏠 להתחלה'], ['lobby', '⌂ ללובי'], ['stick', '🕹 ג׳ויסטיק'], ['guide', '📖 מדריך']].map(([k, label], i) =>
+        `<a-entity data-k="${k}" rk-ontop="60" position="0 ${(0.078 - i * 0.052).toFixed(3)} 0" he-text="value:*${label}; width:0.14; height:0.044; size:70; bg:rgba(25,81,111,0.96); border:#ffe197"></a-entity>`).join('');
       this.el.append(g); g.object3D.visible = false;
       g.querySelectorAll('[data-k]').forEach(b => b.addEventListener('click', () => this.palmAct(b.dataset.k)));
     },
@@ -4231,6 +4250,7 @@ function registerWorldMove(){
       this.fx(); try { RKX.buzz(0.3, 30); } catch {}
       if (k === 'home') this.el.components['rk-move']?.home();
       else if (k === 'lobby') { if (typeof window.rkCampusHome === 'function') window.rkCampusHome(); else this.el.components['rk-move']?.home(); }
+      else if (k === 'guide') window.rkOpenGuide?.(this.el.sceneEl);
       else if (k === 'stick') { this.stickOn = !this.stickOn; localStorage.setItem('rk_vstick', this.stickOn ? '1' : '0'); if (this.stickOn) this.placeStick(); }
       this.palmHideUntil = performance.now() + 700;
     },
@@ -4258,32 +4278,37 @@ function registerWorldMove(){
         <a-entity data-k="R" rk-ontop="56" position="0.125 0 0" he-text="value:*↻; width:0.05; height:0.05; size:80; bg:rgba(25,81,111,0.96); border:#ffe197"></a-entity>
         <a-entity class="rk-vlabel" rk-ontop="56" position="0 0.105 0" he-text="value:🕹 צובטים את הכדור ומזיזים; width:0.3; height:0.036; size:60; bg:rgba(0,0,0,0.55); color:#fff"></a-entity>`;
       this.el.append(g); g.object3D.visible = false; this.knob = g.querySelector('.rk-vknob');
-      this.knob.addEventListener('mousedown', e => { const c = e.detail?.cursorEl; if (c && g.object3D.visible) { this.dragging = {cursor: c}; this.fx(); } });
+      this.knob.addEventListener('mousedown', e => { const c = e.detail?.cursorEl; if (c && g.object3D.visible) { this.dragging = {cursor: c, t0: performance.now(), max: 0}; this.fx(); } });
       g.querySelectorAll('[data-k=L],[data-k=R]').forEach(b => b.addEventListener('click', () => this.turn(b.dataset.k)));
     },
     turn(k){ const mv = this.el.components['rk-move']; if (!mv || rkPlayMode() === 'room') return; mv.snap(k === 'L' ? 30 : -30); this.placeStick(); },
     placeStick(){
       const cam = this.el.sceneEl.camera?.el?.object3D, o = this.stick.object3D; if (!cam) return;
-      const yaw = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y; this.stickYaw = yaw;
+      const yaw = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y; this.stickYaw = yaw; this.stickCamY = cam.position.y;
       o.position.set(cam.position.x - Math.sin(yaw) * 0.4, Math.max(0.5, cam.position.y - 0.42), cam.position.z - Math.cos(yaw) * 0.4);
       o.rotation.order = 'YXZ'; o.rotation.set(-50 * Math.PI / 180, yaw, 0);
     },
-    dragEnd(){ this.dragging = null; this.knob.object3D.position.set(0, 0, 0); const mv = this.el.components['rk-move']; if (mv && this.vMoving) mv.stick = {x: 0, y: 0}; this.vMoving = false; },
+    // 17.12 (בקשת ברוך): לחיצה קצרה על הכדור בלי להזיז אותו = חזרה לנקודת ההתחלה של העולם (מיקום וכיוון), כמו 🏠
+    dragEnd(cancel){ const dr = this.dragging; this.dragging = null; this.knob.object3D.position.set(0, 0, 0); const mv = this.el.components['rk-move']; if (mv && this.vMoving) mv.stick = {x: 0, y: 0}; this.vMoving = false;
+      if (!cancel && dr && performance.now() - dr.t0 < 450 && dr.max < 0.016) { try { RKX.buzz(0.4, 40); } catch {} mv?.home(); } },
     stickTick(){
       const g = this.stick, mv = this.el.components['rk-move'], cam = this.el.sceneEl.camera?.el?.object3D;
       const want = this.stickOn && this.active && !!mv?.isPlaying && rkPlayMode() !== 'room';
-      if (want !== g.object3D.visible) { if (want) this.placeStick(); else if (this.dragging) this.dragEnd(); g.object3D.visible = want; this.clickable(g, want); }
+      if (want !== g.object3D.visible) { if (want) this.placeStick(); else if (this.dragging) this.dragEnd(true); g.object3D.visible = want; this.clickable(g, want); }
       if (!want || !cam) return;
       // הראש הסתובב הרבה: הג'ויסטיק עובר שוב לפנים
-      if (!this.dragging) { const yaw = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y; let d = Math.abs(yaw - this.stickYaw) % (Math.PI * 2); if (d > Math.PI) d = Math.PI * 2 - d; if (d > 1.2) this.placeStick(); return; }
+      if (!this.dragging) { const yaw = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y; let d = Math.abs(yaw - this.stickYaw) % (Math.PI * 2); if (d > Math.PI) d = Math.PI * 2 - d; if (d > 1.2 || Math.abs(cam.position.y - (this.stickCamY ?? cam.position.y)) > 0.25) this.placeStick(); return; }
       const dr = this.dragging; let p = null;
       if (dr.hand) { if (!dr.hand.down || !dr.hand.on) return this.dragEnd(); p = this.pinchWorld(dr.hand, this.v[0]); }
       else { const cur = dr.cursor?.components?.cursor, ray = dr.cursor?.components?.raycaster?.raycaster?.ray; if (!cur?.isCursorDown || !ray) return this.dragEnd();
         g.object3D.updateMatrixWorld(); const n = this.v[1].set(0, 0, 1).transformDirection(g.object3D.matrixWorld), c = g.object3D.getWorldPosition(this.v[2]);
         this.plane.setFromNormalAndCoplanarPoint(n, c); p = ray.intersectPlane(this.plane, this.v[0]); }
       if (!p) return;
-      const l = g.object3D.worldToLocal(p), R = 0.064, r = Math.hypot(l.x, l.y), k = r > R ? R / r : 1;
+      // התזוזה נמדדת מהמקום שבו תפסו את הכדור, כדי שצביטה לא במרכז לא תזיז אותו מיד (וכדי שלחיצה קצרה תזוהה כלחיצה)
+      const w = g.object3D.worldToLocal(p); if (!dr.off) dr.off = {x: w.x, y: w.y};
+      const l = {x: w.x - dr.off.x, y: w.y - dr.off.y}, R = 0.064, r = Math.hypot(l.x, l.y), k = r > R ? R / r : 1; dr.max = Math.max(dr.max || 0, r);
       this.knob.object3D.position.set(l.x * k, l.y * k, 0.01);
+      if (r < 0.01) { if (this.vMoving) mv.stick = {x: 0, y: 0}; return; }
       mv.stick = {x: l.x * k / R, y: -l.y * k / R}; this.vMoving = true;
     },
     // נגיעה באצבע: אצבע מורה של יד ימין בכפתורי כף היד, ושל כל יד בכפתורי הסיבוב
@@ -4302,6 +4327,180 @@ function registerWorldMove(){
       }
     }
   });
+  // תמונה (גם SVG) כמשטח: נטען לקנבס כדי שיהיה חד במשקפת. בפתיח הלובי זה הלוגו האמיתי של VRKeff
+  AFRAME.registerComponent('rk-img', {
+    schema: {src: {default: ''}, w: {default: 1}, h: {default: 1}, px: {default: 1024}},
+    init(){
+      const d = this.data, cv = document.createElement('canvas'); cv.width = d.px; cv.height = Math.round(d.px * d.h / d.w);
+      const tex = this.tex = new THREE.CanvasTexture(cv); if ('colorSpace' in tex) tex.colorSpace = THREE.SRGBColorSpace;
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(d.w, d.h), new THREE.MeshBasicMaterial({map: tex, transparent: true, opacity: 0}));
+      this.el.setObject3D('mesh', m);
+      const img = new Image(); img.onload = () => { cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height); tex.needsUpdate = true; m.material.opacity = 1; };
+      img.onerror = () => { console.warn('rk-img failed', d.src); this.el.emit('rk-img-error'); }; img.src = d.src;
+    },
+    remove(){ this.tex.dispose(); const m = this.el.getObject3D('mesh'); m?.geometry.dispose(); m?.material.dispose(); this.el.removeObject3D('mesh'); }
+  });
+  // ---------- מדריך מאויר (17.12, בקשת ברוך): איך משחקים בידיים, עם יד מונפשת לכל שלב. מורה מעביר שלבים ב"הבא" ו"הקודם" ----------
+  const RK_GUIDE = [
+    {k: 'pinch', t: '1. צובטים כדי ללחוץ', l: ['מכוונים את היד אל הכפתור, ורואים קרן צהובה.', 'מצמידים אגודל ואצבע: זו לחיצה!']},
+    {k: 'grab', t: '2. צובטים כדי לתפוס דגם', l: ['מקרבים את היד לדגם, צובטים ומזיזים אותו.', 'פותחים את האצבעות כדי לשחרר.']},
+    {k: 'palm', t: '3. תפריט כף היד', l: ['מפנים את כף יד שמאל אל הפנים.', 'נוגעים באצבע של יד ימין: 🏠 להתחלה · ⌂ ללובי · 🕹 ג׳ויסטיק']},
+    {k: 'stick', t: '4. ג׳ויסטיק פנימי ללכת', l: ['צובטים את הכדור הצהוב שמול החזה,', 'ומזיזים אותו לכיוון שרוצים ללכת. ↺ ↻ מסתובבים.']},
+    {k: 'ctrl', t: '5. יש בקרים? גם זה עובד', l: ['הדק = לחיצה · ג׳ויסטיק = הליכה וסיבוב', 'כפתור Y בבקר השמאלי = חזרה להתחלה']},
+    {k: 'bound', t: '6. גבול המשחק (למורה)', l: ['את הגבול מגדירים במשקפת עצמה: כפתור Meta בבקר הימני ← הגדרות מהירות ← גבולות.', 'בלי בקרים: מפנים את כף יד ימין אליכם וצובטים על סמל Meta. מפנים מכשולים מסביב!']}];
+  window.RK_GUIDE = RK_GUIDE;
+  AFRAME.registerComponent('rk-guide', {
+    schema: {step: {default: 0}, w: {default: 1.5}},
+    init(){
+      const W = 1024, H = 660, cv = this.cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+      this.g = cv.getContext('2d'); this.tex = new THREE.CanvasTexture(cv);
+      if ('colorSpace' in this.tex) this.tex.colorSpace = THREE.SRGBColorSpace;
+      const w = this.data.w, h = w * H / W; this.h = h;
+      const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({map: this.tex, transparent: true}));
+      this.el.setObject3D('mesh', mesh); this.el.setAttribute('rk-ontop', '50');
+      this.step = Math.max(0, Math.min(RK_GUIDE.length - 1, this.data.step | 0)); this.t0 = performance.now(); this.last = 0;
+      const btn = (k, label, x, bw, bg) => { const b = document.createElement('a-entity'); b.dataset.k = k; b.className = 'clickable';
+        b.setAttribute('position', `${x} ${(-h / 2 - 0.1).toFixed(3)} 0.01`); b.setAttribute('rk-ontop', '52');
+        b.setAttribute('he-text', {value: '*' + label, width: bw, height: 0.15, size: 80, bg, border: '#ffe197'});
+        b.setAttribute('animation__e', 'property: scale; to: 1.06 1.06 1; startEvents: mouseenter; dur: 120');
+        b.setAttribute('animation__l', 'property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120');
+        b.addEventListener('click', () => this.act(k)); this.el.append(b); return b; };
+      // מימין לשמאל: "הקודם" מימין, "הבא" משמאל
+      btn('prev', 'הקודם ›', w * 0.36, 0.36, 'rgba(36,70,125,0.96)');
+      btn('say', '🔊 הקראה', w * 0.12, 0.3, 'rgba(12,73,83,0.96)');
+      btn('next', '‹ הבא', -w * 0.12, 0.36, 'rgba(0,109,112,0.96)');
+      btn('close', '✖ סגירה', -w * 0.38, 0.3, 'rgba(135,46,80,0.96)');
+      this.draw(0);
+    },
+    act(k){
+      try { RKX.fx('select'); } catch {}
+      if (k === 'close') { this.el.emit('rk-guide-close'); return; }
+      if (k === 'say') return this.say();
+      const n = RK_GUIDE.length; this.step = (this.step + (k === 'next' ? 1 : n - 1)) % n; this.t0 = performance.now();
+      this.el.emit('rk-guide-step', {step: this.step}); this.say();
+    },
+    say(){ const s = RK_GUIDE[this.step]; try { RKX.speak(s.t.replace(/^\d+\.\s*/, '') + '. ' + s.l.join(' ').replace(/[🏠⌂🕹↺↻·←=]/gu, ' ')); } catch {} },
+    tick(t){ if (t - this.last < 66 || !this.el.object3D.visible) return; this.last = t; this.draw((performance.now() - this.t0) / 1000); },
+    remove(){ this.tex.dispose(); const m = this.el.getObject3D('mesh'); m?.geometry.dispose(); m?.material.dispose(); this.el.removeObject3D('mesh'); },
+    draw(sec){
+      const g = this.g, W = this.cv.width, H = this.cv.height, s = RK_GUIDE[this.step];
+      g.clearRect(0, 0, W, H);
+      const rr = (x, y, w, h, r) => { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); };
+      rr(4, 4, W - 8, H - 8, 40); g.fillStyle = 'rgba(8,22,44,0.95)'; g.fill(); g.lineWidth = 8; g.strokeStyle = '#ffc53d'; g.stroke();
+      g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#ffe14d'; g.font = '700 50px Rubik, system-ui, sans-serif'; g.fillText('🖐 משחקים בידיים, בלי בקרים', W / 2, 52);
+      g.fillStyle = 'rgba(255,255,255,0.75)'; g.font = '500 28px Rubik, system-ui, sans-serif'; g.fillText(`שלב ${this.step + 1} מתוך ${RK_GUIDE.length}`, W / 2, 96);
+      // האיור
+      rr(40, 120, W - 80, 340, 28); g.fillStyle = '#12355a'; g.fill();
+      g.save(); g.beginPath(); rr(40, 120, W - 80, 340, 28); g.clip(); this.scene(s.k, sec % 3.2 / 3.2, g, rr); g.restore();
+      g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle';
+      g.fillStyle = '#fff'; g.font = '700 46px Rubik, system-ui, sans-serif'; g.fillText(s.t, W / 2, 505);
+      g.font = '500 30px Rubik, system-ui, sans-serif'; g.fillStyle = '#ffe9b0';
+      s.l.forEach((line, i) => this.wrap(line, W / 2, 556 + i * 46, W - 90, i));
+      this.tex.needsUpdate = true;
+    },
+    wrap(text, x, y, max, i){ const g = this.g; if (g.measureText(text).width <= max) return g.fillText(text, x, y);
+      g.save(); g.font = '500 25px Rubik, system-ui, sans-serif'; g.fillText(text, x, y, max); g.restore(); },
+    // יד בצד: כף יד ואצבע מורה שמצביעה שמאלה. pinch 0..1 מצמיד אגודל לאצבע
+    hand(g, x, y, sc, pinch, flip){
+      g.save(); g.translate(x, y); g.scale(flip ? -sc : sc, sc); g.lineCap = 'round'; g.lineJoin = 'round';
+      const seg = (pts, w) => { g.beginPath(); g.moveTo(pts[0], pts[1]); for (let i = 2; i < pts.length; i += 2) g.lineTo(pts[i], pts[i + 1]);
+        g.strokeStyle = '#7a4a2c'; g.lineWidth = w + 7; g.stroke(); g.strokeStyle = '#f2c9a0'; g.lineWidth = w; g.stroke(); };
+      // שלוש אצבעות מקופלות
+      [[-6, 6], [-2, 22], [2, 36]].forEach(([dx, dy]) => seg([10 + dx, -14 + dy, -14 + dx, -10 + dy, -16 + dx, 2 + dy], 17));
+      // כף היד והאמה
+      seg([58, 4, 110, 18], 44); g.fillStyle = '#f2c9a0'; g.strokeStyle = '#7a4a2c'; g.lineWidth = 6;
+      rr2(g, -10, -30, 72, 72, 24); g.fill(); g.stroke();
+      // אצבע מורה ואגודל: בצביטה מתקרבים
+      const a = pinch * 0.55; const ix = -12 - 58 * Math.cos(a), iy = -22 + 58 * Math.sin(a) * 0.6;
+      seg([-4, -22, -30, -24, ix, iy], 16);
+      const tx = -10 - 44 * Math.cos(a * 0.6), ty = 30 - 40 * pinch;
+      seg([14, 30, -6, 32, tx, ty], 18);
+      g.restore();
+      function rr2(g, x, y, w, h, r){ g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+      return {x: x + (flip ? -1 : 1) * sc * ix, y: y + sc * iy};
+    },
+    // כף יד פתוחה מלפנים (לתפריט כף היד). open 0..1 = כמה היא פונה אלינו
+    palmHand(g, x, y, sc, open){
+      g.save(); g.translate(x, y); g.scale(sc * Math.max(0.12, open), sc); g.lineCap = 'round';
+      const f = (x1, y1, x2, y2, w) => { g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.strokeStyle = '#7a4a2c'; g.lineWidth = w + 7; g.stroke(); g.strokeStyle = open > 0.5 ? '#f7d5b2' : '#e3b48c'; g.lineWidth = w; g.stroke(); };
+      f(-30, -30, -40, -96, 18); f(-10, -36, -12, -112, 18); f(10, -36, 14, -108, 18); f(28, -30, 38, -88, 16); f(-40, 10, -78, -26, 20);
+      g.beginPath(); g.ellipse(0, 0, 46, 50, 0, 0, Math.PI * 2); g.fillStyle = open > 0.5 ? '#f7d5b2' : '#e3b48c'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#7a4a2c'; g.stroke();
+      f(0, 50, 0, 120, 50); g.restore();
+    },
+    scene(k, p, g, rr){
+      const ease = (a, b) => Math.max(0, Math.min(1, (p - a) / (b - a))), sm = v => v * v * (3 - 2 * v);
+      const label = (txt, x, y, size = 30, col = '#fff') => { g.direction = 'rtl'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = `700 ${size}px Rubik, system-ui, sans-serif`; g.fillStyle = col; g.fillText(txt, x, y); };
+      const ray = (x1, y1, x2, y2, a = 0.95) => { g.save(); g.lineCap = 'round'; g.strokeStyle = `rgba(255,225,77,${a})`; g.lineWidth = 9; g.beginPath(); g.moveTo(x1, y1); g.lineTo(x2, y2); g.stroke(); g.restore(); };
+      const button = (x, y, w, h, txt, on) => { rr(x - w / 2, y - h / 2, w, h, 18); g.fillStyle = on ? '#ffc53d' : '#19516f'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#ffe197'; g.stroke(); label(txt, x, y, 32, on ? '#1a0d00' : '#fff'); };
+      if (k === 'pinch') {
+        const pin = sm(ease(0.35, 0.5)) * (1 - sm(ease(0.75, 0.9))), on = pin > 0.8;
+        const tip = this.hand(g, 720, 300, 1.5, pin, false);
+        ray(tip.x, tip.y, 330, 250); button(270, 250, 190, 86, 'כפתור', on);
+        if (on) { label('קליק! ✨', 270, 175, 40, '#ffe14d'); }
+        label(pin > 0.5 ? 'צובטים' : 'מכוונים', 720, 410, 34, '#a3e771');
+      } else if (k === 'grab') {
+        const reach = sm(ease(0.05, 0.3)), pin = sm(ease(0.32, 0.42)) * (1 - sm(ease(0.78, 0.86))), move = sm(ease(0.45, 0.75));
+        const cx = 420 - move * 170, cy = 300 - move * 90 - Math.sin(move * Math.PI) * 30;
+        const hx = 820 - reach * 280 - move * 170, hy = 300 - move * 90 - Math.sin(move * Math.PI) * 30;
+        g.save(); g.translate(cx, cy); g.rotate(move * 0.6); g.fillStyle = '#45e5da'; g.strokeStyle = '#0b5f5a'; g.lineWidth = 6; g.fillRect(-48, -48, 96, 96); g.strokeRect(-48, -48, 96, 96); g.restore();
+        this.hand(g, hx + 70, hy + 20, 1.35, pin, false);
+        label(pin > 0.5 ? 'תופסים ומזיזים' : p > 0.85 ? 'פותחים ומשחררים' : 'מתקרבים לדגם', 512, 425, 32, '#a3e771');
+      } else if (k === 'palm') {
+        const turn = sm(ease(0.05, 0.3)), menu = ease(0.3, 0.38) > 0, poke = sm(ease(0.45, 0.62)) * (1 - sm(ease(0.85, 0.97))), hit = poke > 0.9;
+        this.palmHand(g, 650, 330, 1.25, turn);
+        label(turn > 0.5 ? 'כף יד שמאל פונה אליכם' : 'מסובבים את היד…', 650, 160, 28, '#a3e771');
+        if (menu) [['🏠 להתחלה', 0], ['⌂ ללובי', 1], ['🕹 ג׳ויסטיק', 2]].forEach(([t, i]) => button(400, 215 + i * 78, 210, 64, t, hit && i === 0));
+        if (menu) this.hand(g, 230 - 40 * (1 - poke) + 0, 215 + 10, 1.0, 0, true);
+        if (hit) label('נגיעה באצבע ✨', 400, 440, 30, '#ffe14d');
+      } else if (k === 'stick') {
+        const pin = sm(ease(0.15, 0.25)) * (1 - sm(ease(0.8, 0.9))), push = sm(ease(0.3, 0.5)) * (1 - sm(ease(0.8, 0.9)));
+        const cx = 360, cy = 300, ky = cy - push * 70;
+        g.beginPath(); g.arc(cx, cy, 100, 0, Math.PI * 2); g.fillStyle = 'rgba(25,81,111,0.9)'; g.fill(); g.lineWidth = 12; g.strokeStyle = '#ffe14d'; g.stroke();
+        g.beginPath(); g.arc(cx, ky, 38, 0, Math.PI * 2); g.fillStyle = '#ffc53d'; g.fill(); g.lineWidth = 5; g.strokeStyle = '#7a5200'; g.stroke();
+        button(cx - 160, cy, 70, 70, '↺', false); button(cx + 160, cy, 70, 70, '↻', false);
+        this.hand(g, cx + 95, ky + 34, 1.2, pin, false);
+        // הילד הולך קדימה
+        const wx = 760, wy = 400 - push * 160 - (p > 0.5 ? (p - 0.5) * 0 : 0);
+        g.strokeStyle = 'rgba(255,255,255,0.35)'; g.setLineDash([14, 14]); g.lineWidth = 6; g.beginPath(); g.moveTo(wx, 430); g.lineTo(wx, 170); g.stroke(); g.setLineDash([]);
+        g.beginPath(); g.arc(wx, wy - 40, 20, 0, Math.PI * 2); g.fillStyle = '#ff92c2'; g.fill(); g.fillRect(wx - 16, wy - 20, 32, 44);
+        label(push > 0.3 ? '⬆ הולכים קדימה' : 'צובטים את הכדור', 600, 150, 32, '#a3e771');
+      } else if (k === 'ctrl') {
+        const blink = Math.floor(p * 3);
+        g.save(); g.translate(512, 300);
+        g.beginPath(); g.ellipse(0, 0, 120, 90, 0, 0, Math.PI * 2); g.fillStyle = '#2b3245'; g.fill(); g.lineWidth = 6; g.strokeStyle = '#8fa3c7'; g.stroke();
+        g.beginPath(); g.arc(0, -10, 150, Math.PI * 1.1, Math.PI * 1.9); g.lineWidth = 16; g.strokeStyle = '#4b5875'; g.stroke();
+        g.beginPath(); g.arc(-40, 10, 26, 0, Math.PI * 2); g.fillStyle = blink === 1 ? '#ffc53d' : '#556'; g.fill();
+        g.beginPath(); g.arc(40, -10, 20, 0, Math.PI * 2); g.fillStyle = blink === 2 ? '#ffc53d' : '#556'; g.fill(); label('Y', 40, -10, 24);
+        g.fillStyle = blink === 0 ? '#ffc53d' : '#6b7896'; g.fillRect(-20, 70, 40, 46);
+        g.restore();
+        label('הדק = לחיצה', 512, 455, 30, blink === 0 ? '#ffe14d' : '#fff'); label('ג׳ויסטיק = הליכה', 240, 300, 30, blink === 1 ? '#ffe14d' : '#fff'); label('Y = להתחלה', 790, 280, 30, blink === 2 ? '#ffe14d' : '#fff');
+      } else if (k === 'bound') {
+        const cx = 512, cy = 290; g.fillStyle = '#0d2740'; g.fillRect(260, 140, 504, 300);
+        g.fillStyle = '#7a5a3a'; g.fillRect(290, 160, 70, 50); label('🪑', 325, 185, 34); label('🗄', 730, 410, 34);
+        g.save(); g.setLineDash([22, 14]); g.lineDashOffset = -p * 72; g.lineWidth = 8; g.strokeStyle = '#45e5da';
+        g.beginPath(); g.ellipse(cx, cy, 170, 105, 0, 0, Math.PI * 2 * Math.min(1, p * 1.6)); g.stroke(); g.restore();
+        g.beginPath(); g.arc(cx, cy - 10, 22, 0, Math.PI * 2); g.fillStyle = '#ff92c2'; g.fill(); g.fillRect(cx - 18, cy + 12, 36, 40);
+        label('∞ Meta', 160, 200, 34, '#70caff'); label('← הגדרות', 160, 250, 26); label('← גבולות', 160, 290, 26);
+        label('השטח הפנוי', cx, 425, 26, '#45e5da');
+      }
+    }
+  });
+  // פותח מדריך צף מול הפנים (בתוך עולם, או כשאין לובי). בלובי יש לוח קבוע בצד
+  window.rkOpenGuide = (sc, step = 0, opt = {}) => {
+    if (!sc) return; if (typeof sc.rkLobbyGuide === 'function' && sc.rkLobbyGuide(step, opt)) return;
+    sc.querySelectorAll('.rk-guide-float').forEach(n => n.remove());
+    const cam = sc.camera; if (!cam) return; const p = new THREE.Vector3(), d = new THREE.Vector3(); cam.getWorldPosition(p); cam.getWorldDirection(d); d.y = 0; if (d.lengthSq() < 1e-3) d.set(0, 0, -1); d.normalize();
+    const n = document.createElement('a-entity'); n.className = 'rk-guide-float';
+    n.setAttribute('position', {x: p.x + d.x * 1.5, y: Math.max(0.95, p.y - 0.05), z: p.z + d.z * 1.5});
+    n.setAttribute('rotation', {x: 0, y: Math.atan2(-d.x, -d.z) * 180 / Math.PI, z: 0});
+    n.setAttribute('rk-guide', {step, w: 1.5});
+    let t = opt.auto ? setTimeout(() => n.remove(), opt.auto) : 0;
+    n.addEventListener('rk-guide-close', () => { clearTimeout(t); n.remove(); });
+    n.addEventListener('rk-guide-step', () => { clearTimeout(t); t = 0; });
+    sc.addEventListener('rk-home', () => { if (t) { clearTimeout(t); n.remove(); } }, {once: true});
+    sc.append(n); sc.querySelectorAll('[raycaster]').forEach(r => r.components.raycaster?.refreshObjects?.());
+  };
   // תפיסת דגם: מחזיקים את ההדק (או העכבר / האצבע) על הדגם ומזיזים - הדגם מסתובב וגדל כדי לראות אותו מקרוב
   AFRAME.registerComponent('rk-turn', {
     init(){ const el = this.el;
@@ -7655,6 +7854,7 @@ async function startDevice(){
     if (kind === 'boundary' && N?.openHeadsetBoundary) {
       try { api.settingsOpen(P.token, 10).catch(() => {}); } catch {}
       let ok = false; try { ok = !!N.openHeadsetBoundary(); } catch {}
+      if (!ok) errLog('boundary', 'מסך הגבולות של Meta לא נפתח מהאפליקציה', {native: true});
       if (ok) { toast('מסך הגבולות של Meta נפתח. אם לא נפתח, לחצו על "הגדרות כלליות"'); return 'native'; }
     }
     if (N?.openHeadsetSettings) {
@@ -7662,6 +7862,8 @@ async function startDevice(){
       let ok = false; try { ok = !!N.openHeadsetSettings(); } catch {}
       if (ok) { toast('ההגדרות של המשקפת נפתחות. בחרו שם "מרחב פיזי" ← "גבולות" (Boundary). יש לכם 10 דקות'); return 'native'; }
     }
+    // מהדפדפן (הלובי ב-WebXR) אין דרך לפתוח את מסך הגבולות: נרשם ביומן כדי לדעת כמה פעמים זה קורה
+    if (kind === 'boundary' && !N?.openHeadsetBoundary) errLog('boundary', 'בקשה לפתוח גבולות מהדפדפן: אתר לא יכול לפתוח את מסך הגבולות', {bridge: !!N, xr: !!navigator.xr, vr: !!document.querySelector('a-scene')?.is?.('vr-mode')});
     if (!P.token) { toast('המשקפת לא מחוברת לבית ספר, ולכן אי אפשר לפתוח את ההגדרות מכאן', true); return ''; }
     try { await api.settingsOpen(P.token, 10); }
     catch (e) { toast('לא הצלחתי לפתוח את חלון ההגדרות: ' + (e.message || e), true); errLog('vr', 'settings window', {message: String(e.message || e)}); return ''; }
@@ -7920,6 +8122,21 @@ async function startDevice(){
         }
       }
       // פתיחה בתוך העולם (כמו בעקבות הדבורה): סמל, שם ושורות הפתיח מול השחקן, עם קריינות וכפתור דילוג. בכל כניסה לעולם
+      // אפקטים לפתיח (17.12, בקשת ברוך: "הרבה יותר המחשות, איורים, אלמנטים, אפקטים"): קרני אור מסתובבות מאחורי הלוגו,
+      // גל אור שמתפשט, טבעת של סמלי המקצועות שמקיפה את הלוגו, וניצוצות מנצנצים. הכול מצויר מעל הסביבה (rk-ontop)
+      function openingFx(col){
+        const rays=['#ff7a1a','#ff4fa3','#4da3ff','#ffc53d','#45e5da','#ae99ff'].map((c,i)=>`<a-plane rk-ontop="56" width="0.09" height="2.6" rotation="0 0 ${i*30}" material="shader:flat; color:${c}; transparent:true; opacity:0.28; side:double"></a-plane>`).join('');
+        const icons=['🤖','🧪','🌍','🐝','🎨','📐','🔭','🧬','💡','🎵'];
+        const orbit=icons.map((t,i)=>{const a=i/icons.length*Math.PI*2,r=0.98;return `<a-entity rk-ontop="59" position="${(Math.cos(a)*r).toFixed(3)} ${(Math.sin(a)*r).toFixed(3)} 0" he-text="value:${t}; width:0.2; height:0.2; size:300; bg:none"
+          animation="property: rotation; from: 0 0 0; to: 0 0 -360; loop: true; dur: 14000; easing: linear"></a-entity>`}).join('');
+        let spark='';for(let i=0;i<22;i++){const a=Math.random()*Math.PI*2,r=0.7+Math.random()*0.9,d=(600+Math.random()*900)|0;
+          spark+=`<a-entity rk-ontop="58" position="${(Math.cos(a)*r*1.35).toFixed(2)} ${(0.46+Math.sin(a)*r*0.75).toFixed(2)} -0.03" he-text="value:${i%3?'✦':'✨'}; width:0.09; height:0.09; size:300; bg:none; color:${['#ffe14d','#ffffff','#70caff','#ff92c2'][i%4]}"
+            animation="property: scale; from: 0.2 0.2 1; to: 1.3 1.3 1; dir: alternate; loop: true; dur: ${d}; delay: ${(Math.random()*900)|0}; easing: easeInOutSine"></a-entity>`;}
+        return `<a-entity position="0 0.46 -0.05" animation="property: rotation; to: 0 0 360; loop: true; dur: 20000; easing: linear">${rays}</a-entity>
+          <a-ring rk-ontop="57" position="0 0.46 -0.04" radius-inner="0.5" radius-outer="0.6" material="shader:flat; color:${col}; transparent:true; opacity:0.8"
+            animation="property: scale; from: 0.6 0.6 1; to: 3.2 3.2 1; dur: 1400; easing: easeOutCubic" animation__fade="property: components.material.material.opacity; from: 0.8; to: 0; dur: 1400; easing: easeOutCubic"></a-ring>
+          <a-entity position="0 0.46 0" animation="property: rotation; to: 0 0 360; loop: true; dur: 14000; easing: linear">${orbit}</a-entity>${spark}`;
+      }
       function worldOpening(x,active){
         return new Promise(done=>{
           if(!x?.lines?.length||!active())return done();
@@ -7933,7 +8150,11 @@ async function startDevice(){
           // 17.12 (בקשת ברוך): כרטיס הפתיחה מצויר מעל הדגמים והעצים, כדי שהטקסט לא יוסתר בטלפון, במחשב ובמשקפת
           card.innerHTML=`<a-ring rk-ontop="60" radius-inner="0.5" radius-outer="0.56" position="0 0.46 -0.02" material="shader:flat; color:${col}; transparent:true; opacity:0.9"
               animation="property: scale; from: 0.92 0.92 1; to: 1.08 1.08 1; dir: alternate; loop: true; dur: 900; easing: easeInOutSine"></a-ring>
-            <a-entity rk-ontop="61" position="0 0.46 0" he-text="value:${esc(x.icon||'✨')}; width:0.72; height:0.72; size:300; bg:none"></a-entity>
+            ${x.logo?`<a-entity class="rk-op-logo" rk-ontop="62" position="0 0.46 0.01" rk-img="src:${esc(x.logo)}; w:0.98; h:0.98"
+                animation__pop="property: scale; from: 0.3 0.3 1; to: 1 1 1; dur: 1100; easing: easeOutElastic"
+                animation__float="property: position; from: 0 0.44 0.01; to: 0 0.5 0.01; dir: alternate; loop: true; dur: 1600; easing: easeInOutSine; delay: 1100"></a-entity>`
+              :`<a-entity rk-ontop="61" position="0 0.46 0" he-text="value:${esc(x.icon||'✨')}; width:0.72; height:0.72; size:300; bg:none"></a-entity>`}
+            ${x.fx?openingFx(col):''}
             <a-entity rk-ontop="61" position="0 -0.1 0" he-text="value:*${esc(x.title||'')}; width:2.4; height:0.34; size:96; bg:rgba(8,16,40,0.93); border:${col}"></a-entity>
             <a-entity rk-ontop="61" class="rk-op-line" position="0 -0.46 0" he-text="value:${esc(x.lines[0])}; width:2.2; height:0.24; size:80; bg:rgba(8,16,40,0.82); color:#ffe27a"></a-entity>`;
           set.append(card);
@@ -8039,8 +8260,10 @@ async function startDevice(){
         const heading=mode==='keys'?'חיפוש בכל העולמות':query&&mode==='worlds'?'תוצאות עבור '+query:mode==='room'?'בדיקת בטיחות':mode==='grades'?'בחירת כיתה':mode==='recent'?'המשך מאיפה שעצרתם':subject|| (mode==='worlds'?'כל העולמות':'בחירת מקצוע');
         sign(note||[school,grade&&'כיתה '+grade,heading].filter(Boolean).join('  ·  '),0,3.69,5.96,.39,null,'#142e55');
         if(mode==='room'){
-          sign((state.settingsOpen?'ההגדרות פתוחות ל־10 דקות.|':'פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|לחצו קודם על הכפתור הכתום כדי לפתוח את ההגדרות.|')+'לחצו על כפתור Meta בשלט הימני ← הגדרות מהירות ← גבולות.|בחרו אזור נייח (בישיבה) או שטח פנוי בחדר.',0,2.5,5.8,1.4,null,'#17385b');
-          sign(state.settingsOpen?'✓ ההגדרות פתוחות · אפשר ללחוץ שוב':'🧭 פתיחת מסך הגבולות ואזור העבודה',0,1.6,3.8,.42,async()=>{
+          // 17.12: אתר (WebXR) לא יכול לפתוח את מסך הגבולות של Meta. רק אפליקציית VRKeff במשקפת יכולה, ולכן בדפדפן מסבירים איך עושים את זה במשקפת
+          const nat=!!window.RoboKeffNative?.openHeadsetBoundary;
+          sign((state.settingsOpen?'ההגדרות פתוחות ל־10 דקות.|':'פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|'+(nat?'לחצו קודם על הכפתור הכתום כדי לפתוח את ההגדרות.|':'לחצו על הכפתור הכתום כדי לאפשר את ההגדרות ל־10 דקות.|'))+'לחצו על כפתור Meta בשלט הימני ← הגדרות מהירות ← גבולות.|בלי בקרים: מפנים את כף יד ימין וצובטים על סמל Meta.',0,2.5,5.8,1.4,null,'#17385b');
+          sign(state.settingsOpen?'✓ ההגדרות פתוחות · אפשר ללחוץ שוב':nat?'🧭 פתיחת מסך הגבולות ואזור העבודה':'🔓 לאפשר את הגדרות המשקפת',0,1.6,3.8,.42,async()=>{
             const r=await headsetSettings();
             if(r&&campus===state){state.settingsOpen=true;menu()}
           },'#b45309');
@@ -8167,7 +8390,7 @@ async function startDevice(){
               ['🔍 חיפוש',()=>{draft=query;go('keys')}],
               ...(recent.length?[['▶ להמשיך',()=>recent.length>1?go('recent'):openWorld(recent[0])]]:[]),
               [LOBBY_STYLES[lobbyStyle()==='dark'?'light':'dark'].name,switchLobbyStyle],
-              ['🎮 מדריך',()=>{try{RKX.speak('הדק לבחירה. ג׳ויסטיק להליכה ולסיבוב. כפתור Y בשלט השמאלי מחזיר להתחלה.')}catch{}}],
+              ['📖 מדריך',()=>state.openGuide(0)],
               ['⏏ יציאה',goHome]];
             acts.forEach(([t,fn],i)=>sign(t,(1-i%3)*1.1,1.77-Math.floor(i/3)*.45,1.02,.38,()=>{pick(fn)();if(campus===state&&!P.current&&!opening&&mode!=='keys')menu()},t.startsWith('⏏')?'#872e50':'#0c4953',-2.98));
           }
@@ -8180,6 +8403,19 @@ async function startDevice(){
         if(!ROOM_FLOW)sign(PLAY_MODES[rkPlayMode()],-3.78,3.19,1.1,.41,()=>{const k=Object.keys(PLAY_MODES),m=k[(k.indexOf(rkPlayMode())+1)%k.length];rkSetPlayMode(m);
           try{RKX.speak({seat:'מצב ישיבה: הג׳ויסטיק מזיז אתכם',stand:'מצב עמידה',room:'מצב הליכה: הולכים בחדר באמת'}[m])}catch{}menu()},'#224064');
         sign('יציאה',-3.78,3.73,1.1,.41,goHome,'#872e50');
+        // מדריך מאויר לידיים (17.12, בקשת ברוך): לוח בצד ימין שלא מסתיר את הכרטיסים, עם יד מונפשת לכל שלב ו"הבא"/"הקודם" למורה.
+        // נסגר ב-✖ (נשמר במשקפת) ונפתח שוב ב"📖 מדריך ידיים", בתפריט או בתפריט כף היד. בבדיקת הגבולות הוא נפתח בשלב הגבולות
+        if(mode!=='keys'){
+          const off=(()=>{try{return localStorage.getItem('rk_guide')==='off'}catch{return false}})();
+          if(mode==='room'||(state.guideOpen??!off)){
+            const gd=document.createElement('a-entity');
+            gd.setAttribute('position','2.2 1.45 -1.0');gd.setAttribute('rotation','0 -65 0');
+            gd.setAttribute('rk-guide',{step:mode==='room'?(window.RK_GUIDE?.length||6)-1:(state.guideStep||0),w:1.5});
+            gd.addEventListener('rk-guide-step',e=>{state.guideStep=e.detail.step});
+            gd.addEventListener('rk-guide-close',()=>{state.guideOpen=false;try{localStorage.setItem('rk_guide','off')}catch{}menu()});
+            gallery.append(gd);
+          }else sign('📖 מדריך ידיים',3.78,2.65,1.1,.41,()=>state.openGuide(0),'#7a3db8');
+        }
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
         // Y בשלט השמאלי בלובי: חזרה להתחלה (המסך הראשון של הלובי, מול הכרטיסים). בעולם, clear() מוחק את זה
         rig.rkHome=state.lobbyStart;
@@ -8192,6 +8428,8 @@ async function startDevice(){
         if(state.gallery){state.gallery.remove();state.gallery=null;}
         menu();
       };
+      state.openGuide=step=>{state.guideOpen=true;state.guideStep=step||0;try{localStorage.removeItem('rk_guide')}catch{}if(campus===state&&!P.current&&!opening)menu()};
+      sc.rkLobbyGuide=(step,opt={})=>{if(campus!==state||P.current||opening)return false;if(!opt.auto)state.openGuide(step);return true};
       // פתיח ללובי (17.12, בקשת ברוך): מוזיקה, כרטיס פתיחה וקריינות קצרה, פעם אחת בכל טעינה, עם "דלג". רק אחרי הכניסה ל-VR במשקפת
       function lobbyIntro(){
         if(window.__rkLobbyIntro)return; window.__rkLobbyIntro=true;
@@ -8200,7 +8438,7 @@ async function startDevice(){
           if(!active())return;
           const g=state.gallery; if(g)g.object3D.visible=false;
           try{RKX.playMusic(lobbyStyle()==='light'?'story':'space')}catch{}
-          try{await worldOpening({icon:'🥽',color:'#ffc53d',title:'ברוכים הבאים ל־VRKeff',
+          try{await worldOpening({icon:'🥽',logo:'assets/logo.svg',fx:true,color:'#ffc53d',title:'ברוכים הבאים ל־VRKeff',
             lines:['עולם חדש נוצר, רק בשבילכם','כאן כל שיעור הופך להרפתקה','בוחרים עולם, נכנסים וחוקרים','מוכנים? אתם הולכים ליהנות!']},active)}catch(e){console.warn('lobby intro',e)}
           const now=state.gallery; if(now){now.object3D.visible=true;now.setAttribute('scale','.85 .85 .85');now.setAttribute('animation__show','property: scale; to: 1 1 1; dur: 700; easing: easeOutBack');}
           setTimeout(()=>{if(active())try{RKX.stopMusic()}catch{}},5000);
