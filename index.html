@@ -4480,7 +4480,7 @@ function registerWorldMove(){
     // כפתורים שאפשר ללחוץ עליהם באצבע: כל מה שמסומן clickable ונראה, חוץ מהרצפה ומהתפריטים שכבר מטופלים למעלה
     pokeList(){ const now = performance.now(); if (this.pokeAt0 && now - this.pokeAt0 < 300) return this.pokeEls; this.pokeAt0 = now;
       const seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
-      this.pokeEls = [...(this.el.sceneEl.querySelectorAll?.('.clickable') || [])].filter(e => e.object3D && !e.classList.contains('rk-floor') && !e.closest('.rk-palm,.rk-vstick') && !e.hasAttribute('rk-guide') && seen(e.object3D));
+      this.pokeEls = [...(this.el.sceneEl.querySelectorAll?.('.clickable') || [])].filter(e => e.object3D && !e.classList.contains('rk-floor') && !e.closest('.rk-palm,.rk-vstick') && !e.hasAttribute('rk-guide') && !e.classList.contains('rk-nopoke') && seen(e.object3D));
       return this.pokeEls; },
     pokeHit(tipLocal){
       const els = this.pokeList(); if (!els.length) return null;
@@ -4566,11 +4566,14 @@ function registerWorldMove(){
       btn('say', '🔊 הקראה', w * 0.12, 0.3, 'rgba(12,73,83,0.96)');
       btn('next', '‹ הבא', -w * 0.12, 0.36, 'rgba(0,109,112,0.96)');
       btn('close', '✖ סגירה', -w * 0.38, 0.3, 'rgba(135,46,80,0.96)');
+      // 17.12: כפתור לעולם התרגול (רק בלובי, כשהוא קיים)
+      if (typeof window.rkOpenTraining === 'function') btn('train', '🎓 לעולם התרגול', 0, 0.56, 'rgba(120,60,170,0.96)').setAttribute('position', `0 ${(-h / 2 - 0.27).toFixed(3)} 0.01`);
       this.draw(0);
     },
     act(k){
       try { RKX.fx('select'); } catch {}
       if (k === 'close') { this.el.emit('rk-guide-close'); return; }
+      if (k === 'train') { this.el.emit('rk-guide-close'); setTimeout(() => window.rkOpenTraining?.(), 50); return; }
       if (k === 'say') return this.say();
       const n = RK_GUIDE.length; this.step = (this.step + (k === 'next' ? 1 : n - 1)) % n; this.t0 = performance.now();
       this.el.emit('rk-guide-step', {step: this.step}); this.say();
@@ -8166,6 +8169,78 @@ async function startDevice(){
           state.dispose=play({root:set,sc,rig,el,voice:RKX,leave});
         }catch(e){console.error(e);leave();toast('טעינת המטע נכשלה',true)}
       }
+      // 17.12 (בקשת ברוך): עולם התרגול. נפתח לבד בכניסה הראשונה למשקפת, ואחר כך מתפריט הלובי ומהמדריך 📖.
+      // תחנה אחרי תחנה מתנסים בכל מה שיש: צביטה, לחיצה באצבע, תפריט כף היד, קפיצה, הזזת חלון, תפיסה, זריקה ורטט. בידיים ובשלטים.
+      function startTraining(){
+        if(campus!==state)return;
+        try{localStorage.setItem('rk_training_seen','1')}catch{}
+        clear();state.gallery=null;P.current={id:'rk-training',title:'עולם התרגול',url:'builtin:training',type:'webxr'};header();
+        const v=revision,alive=()=>campus===state&&v===revision;
+        const leave=()=>{if(!alive())return;opening=false;anchor=null;menu()};
+        const timers=[],T=(fn,ms)=>{const t=setTimeout(()=>{if(alive())fn()},ms);timers.push(t);return t};
+        const hands=()=>!!window.rkHandsOn?.(sc);
+        const say=t=>{try{RKX.speak(t)}catch{}};
+        // המיקום: מול הילד, בגובה הראש שלו (עובד גם בישיבה)
+        const pos=new THREE.Vector3(),dir=new THREE.Vector3();(sc.camera||camera.object3D).getWorldPosition(pos);(sc.camera||camera.object3D).getWorldDirection(dir);
+        dir.y=0;if(dir.lengthSq()<.001)dir.set(0,0,-1);dir.normalize();
+        const root=document.createElement('a-entity'),hy=Math.max(.9,pos.y);
+        root.setAttribute('position',{x:pos.x,y:0,z:pos.z});root.setAttribute('rotation',{x:0,y:Math.atan2(-dir.x,-dir.z)*180/Math.PI,z:0});
+        root.innerHTML=lobbyEnv0()+`<a-entity class="tr-panel" position="0 ${(hy+.05).toFixed(2)} -1.25" rk-drag="y:.38">
+            <a-entity class="tr-text clickable rk-nopoke" rk-ontop="50" he-text="value:*🎓 עולם התרגול; width:1.2; height:.62; size:62; bg:rgba(8,22,44,.95); border:#ffc53d"></a-entity>
+            <a-entity class="tr-skip clickable" rk-ontop="52" position="-.36 -.4 .01" he-text="value:*‹ דלגו לתחנה הבאה; width:.46; height:.11; size:62; bg:rgba(36,70,125,.96); border:#ffe197"></a-entity>
+            <a-entity class="tr-out clickable" rk-ontop="52" position=".36 -.4 .01" he-text="value:*⌂ ללובי; width:.36; height:.11; size:62; bg:rgba(135,46,80,.96); border:#ffe197"></a-entity></a-entity>
+          <a-entity class="tr-props"></a-entity>`;
+        set.append(root);
+        const $=q=>root.querySelector(q),props=$('.tr-props'),panel=$('.tr-panel');
+        const show=(title,lines,foot='')=>$('.tr-text').setAttribute('he-text','value','*'+title+'|'+lines.join('|')+(foot?'|'+foot:''));
+        const btn=(label,x,y,z,w=.36,bg='rgba(0,109,112,.97)')=>{const b=document.createElement('a-entity');b.className='clickable';b.setAttribute('rk-ontop','52');
+          b.setAttribute('position',`${x} ${y.toFixed(2)} ${z}`);b.setAttribute('he-text',{value:'*'+label,width:w,height:.13,size:70,bg,border:'#ffe197'});
+          b.setAttribute('animation__e','property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 110');b.setAttribute('animation__l','property: scale; to: 1 1 1; startEvents: mouseleave; dur: 110');
+          props.append(b);return b};
+        let i=-1,done=false,poll=null;const okSet=new Set();
+        const S=[
+          {t:'1. צביטה',h:['מכוונים את היד אל הכפתור הירוק','וצובטים: אגודל ואצבע נוגעים'],c:['מכוונים את השלט אל הכפתור הירוק','ולוחצים על ההדק מאחור'],
+            go(ok){btn('👌 צבטו אותי',0,hy-.15,-.95,.42).addEventListener('click',ok)}},
+          {t:'2. לחיצה באצבע',h:['הכפתור קרוב אליכם','נוגעים בו עם קצה האצבע המורה, כמו במעלית'],c:['בשלטים אין לחיצה באצבע','מקרבים את השלט ולוחצים על ההדק'],
+            go(ok){btn('☝ געו בי',0,hy-.38,-.42,.3).addEventListener('click',e=>{if(!hands()||e.detail?.poke)ok();else show('2. לחיצה באצבע',['זו הייתה צביטה 🙂','הפעם נוגעים בכפתור עם קצה האצבע'])})}},
+          {t:'3. תפריט כף היד',h:['מסובבים את כף היד השמאלית אליכם','ומופיע תפריט: התחלה, לובי, קפיצה ועוד'],c:['בשלטים: לחיצה ארוכה על Y מחזירה ללובי','ולחיצה קצרה על Y מחזירה להתחלה'],
+            go(ok){if(!hands()){btn('✓ הבנתי',0,hy-.15,-.95).addEventListener('click',ok);return}
+              poll=setInterval(()=>{if(rig.components['rk-hands']?.palm?.object3D.visible)ok()},150)}},
+          {t:'4. קפיצה',h:['לוחצים על הכפתור כדי להדליק את הקפיצה','אחר כך אפשר לצבוט על הרצפה ולקפוץ לשם'],c:['לוחצים על הכפתור כדי להדליק את הקפיצה','אחר כך מכוונים לרצפה ולוחצים כדי לקפוץ'],
+            go(ok){const lab=()=>window.rkJumpOn?.()?'🦘 קפיצה: פעילה':'🦘 קפיצה: כבויה',b=btn(lab(),0,hy-.15,-.95,.46);
+              b.addEventListener('click',()=>{window.rkSetJump?.(!window.rkJumpOn?.());b.setAttribute('he-text','value','*'+lab());if(window.rkJumpOn?.())ok()})}},
+          {t:'5. הזזת חלון',h:['צובטים בידית הסגולה ✋ מעל הלוח הזה','ומזיזים אותו למקום אחר'],c:['מכוונים לידית הסגולה ✋ מעל הלוח הזה','מחזיקים את ההדק ומזיזים'],
+            go(ok){const p0=panel.object3D.getWorldPosition(new THREE.Vector3()),p=new THREE.Vector3();poll=setInterval(()=>{if(panel.object3D.getWorldPosition(p).distanceTo(p0)>.2)ok()},150)}},
+          {t:'6. תפיסה',h:['הקובייה הצהובה לפניכם','צובטים ממש ליד הקובייה ומרימים אותה'],c:['הקובייה הצהובה לפניכם','מקרבים אליה את השלט ולוחצים grip או הדק'],
+            go(ok){props.insertAdjacentHTML('beforeend',`<a-cylinder radius=".14" height="${(hy-.6).toFixed(2)}" position=".25 ${((hy-.6)/2).toFixed(2)} -.5" color="#1e3a5f"></a-cylinder>
+              <a-box class="tr-cube" rk-grab="home:5" width=".1" height=".1" depth=".1" position=".25 ${(hy-.55).toFixed(2)} -.5" color="#ffc53d"></a-box>`);
+              T(()=>$('.tr-cube')?.addEventListener('rk-grab',ok),50)}},
+          {t:'7. זריקה',h:['תופסים את הכדור הוורוד','וזורקים אותו אל הסל שעל הרצפה'],c:['תופסים את הכדור הוורוד עם השלט','מניפים ומשחררים את הכפתור כדי לזרוק אל הסל'],
+            go(ok){let n=0;props.insertAdjacentHTML('beforeend',`<a-cylinder radius=".14" height="${(hy-.6).toFixed(2)}" position="-.25 ${((hy-.6)/2).toFixed(2)} -.5" color="#1e3a5f"></a-cylinder>
+              <a-sphere class="tr-ball" rk-grab="home:3" radius=".06" position="-.25 ${(hy-.54).toFixed(2)} -.5" color="#ff5a8a"></a-sphere>
+              <a-entity class="tr-basket" position="0 0 -2"><a-ring radius-inner=".3" radius-outer=".38" rotation="-90 0 0" position="0 .01 0" material="shader:flat;color:#22c55e;side:double"></a-ring>
+              <a-cylinder radius=".38" height=".25" position="0 .125 0" open-ended="true" material="color:#22c55e;side:double;opacity:.55;transparent:true"></a-cylinder></a-entity>`);
+              T(()=>{const b=$('.tr-ball'),bk=$('.tr-basket');b?.addEventListener('rk-drop',()=>{const c=b.components['rk-grab'];const w=setInterval(()=>{if(!alive()||c.holder){clearInterval(w);return}if(c.vel)return;clearInterval(w);
+                const p=b.object3D.getWorldPosition(new THREE.Vector3()),q=bk.object3D.getWorldPosition(new THREE.Vector3());n++;
+                if(Math.hypot(p.x-q.x,p.z-q.z)<.45){show('7. זריקה',['🎯 קליעה!']);ok()}else if(n>=3)ok();else show('7. זריקה',['כמעט! עוד ניסיון','תופסים שוב את הכדור וזורקים חזק יותר אל הסל']);},100)})},50)}},
+          {t:'8. רטט',h:['בשלטים יש רטט: כל לחיצה ותפיסה מרגישים ביד','בידיים אין רטט. לוחצים על הכפתור כדי לסיים'],c:['לוחצים על הכפתור ומרגישים את הרטט בשלט','אפשר לכבות אותו ב"📳 רטט" בתפריט הלובי'],
+            go(ok){btn('📳 נסו רטט',0,hy-.15,-.95,.42).addEventListener('click',()=>{try{RKX.haptic('win')}catch{}T(ok,450)})}}];
+        const dots=()=>S.map((_,k)=>okSet.has(k)?'🟢':k===i?'🟡':'⚪').join(' ');
+        const next=()=>{clearInterval(poll);poll=null;props.replaceChildren();i++;
+          if(i>=S.length)return finish();
+          const s=S[i],L=hands()?s.h:s.c;let fired=false;show(s.t,L,dots());say(s.t.replace(/^\d+\.\s*/,'')+'. '+L.join('. '));
+          s.go(()=>{if(fired||!alive())return;fired=true;clearInterval(poll);poll=null;okSet.add(i);
+            try{RKX.fx('correct');RKX.haptic('correct')}catch{}show('✅ מצוין!',[s.t.replace(/^\d+\.\s*/,'')+': הצלחתם'],dots());T(next,1500)})};
+        const finish=()=>{done=true;try{localStorage.setItem('rk_training_done','1');RKX.fx('win');RKX.haptic('win')}catch{}
+          show('🏆 סיימתם את עולם התרגול!',[`הצלחתם ב-${okSet.size} מתוך ${S.length} תחנות`,'אפשר לחזור לכאן מתפריט הלובי או מהמדריך 📖'],dots());say('כל הכבוד! סיימתם את עולם התרגול');
+          btn('⌂ ללובי',0,hy-.15,-.95,.4).addEventListener('click',leave);btn('🔁 שוב מההתחלה',0,hy-.33,-.95,.46,'rgba(36,70,125,.96)').addEventListener('click',()=>{okSet.clear();i=-1;next()})};
+        $('.tr-skip').addEventListener('click',()=>{if(!done)next()});$('.tr-out').addEventListener('click',leave);
+        state.dispose=()=>{timers.forEach(clearTimeout);clearInterval(poll)};
+        sc.querySelector('.rk-floor')?.classList.add('clickable');rig.components['rk-move']?.play();
+        try{RKX.stopMusic()}catch{}
+        T(next,600);
+      }
+      window.rkOpenTraining=()=>startTraining();
       state.cleanup=()=>{el.querySelector('[data-campus-back]')?.remove()};
       // החזקה של Y בשלט השמאלי בתוך עולם: חזרה ללובי
       // 17.12 (בקשת ברוך): גם מתוך הלובי "ללובי" מחזיר למרכז הלובי, מול הכרטיסים
@@ -8609,6 +8684,7 @@ async function startDevice(){
               ['📖 מדריך',()=>state.openGuide(0)],
               [window.rkJumpOn?.()?'🦘 קפיצה: פעילה':'🦘 קפיצה: כבויה',()=>window.rkSetJump?.(!window.rkJumpOn?.())],
               [RKX.hapticOn()?'📳 רטט: פועל':'📳 רטט: כבוי',()=>RKX.setHaptic(!RKX.hapticOn())],
+              ['🎓 עולם התרגול',startTraining],
               ['⏏ יציאה',goHome]];
             acts.forEach(([t,fn],i)=>sign(t,(1-i%3)*1.1,1.77-Math.floor(i/3)*.45,1.02,.38,()=>{pick(fn)();if(campus===state&&!P.current&&!opening&&mode!=='keys')menu()},t.startsWith('⏏')?'#872e50':'#0c4953',-2.98));
           }
@@ -8670,6 +8746,9 @@ async function startDevice(){
             lines:['עולם חדש נוצר, רק בשבילכם','כאן כל שיעור הופך להרפתקה','בוחרים עולם, נכנסים וחוקרים','מוכנים? אתם הולכים ליהנות!']},active)}catch(e){console.warn('lobby intro',e)}
           const now=state.gallery; if(now){now.object3D.visible=true;now.setAttribute('scale','.85 .85 .85');now.setAttribute('animation__show','property: scale; to: 1 1 1; dur: 700; easing: easeOutBack');}
           setTimeout(()=>{if(active())try{RKX.stopMusic()}catch{}},5000);
+          // 17.12: בכניסה הראשונה למשקפת נכנסים לבד לעולם התרגול
+          let seen=false;try{seen=!!localStorage.getItem('rk_training_seen')}catch{}
+          if(!seen&&sc.is('vr-mode'))setTimeout(()=>{if(active())startTraining()},1200);
         };
         Promise.resolve(navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false)).then(vr=>{
           if(vr&&!sc.is('vr-mode'))sc.addEventListener('enter-vr',()=>setTimeout(run,700),{once:true});else run();
