@@ -61,6 +61,22 @@ export function checkWorld(W, {library} = {}){
   if (!W.welcome) M('חסרה ברכת קריין')
   if (!W.badge) S('חסר תג הישג')
 
+  // 17.12.2026 (ברוך: "מאוד חשוב התוכן. סתם משחק ואווירה, יש הרבה"): כל עולם בנוי סביב מטרת למידה, והפעולה בידיים היא הדרך ללמוד אותה
+  const L = W.learn || {}, txt = s => String(s || '').trim()
+  if (!txt(L.goal)) M('חסרה מטרת למידה (learn.goal): מה הילד יודע או יכול לעשות בסוף, מתוכנית הלימודים לשכבה ולמקצוע')
+  else if (len(L.goal) < 15) M('מטרת הלמידה קצרה מדי. כותבים משפט שלם: "בסוף העולם התלמידים יודעים ל..."')
+  const cons = (L.concepts || []).map(txt).filter(Boolean)
+  if (cons.length < 2) M(`צריך 2-6 מושגים שהעולם מלמד (learn.concepts, יש ${cons.length})`)
+  else if (cons.length > 6) S(`יותר מדי מושגים לעולם אחד (${cons.length}). עדיף עד 6`)
+  if (!txt(L.activity)) M('חסרה פעילות מעשית שמלמדת (learn.activity): מה עושים בידיים כדי להבין, ולא רק לראות')
+  else if (!/(תופס|תפיס|מרכיב|הרכב|ממיינ|מיון|מודד|מדיד|מנסה|ניסוי|שוקל|מזיז|מסדר|בונה|בונים|מחבר|משווה|מכניס|מזרים|מסובב|מערבב|מוזג|ממלא)/.test(L.activity)) M('הפעילות המעשית לא מתארת פעולה (לתפוס, להרכיב, למיין, למדוד, לנסות). פעולה שהיא רק קישוט לא מלמדת')
+  if (!txt(L.check)) M('חסרה בדיקת הבנה בסוף (learn.check): איך יודעים שהילד הבין (למשל חידון הסקה או משימת יישום)')
+  const body = [...items.flatMap(it => [it.name, it.fun, ...(it.facts || []), it.task?.q, ...(it.task?.options || [])]), ...quiz.map(q => q.q)].join(' ')
+  const miss = cons.filter(c => !body.includes(c.split(' ')[0]))
+  if (cons.length >= 2 && miss.length) S(`מושגים שלא מופיעים בתחנות או בחידון: ${miss.join(', ')}`)
+  const tasks = items.filter(it => it.task?.q).length
+  if (items.length && tasks < Math.ceil(items.length / 2) && quiz.length < 6) M('עולם של אווירה בלבד: כמעט אין משימות ואין חידון. עולם כזה נפסל')
+
   // תבנית וסגנון
   if (CAT){
     if (W.layout && !CAT.layouts.has(W.layout)) M(`התבנית "${W.layout}" לא קיימת בקוד`)
