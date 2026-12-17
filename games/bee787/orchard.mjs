@@ -9,7 +9,8 @@ export function orchard(root){
   const shapes={
     box:new T.BoxGeometry(),ball:new T.SphereGeometry(.5,16,12),
     leaf:new T.IcosahedronGeometry(.5,1),disc:new T.CylinderGeometry(.5,.5,1,24),
-    hex:new T.CylinderGeometry(.5,.5,1,6),ring:new T.TorusGeometry(.48,.021,8,40)
+    hex:new T.CylinderGeometry(.5,.5,1,6),ring:new T.TorusGeometry(.48,.021,8,40),
+    smooth:new T.SphereGeometry(.5,32,24),cone:new T.ConeGeometry(.5,1,12)
   }
   const mats=new Map()
   function put(parent,shape,color,x,y,z,w,h=w,d=w,tilt=0){
@@ -69,17 +70,64 @@ export function orchard(root){
     for(let i=0;i<24;i++){
       const a=i*2.4,r=1.38-(i%4)*.23,x=Math.sin(a)*r,z=Math.cos(a)*r
       put(foliage,'leaf',[0x29754f,0x489948,0x6cb745][i%3],x,.88+i%4*.42,z,1.75,1.46,1.7,a)
-      for(let j=0;j<5;j++){
-        const b=a+j*1.26
-        put(foliage,'leaf',j%2?0x39804c:0x83bd44,x+.78*Math.sin(b),.77+i%4*.42+.23*Math.sin(i+j),z+.78*Math.cos(b),.21,.58,.1,b).rotation.y=a
+      for(let j=0;j<7;j++){
+        const b=a+j*.9,reach=.7+.16*(j%3)
+        put(foliage,'leaf',[0x39804c,0x83bd44,0x2f6b3f,0x5fa64a][j%4],x+reach*Math.sin(b),.74+i%4*.42+.25*Math.sin(i+j),z+reach*Math.cos(b),.17,.62,.08,b).rotation.y=a
       }
       blossom(foliage,x,.45+i%3*.34,z+.62,.36)
-      if(i%3===0)put(foliage,'ball',0x42602d,x,.44,z+.4,.24,.42,.24)
+      if(i%4===1)blossom(foliage,x*.8,.9+i%3*.3,z+.7,.28)
+      if(i%3===0){
+        // Avocado fruit: a pear shape hanging from a thin stalk.
+        const fx=x*.94,fz=z+.42
+        put(foliage,'disc',0x6b5a32,fx,.66,fz,.016,.2,.016)
+        put(foliage,'ball',0x3f6a2c,fx,.5,fz,.15,.2,.15)
+        put(foliage,'ball',0x335a24,fx,.36,fz,.23,.27,.23)
+      }
     }
     batch(foliage,crown)
   }
-  const flower=blossom(world,...config.flower,.68)
-  blossom(land,...config.other,.68)
+  // A real avocado flower: six pale tepals in two whorls, nine stamens with yellow anthers,
+  // orange nectaries and a single pistil with a white stigma. Opens toward +z.
+  const glints=[]
+  function avocadoFlower(parent,x,y,z,size,sparkle=false,merge=false){
+    const g=group(parent,x,y,z);g.scale.setScalar(size)
+    // merge: build in a loose group and batch it into a few instanced meshes (fewer draw calls).
+    const base=merge?new T.Group():g
+    put(base,'disc',0x5f9238,0,-.28,-.07,.03,.46,.03,.05)
+    const f=group(base);f.rotation.x=Math.PI/2;f.scale.setScalar(1.3)
+    for(let i=0;i<6;i++){
+      const holder=group(f);holder.rotation.y=i*Math.PI/3
+      const outer=i%2===0
+      put(holder,'ball',outer?0xe2eea0:0xf1f5c2,outer?.2:.17,outer?-.005:.01,0,outer?.36:.3,.03,outer?.16:.14,outer?.2:.32)
+      put(holder,'box',0xc5d77a,outer?.2:.17,outer?.018:.032,0,outer?.28:.22,.004,.012,outer?.2:.32)
+      put(holder,'ball',0x7aa944,.07,-.035,0,.16,.04,.07,-.2)
+    }
+    for(let i=0;i<9;i++){
+      const holder=group(f);holder.rotation.y=i*Math.PI*2/9+.2
+      const r=i%3===2?.045:.075
+      put(holder,'disc',0xeef3c4,r,.075,0,.013,.16,.013,-.48)
+      put(holder,'ball',0xf3c21a,r+.075*Math.sin(.48),.075+.08*Math.cos(.48),0,.042,.058,.042)
+      if(sparkle){
+        const glint=new T.Mesh(shapes.ball,glow);glint.scale.setScalar(.018)
+        glint.position.set(r+.04,.18,0);holder.add(glint);glints.push(glint)
+      }
+    }
+    for(let i=0;i<6;i++)put(f,'ball',0xff9b2f,.055*Math.cos(i+.5),.03,.055*Math.sin(i+.5),.035,.025,.035)
+    put(f,'ball',0xb7d65c,0,.02,0,.13,.05,.13)
+    put(f,'disc',0x9ccf4a,0,.09,0,.034,.15,.034)
+    put(f,'ball',0xfcfbe4,0,.17,0,.05,.035,.05)
+    if(merge){
+      base.updateMatrixWorld(true)
+      const sparks=[]
+      base.traverse(o=>{if(glints.includes(o))sparks.push(o)})
+      for(const o of sparks){o.matrixWorld.decompose(o.position,o.quaternion,o.scale);o.removeFromParent();g.add(o)}
+      batch(base,g)
+    }
+    return g
+  }
+  const glow=new T.MeshBasicMaterial({color:0xfff1a0}),glowWhite=new T.MeshBasicMaterial({color:0xffffff})
+  const flower=avocadoFlower(world,...config.flower,.68,true,true)
+  avocadoFlower(land,...config.other,.68)
   const tag=group(world,4.41,1.33,.54)
   put(tag,'box',gold,0,0,0,.37,.2,.06,-.14)
   put(tag,'disc',white,0,.2,0,.02,.35,.02)
@@ -174,29 +222,62 @@ export function orchard(root){
   }
   batch(land,world)
   world.remove(land)
+  // The guide bee: round and fuzzy, striped abdomen, glossy eyes, curled antennae and
+  // translucent wings. It faces +z; game.mjs turns it toward the child and flaps the wings.
   const bee=group(world,-5.55,2,2.48)
-  put(bee,'ball',gold,0,0,0,.65,.56,.65)
-  put(bee,'ball',navy,0,.015,.18,.54,.37,.42)
+  bee.name='guide-bee'
+  const velvet=c=>new T.Color(c)
+  const fuzz=new T.MeshPhysicalMaterial({color:gold,roughness:.92,sheen:1,sheenRoughness:.45,sheenColor:velvet(0xfff3b8)})
+  const stripes=(()=>{
+    const c=document.createElement('canvas');c.width=4;c.height=256
+    const x=c.getContext('2d'),grad=x.createLinearGradient(0,0,0,256)
+    // Top of the canvas is the waist, bottom is the stinger; soft edges read as fur.
+    for(const [s,col] of [[0,'#ffbe22'],[.2,'#ffba1c'],[.27,'#132a44'],[.38,'#0d2848'],[.45,'#ffba1c'],[.56,'#ffb51a'],
+      [.63,'#132a44'],[.74,'#0d2848'],[.8,'#ffb51a'],[.86,'#ffb51a'],[.91,'#0d2848'],[1,'#0d2848']])grad.addColorStop(s,col)
+    x.fillStyle=grad;x.fillRect(0,0,4,256)
+    const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;return t
+  })()
+  const belly=new T.MeshPhysicalMaterial({map:stripes,roughness:.9,sheen:1,sheenRoughness:.5,sheenColor:velvet(0xfff0b0)})
+  const rim=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    vertexShader:'varying vec3 n,v;void main(){vec4 p=modelViewMatrix*vec4(position,1.);n=normalize(normalMatrix*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',
+    fragmentShader:'varying vec3 n,v;void main(){float f=pow(1.-abs(dot(normalize(n),normalize(v))),2.4);gl_FragColor=vec4(1.,.86,.5,f*.5);}'})
+  const eyeMat=new T.MeshPhysicalMaterial({color:0x07142b,roughness:.12,clearcoat:1,clearcoatRoughness:.04})
+  const wingMat=new T.MeshStandardMaterial({color:0xe8fbff,emissive:0x2b7486,emissiveIntensity:.3,roughness:.15,metalness:.1,
+    transparent:true,opacity:.4,depthWrite:false,side:T.DoubleSide})
+  const part=(mat,x,y,z,w,h,d,shell=false)=>{
+    const m=new T.Mesh(shapes.smooth,mat);m.position.set(x,y,z);m.scale.set(w,h,d);bee.add(m)
+    if(shell){const s=new T.Mesh(shapes.smooth,rim);s.scale.setScalar(1.08);m.add(s)}
+    return m
+  }
+  part(fuzz,0,0,0,.56,.54,.56,true)
+  part(fuzz,0,.07,.3,.62,.58,.54,true)
+  const abdomen=part(belly,0,-.04,-.46,.52,.72,.5,true);abdomen.rotation.x=Math.PI/2
+  put(bee,'cone',navy,0,-.05,-.86,.06,.13,.06).rotation.x=-Math.PI/2
+  shapes.antenna=new T.TubeGeometry(new T.CatmullRomCurve3([new V(0,0,0),new V(.02,.12,.03),new V(.08,.24,.1),new V(.16,.29,.17)]),16,.016,6,false)
   for(const side of [-1,1]){
-    put(bee,'ball',0x84fff8,side*.132,.04,.384,.067,.115,.04)
-    put(bee,'disc',navy,side*.17,.32,0,.028,.32,.03,-side*.4)
-    put(bee,'ball',gold,side*.232,.47,0,.085)
-    put(bee,'ball',white,side*.34,-.1,.1,.18)
+    const eye=put(bee,'smooth',0x07142b,side*.125,.12,.52,.15,.19,.09);eye.material=eyeMat
+    put(bee,'ball',0xffffff,side*.1,.17,.555,.045,.05,.02).material=glowWhite
+    put(bee,'ball',0xffffff,side*.145,.08,.56,.02,.022,.01).material=glowWhite
+    put(bee,'ball',0xff9db0,side*.2,0,.5,.08,.045,.03)
+    put(bee,'antenna',navy,side*.09,.33,.38,side,1,1)
+    put(bee,'ball',gold,side*.25,.62,.55,.075)
+    for(let k=0;k<3;k++){
+      const z=[.1,-.02,-.14][k]
+      put(bee,'disc',navy,side*.17,-.25,z,.035,.24,.035,side*(.5+k*.12))
+      put(bee,'ball',navy,side*.235,-.36,z,.05)
+    }
   }
   // A mouth that opens with the narration volume (see game.mjs tick).
-  const mouth=put(bee,'ball',0xff4f6d,0,-.1,.36,.15,.035,.05)
+  const mouth=put(bee,'ball',0x7a1430,0,-.06,.53,.15,.035,.05)
   mouth.name='bee-mouth'
-  bee.name='guide-bee'
-  bee.scale.setScalar(.58)
-  put(bee,'ball',gold,0,-.04,-.38,.44,.44,.68)
-  for(const z of [-.35,-.54]){
-    const ring=put(bee,'disc',navy,0,-.04,z,z===-.35?.45:.4,.089,z===-.35?.45:.4)
-    ring.rotation.x=Math.PI/2
-  }
+  bee.scale.setScalar(.5)
   const wings=[-1,1].map(side=>{
-    const wing=group(bee,.18*side,.16,-.13)
-    put(wing,'ball',0xbceffa,side*.35,0,0,.75,.3,.064)
-    put(wing,'ball',0x83dfe9,side*.23,-.12,-.13,.5,.24,.05)
+    const wing=group(bee,.14*side,.25,-.05)
+    const blade=group(wing);blade.rotation.y=side*.35
+    for(const [x,z,w,d] of [[.3,0,.62,.27],[.22,-.17,.4,.19]]){
+      put(blade,'ball',0xe8fbff,side*x,0,z,w,.02,d).material=wingMat
+      put(blade,'ring',0x8cc9d8,side*x,0,z,w,d,1).rotation.x=Math.PI/2
+    }
     return wing
   })
   const butterflies=[0xf27238,0x6e8cff,0xe74888].map(color=>{
@@ -212,6 +293,9 @@ export function orchard(root){
     return {body,wings}
   })
   function breeze(t,wind){
+    flower.rotation.z=.045*Math.sin(t*1.25)+.02*wind*Math.sin(t*.7)
+    flower.rotation.x=.03*Math.sin(t*1.7)
+    glints.forEach((o,i)=>o.scale.setScalar(.012+.014*Math.max(0,Math.sin(t*2.6+i*1.9))))
     crowns.forEach((c,i)=>{
       c.rotation.z=-wind*(.026+.032*Math.sin(t*1.45+i)+.012*Math.sin(t*3.1+i))
       c.rotation.x=.019*Math.sin(t*1.9+i)
@@ -247,9 +331,9 @@ export function orchard(root){
   const specimens=[]
   const specimen=()=>{const o=group(lens);specimens.push(o);return o}
   const insect=specimen(),copy=bee.clone()
-  copy.name='bee-under-lens';copy.position.set(0,0,0);copy.rotation.y=.78;copy.scale.setScalar(.61);insect.add(copy)
+  copy.name='bee-under-lens';copy.position.set(0,0,0);copy.rotation.y=.78;copy.scale.setScalar(.55);insect.add(copy)
   const bloom=specimen()
-  blossom(bloom,0,0,0,.94)
+  avocadoFlower(bloom,0,.06,0,.95,false,true)
   const avocado=specimen()
   put(avocado,'ball',0x88bd47,0,0,0,.51,.94,.07,-.23)
   put(avocado,'box',0xe6ef8c,0,0,.04,.014,.94,.01,-.23)
@@ -352,10 +436,61 @@ export function orchard(root){
     points.count=n;points.instanceMatrix.needsUpdate=true
     if(n)points.instanceColor.needsUpdate=true
   }
+  // A river of thousands of glowing points leaving the greenhouse vent with the wind.
+  // An illustration only: the counted particles stay in display(). Animated on the GPU.
+  const riverCount=3200, riverGeo=new T.BufferGeometry()
+  {
+    let r=787;const rnd=()=>((r=(1664525*r+1013904223)>>>0)/4294967296)
+    const s1=new Float32Array(riverCount*4),s2=new Float32Array(riverCount*2)
+    for(let i=0;i<riverCount;i++){s1.set([rnd(),rnd(),rnd(),rnd()],i*4);s2.set([rnd(),rnd()],i*2)}
+    riverGeo.setAttribute('position',new T.BufferAttribute(new Float32Array(riverCount*3),3))
+    riverGeo.setAttribute('seed',new T.BufferAttribute(s1,4))
+    riverGeo.setAttribute('seed2',new T.BufferAttribute(s2,2))
+  }
+  const riverMat=new T.ShaderMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,
+    uniforms:{uTime:{value:0},uWind:{value:1},uDensity:{value:1},uSize:{value:30},uOpacity:{value:0}},
+    vertexShader:`uniform float uTime,uWind,uDensity,uSize,uOpacity;
+attribute vec4 seed;attribute vec2 seed2;varying float vA,vHue,vCaught;
+vec3 bez(vec3 a,vec3 b,vec3 c,vec3 d,float u){float v=1.-u;return v*v*v*a+3.*v*v*u*b+3.*v*u*u*c+u*u*u*d;}
+void main(){
+  float caught=step(uDensity,seed.y);
+  float u=fract(seed.x+uTime*(.075+.05*seed.w));
+  float travel=mix(u,u*.13,caught);
+  float dx=(seed.z-.5)*.8,dy=1.33+seed2.x*.65;
+  vec3 p=bez(vec3(dx,dy,-.95),vec3(dx*1.1,dy,.45),vec3(uWind*2.4+dx,dy+.1,.6),
+    vec3(uWind*(5.3+seed.w),dy+.7+seed2.y*.8,1.3+seed.z*.9),travel);
+  float spread=.03+travel*.5;
+  p+=vec3(sin(uTime*1.7+seed.x*61.),sin(uTime*2.3+seed.w*47.)*.6,cos(uTime*1.3+seed2.y*53.))*spread;
+  vec4 mv=modelViewMatrix*vec4(p,1.);
+  gl_Position=projectionMatrix*mv;
+  float d=-mv.z;
+  float fade=smoothstep(0.,.06,u)*(1.-smoothstep(.72,1.,u))*mix(1.,1.-smoothstep(.5,1.,u),caught);
+  vA=fade*uOpacity*smoothstep(.25,.8,d);vHue=seed2.y;vCaught=caught;
+  gl_PointSize=min(48.,uSize*(.55+seed.w*.9)/max(d,.1))*step(.001,vA);
+}`,
+    fragmentShader:`varying float vA,vHue,vCaught;
+void main(){
+  float r=length(gl_PointCoord-.5)*2.;if(r>1.)discard;
+  float glow=pow(1.-r,2.2),core=1.-smoothstep(0.,.35,r);
+  vec3 col=mix(mix(vec3(.16,.45,1.),vec3(.3,.95,1.),vHue),vec3(1.,.72,.25),vCaught*.6);
+  gl_FragColor=vec4(col+core*.7,(glow+core*.5)*vA);
+}`})
+  const river=new T.Points(riverGeo,riverMat);river.frustumCulled=false;river.renderOrder=5;river.visible=false
+  world.add(river)
+  // dt in seconds; density = share of particles that leave the vent (0..1).
+  function riverFrame(dt,{wind,density,speed,opacity,size}){
+    const u=riverMat.uniforms,k=Math.min(1,dt*2.2)
+    u.uTime.value+=dt*speed
+    u.uWind.value+=(wind-u.uWind.value)*Math.min(1,dt*.9)
+    u.uDensity.value+=(density-u.uDensity.value)*k
+    u.uOpacity.value+=(opacity-u.uOpacity.value)*k
+    u.uSize.value=size
+    river.visible=u.uOpacity.value>.01
+  }
   function dispose(){
     world.traverse(o=>{if(o.isInstancedMesh)o.dispose()})
     world.removeFromParent();trail.material.dispose()
-    for(const resource of [...Object.values(shapes),...mats.values(),glass,sky.geometry,sky.material])resource.dispose()
+    for(const resource of [...Object.values(shapes),...mats.values(),glass,sky.geometry,sky.material,fuzz,belly,stripes,rim,eyeMat,wingMat,glow,glowWhite,riverGeo,riverMat])resource.dispose()
   }
-  return {world,ventAir,study,examine,inspectFrame,breeze,bee,mouth,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
+  return {world,riverFrame,ventAir,study,examine,inspectFrame,breeze,bee,mouth,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
 }

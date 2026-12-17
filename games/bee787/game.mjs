@@ -7,6 +7,11 @@ const locations={
   close:[0,1.48],vent:[0,2.55],wide:[0,7.8],wall:[-1.62,2.8],sheet:[-1.7,2.7]
 }
 const phases=['הכוורת','בלשי הפרח','אתגר הרוח','הרכבת המסנן','בגודל של חלקיק','משימת החקלאי','חזרה לפרח','חוקר 787','חקר חופשי']
+const goals=['לעזור לדבורה ולמצוא את הפרח שעליו מצאה את הסיב','לבדוק את החלקיקים על הפרח ולזהות את הסיב',
+  'לגלות לאן הרוח לוקחת את החלקיקים','להרכיב את המסנן בפתח החממה','לראות איך המסנן תופס סיב',
+  'למצוא מסנן שמוריד חלקיקים ומשאיר אוויר לצמחים','לבדוק אם פחות חלקיקים מגיעים לפרח','סיימתם! קיבלתם את תג החוקרים',
+  'לנסות תנאים אחרים בעצמכם']
+const greetText='היי, אני דבורת המחקר של המובילים 787! על פרח אבוקדו מצאתי סיב כחול קטנטן, אולי של פלסטיק. המשימה שלנו: לגלות מאיפה הוא הגיע, ולבנות מסנן שישמור על הפרחים ועל הדבורות. לחצו על יוצאים למשימה כדי להתחיל.'
 const filters={plates:'לוחות',fibre:'סיבים',none:'ללא מסנן'}
 const values=(a,b)=>'לפני '+a+' · אחרי '+b
 const results=([a,b])=>[
@@ -38,15 +43,91 @@ export function play({root,sc,rig,el,voice,leave}){
   controls.object3D.scale.set(.77,.77,1)
   let phase,place,opts,answers,findings,trial,flight,animation,flagSide,reading,
     chosen,holding,installed,fanOn,fieldOn,reveal,muted=false,screen,windPrediction,seen,quizDone
+  // ---------- Narration ----------
+  // Every sentence is recorded once (Leda, teen) and kept in shared storage. A sentence that was not
+  // recorded yet used to be dropped when the child moved on before the recording finished, so the
+  // headset stayed silent. Now one queue loads or records each sentence and speaks it only when ready,
+  // and in the background it prepares the next few sentences of the story, so the next screens are ready too.
+  // Only a few ahead, so a headset never downloads the whole story at once.
+  const VOICE='Leda',STYLE='teen'
+  const spoken=text=>{
+    const t=text.replaceAll('787','שבע, שמונה, שבע')
+      .replaceAll('31 חלקיקי','שלושים ואחד חלקיקי').replaceAll('ו־23 בחוץ','ועשרים ושלושה בחוץ')
+      .replaceAll('7 מתוך 7 משימות','שבע מתוך שבע משימות').replaceAll(' · ','. ')
+    return voice.norm?voice.norm(t):t
+  }
+  const tts={jobs:new Map(),queue:[],working:false,stopped:false,said:0,pending:false}
+  const canRecord=()=>!!voice.ttsBuffer&&voice.voice!=='off'&&voice.on!==false&&(!voice.canTts||voice.canTts(VOICE))
+  function want(line,urgent=false){
+    let job=tts.jobs.get(line)
+    if(!job){job={line,state:'waiting'};job.promise=new Promise(r=>job.resolve=r);tts.jobs.set(line,job)}
+    if(job.state==='waiting'){
+      tts.queue=tts.queue.filter(j=>j!==job)
+      if(urgent)tts.queue.unshift(job);else tts.queue.push(job)
+      work()
+    }
+    return job.promise
+  }
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+  async function work(){
+    if(tts.working)return
+    tts.working=true
+    while(tts.queue.length&&!tts.stopped&&!abort.signal.aborted){
+      const job=tts.queue.shift();job.state='busy'
+      try{await voice.ttsBuffer(job.line,VOICE,STYLE);job.state='ready';job.resolve(true)}
+      catch(e){
+        const m=String(e?.message||e)
+        if(/no_key|503/.test(m)){job.state='failed';job.resolve(false);tts.stopped=true;break}
+        if(/quota/.test(m)){
+          // The voice service allows only a few new sentences a minute. Wait and try again.
+          job.state='waiting';tts.queue.unshift(job)
+          await sleep(Math.max(3000,(voice.quotaUntil||0)-Date.now()+800));continue
+        }
+        job.state='failed';job.resolve(false);tts.jobs.delete(job.line)
+      }
+    }
+    tts.working=false
+  }
   function speak(){
     voice.shutUp()
-    if(!muted){
-      voice.init()
-      const spoken=screen.text.replaceAll('787','שבע, שמונה, שבע')
-        .replaceAll('31 חלקיקי','שלושים ואחד חלקיקי').replaceAll('ו־23 בחוץ','ועשרים ושלושה בחוץ')
-        .replaceAll('7 מתוך 7 משימות','שבע מתוך שבע משימות').replaceAll(' · ','. ')
-      voice.speak(spoken,null,{voice:'Leda',style:'teen',cloudOnly:true})
+    const id=++tts.said
+    tts.pending=false
+    if(muted||!screen?.text)return
+    voice.init()
+    const line=spoken(screen.text)
+    if(!canRecord()){voice.speak(line,null,{voice:VOICE,style:STYLE,cloudOnly:true});return}
+    const job=tts.jobs.get(line)
+    if(job?.state!=='ready'){tts.pending=true;setTimeout(()=>{if(id===tts.said&&tts.pending)draw()},900)}
+    const ready=want(line,true);prepareNext(line)
+    ready.then(ok=>{
+      if(id!==tts.said||muted||abort.signal.aborted)return
+      const late=tts.pending;tts.pending=false
+      if(late)draw()
+      if(ok)voice.speak(line,null,{voice:VOICE,style:STYLE,cloudOnly:true})
+    })
+  }
+  // The story's fixed sentences, in story order, read from this file so the list never falls behind.
+  const story=[],hintFor=new Map()
+  let cursor=-1
+  function prepareNext(line){
+    const i=story.indexOf(line)
+    if(i>=0)cursor=i
+    if(hintFor.has(line))want(hintFor.get(line))
+    for(const next of story.slice(cursor+1,cursor+6))want(next)
+  }
+  async function recordStory(){
+    if(!canRecord())return
+    let source=''
+    try{source=await (await fetch(import.meta.url,{signal:abort.signal})).text()}catch{return}
+    const lines=[],hints=[]
+    for(const m of source.matchAll(/(?:show|info)\('([^'\n]{12,})'[,)]|animate\([^'\n]*?'([^'\n]{12,})'|quiz\('[^']*','([^']+)',\[[^\]]*\],\d+,\s*'([^']*)',\s*'([^']+)'/g)){
+      if(m[1]||m[2])lines.push(m[1]||m[2])
+      else{lines.push(m[3],m[5]);hints.push([m[3],'רמז: '+m[4]+' '+m[3]])}
     }
+    if(abort.signal.aborted)return
+    story.push(...new Set(lines.map(spoken)))
+    hints.forEach(([question,hint])=>hintFor.set(spoken(question),spoken(hint)))
+    prepareNext(screen?.text?spoken(screen.text):'')
   }
   function label(parent,text,x,y,z,width,height,fn,bg='#103650'){
     const n=entity(parent)
@@ -71,6 +152,24 @@ export function play({root,sc,rig,el,voice,leave}){
     }
     return n
   }
+  // A glowing arrow that bobs above the next thing to press.
+  function pointer(parent,x,y,z){
+    const arrow=entity(parent)
+    arrow.setAttribute('position',{x,y,z})
+    arrow.setAttribute('animation','property: position; to: '+x+' '+(y+.12)+' '+z+'; dir: alternate; loop: true; dur: 650; easing: easeInOutSine')
+    const head=document.createElement('a-cone')
+    head.setAttribute('radius-bottom',.09);head.setAttribute('radius-top',0);head.setAttribute('height',.2)
+    head.setAttribute('rotation','180 0 0');head.setAttribute('material','shader:flat;color:#ffd21f')
+    const shaft=document.createElement('a-cylinder')
+    shaft.setAttribute('radius',.03);shaft.setAttribute('height',.18);shaft.setAttribute('position','0 .18 0')
+    shaft.setAttribute('material','shader:flat;color:#ffd21f')
+    const ring=document.createElement('a-torus')
+    ring.setAttribute('radius',.13);ring.setAttribute('radius-tubular',.008);ring.setAttribute('position','0 -.14 0');ring.setAttribute('rotation','90 0 0')
+    ring.setAttribute('material','shader:flat;color:#fff3a8;transparent:true;opacity:.8')
+    ring.setAttribute('animation','property: scale; from: .6 .6 .6; to: 1.3 1.3 1.3; dir: alternate; loop: true; dur: 650')
+    arrow.append(head,shaft,ring)
+    return arrow
+  }
   function button(parent,title,fn){
     const b=document.createElement('button');b.textContent=title;b.onclick=fn;parent.append(b)
   }
@@ -90,7 +189,7 @@ export function play({root,sc,rig,el,voice,leave}){
     ['שתיל חממה','העלים הצעירים צומחים לאורך הגבעול וקולטים אור.'],
     ['פרי אבוקדו','בחתך רואים קליפה, ציפה וגלעין המכיל את הזרע.']
   ]
-  let study=null,anchorNeeded=true,collapsed=false
+  let study=null,anchorNeeded=true,collapsed=false,menuOpen=false
   const comparisons=pair({filter:'plates',field:true,wind:1,fan:100,scenario:0})
   function closeStudy(){
     const saved=study
@@ -131,10 +230,139 @@ export function play({root,sc,rig,el,voice,leave}){
   const mover=()=>rig.components['rk-move']
   function goHome(){if(mover())mover().home();else rig.rkHome()}
   rig.rkHome=()=>{
+    if(intro)endIntro()
     if(study)closeStudy()
     const m=mover();if(m)rig.object3D.rotation.y-=m.yaw()
     const keep=place;jump('hive');place=keep
     anchorNeeded=true;draw()
+  }
+  // ---------- Opening: fade from black, the team logo, the bee flies in buzzing ----------
+  let intro=null,introSeen=false
+  const introSkip=['דלג על הפתיחה',()=>endIntro()]
+  function opening(done){
+    voice.playMusic?.('forest')
+    const card=entity()
+    card.object3D.scale.setScalar(.001)
+    const art=document.createElement('a-image')
+    art.setAttribute('material','shader:flat;transparent:true;alphaTest:.02;anisotropy:8')
+    art.setAttribute('src',logo.src)
+    art.setAttribute('width',.74);art.setAttribute('height',.74);art.setAttribute('position','0 .5 0')
+    card.append(art)
+    const halo=new T.Mesh(new T.TorusGeometry(.43,.012,8,64),new T.MeshBasicMaterial({color:0xffd34a,transparent:true,opacity:.85}))
+    halo.position.set(0,.5,-.02);card.object3D.add(halo)
+    label(card,'בעקבות הדבורה',0,-.05,0,1.9,.32,null,'#0a2c46')
+    label(card,team+' · המנחיל, רמת גן',0,-.33,0,1.9,.17,null,'#0a2c46')
+    // The rig's own fade sphere (the one teleport uses) follows the head in the headset too.
+    const fade=rig.querySelector('#rkFade')?.getObject3D('mesh')?.material||null
+    if(fade)fade.opacity=1
+    intro={start:null,card,halo,fade,done,path:null}
+    screen={text:'',actions:[introSkip],detail:'',target:null};draw()
+  }
+  function placeIntro(now){
+    const eye=new T.Vector3(),dir=new T.Vector3()
+    sc.camera.getWorldPosition(eye);sc.camera.getWorldDirection(dir);dir.y=0;dir.normalize()
+    const right=new T.Vector3(-dir.z,0,dir.x),at=(f,r,u)=>eye.clone().addScaledVector(dir,f).addScaledVector(right,r).add(new T.Vector3(0,u,0))
+    intro.start=now
+    intro.card.object3D.position.copy(at(2.5,0,.1))
+    intro.card.object3D.rotation.y=Math.atan2(-dir.x,-dir.z)
+    intro.path=[at(15,-7,4.2),at(6,5,2.4),at(3.4,-1.7,.7),at(1.92,.81,.06)]
+    g.bee.position.copy(intro.path[0])
+  }
+  function endIntro(proceed=true){
+    if(!intro)return
+    const {card,halo,fade,done}=intro
+    intro=null
+    card.remove();halo.geometry.dispose();halo.material.dispose()
+    if(fade)fade.opacity=0
+    landUntil=0
+    if(proceed)done()
+  }
+  const ease=u=>u<.5?4*u*u*u:1-(-2*u+2)**3/2
+  const pop=u=>{const c=1.70158;return 1+(c+1)*(u-1)**3+c*(u-1)**2}
+  const curve=(p,u,out)=>{
+    const v=1-u
+    return out.set(0,0,0).addScaledVector(p[0],v*v*v).addScaledVector(p[1],3*v*v*u)
+      .addScaledVector(p[2],3*v*u*u).addScaledVector(p[3],u*u*u)
+  }
+  const ahead=new T.Vector3()
+  function introFrame(now){
+    if(!intro.start)placeIntro(now)
+    const s=(now-intro.start)/1000
+    if(intro.fade)intro.fade.opacity=Math.max(0,1-s/1.6)
+    const fly=Math.min(1,Math.max(0,(s-.4)/6.2)),e=ease(fly)
+    curve(intro.path,e,g.bee.position)
+    if(fly<1){curve(intro.path,Math.min(1,e+.02),ahead);g.bee.lookAt(ahead)}else g.bee.lookAt(eye)
+    const grow=s<1.8?0:s<2.5?pop((s-1.8)/.7):s<8.2?1:Math.max(.001,1-(s-8.2)/.5)
+    intro.card.object3D.scale.setScalar(Math.max(.001,grow))
+    intro.halo.rotation.z=s*.8;intro.halo.material.opacity=.55+.3*Math.sin(s*3)
+    if(s>8.7)endIntro()
+  }
+  // ---------- Sound: forest music, wind, the greenhouse fan and a buzz that comes from the bee ----------
+  // The bus is RKX's ambience bus, so switching worlds (RKX.stop / stopAllSound) silences it too.
+  let sound=null
+  function soundscape(){
+    if(!voice.init?.()||!voice.ctx)return null
+    const c=voice.ctx
+    voice.stopAmb?.()
+    const bus=c.createGain();bus.gain.value=0;bus.connect(voice.master);voice.amb=bus
+    bus.gain.setTargetAtTime(1,c.currentTime,.8)
+    const buffer=c.createBuffer(1,c.sampleRate*2,c.sampleRate),data=buffer.getChannelData(0)
+    for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1
+    const sources=[]
+    const noise=()=>{const n=c.createBufferSource();n.buffer=buffer;n.loop=true;n.start();sources.push(n);return n}
+    const osc=(type,f)=>{const o=c.createOscillator();o.type=type;o.frequency.value=f;o.start();sources.push(o);return o}
+    const filter=(type,f,q=.7)=>{const b=c.createBiquadFilter();b.type=type;b.frequency.value=f;b.Q.value=q;return b}
+    const gain=v=>{const x=c.createGain();x.gain.value=v;return x}
+    const panner=()=>{const p=c.createPanner();p.panningModel='HRTF';p.distanceModel='inverse';p.refDistance=1.2;p.rolloffFactor=1;p.connect(bus);return p}
+    // Wind: low rumbling noise with slow gusts.
+    const wind=gain(.05),gust=osc('sine',.09),gustDepth=gain(.03),windTone=filter('lowpass',420)
+    gust.connect(gustDepth);gustDepth.connect(wind.gain)
+    noise().connect(windTone);windTone.connect(wind);wind.connect(bus)
+    // Fan: a hum and filtered air hiss, placed at the vent.
+    const fanPan=panner(),fan=gain(0),hum=osc('sawtooth',46),humTone=filter('lowpass',160),hiss=filter('bandpass',900,.6)
+    hum.connect(humTone);humTone.connect(fan);noise().connect(hiss);hiss.connect(fan);fan.connect(fanPan)
+    setPos(fanPan,{x:0,y:1.65,z:-.5})
+    // Buzz: two detuned saws with a fast wobble, placed on the bee.
+    const buzzPan=panner(),buzz=gain(0),wing=gain(1),tone=filter('bandpass',640,1.1),wobble=osc('sine',23),wobbleDepth=gain(.35)
+    osc('sawtooth',228).connect(tone);osc('sawtooth',231.5).connect(tone)
+    wobble.connect(wobbleDepth);wobbleDepth.connect(wing.gain)
+    tone.connect(wing);wing.connect(buzz);buzz.connect(buzzPan)
+    return {bus,fan,buzz,buzzPan,last:{},
+      stop(){
+        sources.forEach(n=>{try{n.stop()}catch{}})
+        if(voice.amb===bus)voice.stopAmb?.()
+        else try{bus.disconnect()}catch{}
+      }}
+  }
+  function setPos(p,v){
+    try{if(p.positionX){p.positionX.value=v.x;p.positionY.value=v.y;p.positionZ.value=v.z}else p.setPosition(v.x,v.y,v.z)}catch{}
+  }
+  function level(node,key,value){
+    if(Math.abs((sound.last[key]??-1)-value)<.004)return
+    sound.last[key]=value;node.gain.setTargetAtTime(value,voice.ctx.currentTime,.25)
+  }
+  function soundFrame(spinning){
+    if(!sound||voice.amb!==sound.bus)return
+    setPos(sound.buzzPan,g.bee.getWorldPosition(beePos))
+    const talking=!!voice.vo
+    level(sound.buzz,'buzz',(intro?(intro.start&&(performance.now()-intro.start)<7000?.32:.06):flight!==null?.2:.035)*(talking?.35:1))
+    level(sound.fan,'fan',spinning?.09*opts.fan/100:0)
+  }
+  const beePos=new T.Vector3()
+  // ---------- River of glowing particles ----------
+  const outShare=new Map()
+  function riverDensity(){
+    if(!opts.fan)return 0
+    const filter=installed?opts.filter:'none',field=installed&&fieldOn
+    const key=[opts.scenario,opts.fan,filter,field].join()
+    if(!outShare.has(key))outShare.set(key,run({...opts,filter,field}).out/config.inside)
+    return outShare.get(key)
+  }
+  function pointScale(){
+    const r=sc.renderer
+    if(r?.xr?.isPresenting)return .03*1900/2
+    const h=r?.domElement?.height||900,fov=(sc.camera.fov||80)*Math.PI/360
+    return .03*h/(2*Math.tan(fov))
   }
   function jump(key){
     anchorNeeded=true
@@ -170,7 +398,17 @@ export function play({root,sc,rig,el,voice,leave}){
     const {text,actions,detail,target}=screen
     const xr=sc.is('vr-mode')
     ui.hidden=xr
-    const title=study?(study.index<0?'חתך החממה':specimens[study.index][0]):phase<7?(phase+1)+' / 7 · '+phases[phase]:phases[phase]
+    if(intro){
+      ui.classList.add('bee-opening')
+      nav.replaceChildren();aside.replaceChildren();footer.replaceChildren()
+      button(nav,introSkip[0],introSkip[1])
+      controls.replaceChildren();objects.replaceChildren()
+      if(xr)label(controls,introSkip[0],0,-1.2,-2.45,1.3,.28,introSkip[1],'#056456')
+      return refresh()
+    }
+    ui.classList.remove('bee-opening')
+    const title=study?(study.index<0?'חתך החממה':specimens[study.index][0]):phase<7?'שלב '+(phase+1)+' מתוך 7 · '+phases[phase]:phases[phase]
+    const goal=study?'חוקרים מקרוב. "חזרה למשימה" ממשיך מאיפה שעצרתם':'המשימה עכשיו: '+goals[phase]
     const common=[['🏠 נקודת ההתחלה',goHome],[study?'מרכוז':'חזור לדבורה',()=>{anchorNeeded=true;if(!study)jump(place);draw()}],
       ...(study?[]:[['פינת מחקר',()=>research()],['זכוכית מגדלת',()=>research(0)]]),['שמע שוב',()=>{muted=false;speak()}],
       [muted?'הפעל קול':'השתק',()=>{muted=!muted;draw();speak()}],['התחל מחדש',reset],['חזור ללובי',leave]]
@@ -182,6 +420,9 @@ export function play({root,sc,rig,el,voice,leave}){
     if(detail)aside.textContent=detail
     if(!study&&phase===7){const img=new Image();img.src=new URL('branch.jpg',import.meta.url).href;img.alt='הענף שסימנתם';aside.prepend(img)}
     const caption=document.createElement('strong');caption.textContent=title
+    const aim=document.createElement('em');aim.className='bee-goal';aim.textContent=goal
+    if(tts.pending)aim.textContent+=' · הקול נטען…'
+    caption.append(aim)
     const choices=document.createElement('div')
     const message=document.createElement('section');message.append(caption,text)
     footer.append(message,choices);footer.scrollTop=0
@@ -194,6 +435,7 @@ export function play({root,sc,rig,el,voice,leave}){
     if(target){
       const [x,y,z,index=0]=target
       label(objects,actions[index][0],x,y,z,1.15,.24,actions[index][1],'#006658')
+      pointer(objects,x,y+.36,z)
     }
     // Direct selection on the three specimens as well as the seated controls.
     if(!study&&g.flower.scale.x>1 && actions.length>=3){
@@ -228,14 +470,20 @@ export function play({root,sc,rig,el,voice,leave}){
         img.setAttribute('position','-2.85 1.26 -2.7');controls.append(img)
       }
       // All panel slots are fixed relative to the station, independent of gaze and copy length.
-      label(controls,title,0,-.43,-2.45,2.95,.2)
-      label(controls,wrap(text,46),0,-.815,-2.45,2.95,.54)
-      actions.forEach(([name,fn],i)=>{
-        const cols=actions.length===1?1:2
-        label(controls,wrap(name,22),cols===1?0:(.5-i%2)*1.5,-1.265-Math.floor(i/2)*.32,-2.45,cols===1?2.95:1.45,.29,fn,'#056456')
-      })
-      common.forEach(([name,fn],i)=>label(controls,name,2.11,.23-i*.29,-2.45,1.07,.25,fn))
-      if(detail)label(controls,detail.replaceAll('\n','|'),-2.46,-.52,-2.45,1.8,1.32)
+      // Title and the current objective sit on top, the menu button right beside them.
+      label(controls,title+'|'+goal+(tts.pending?' · הקול נטען':''),0,-.37,-2.45,2.95,.32,null,'#0b3e5c')
+      label(controls,menuOpen?'סגירת התפריט':'תפריט',1.95,-.37,-2.45,.82,.32,()=>{menuOpen=!menuOpen;draw()},'#c25a08')
+      if(menuOpen){
+        label(controls,'תפריט · בחרו פעולה',0,-.75,-2.45,2.95,.3)
+        common.forEach(([name,fn],i)=>label(controls,name,(1-i%3)*1,-1.1-Math.floor(i/3)*.32,-2.45,.95,.29,()=>{menuOpen=false;fn()},'#0c4953'))
+      }else{
+        label(controls,wrap(text,46),0,-.815,-2.45,2.95,.54)
+        actions.forEach(([name,fn],i)=>{
+          const cols=actions.length===1?1:2
+          label(controls,wrap(name,22),cols===1?0:(.5-i%2)*1.5,-1.265-Math.floor(i/2)*.32,-2.45,cols===1?2.95:1.45,.29,fn,i===0&&!target?'#b8560b':'#056456')
+        })
+        if(detail)label(controls,detail.replaceAll('\n','|'),-2.46,-.52,-2.45,1.8,1.32)
+      }
     }
     refresh()
   }
@@ -289,8 +537,12 @@ export function play({root,sc,rig,el,voice,leave}){
     g.flower.scale.setScalar(.68)
     g.bee.position.set(-5.52,2,2.4);g.vane.rotation.y=0;g.display([],0,false)
     board('עמדת החקלאי|נתוני הדמיה');jump('hive')
-    show('היי, אני דבורת המחקר של המובילים 787! מצאתי משהו מוזר על פרח אבוקדו. תעזרו לי לגלות איך הוא הגיע לשם?',
-      config.scenarios.map(({label},i)=>[label,()=>{opts.scenario=i;hive()}]))
+    const greet=()=>show(greetText,
+      [['יוצאים למשימה',()=>{opts.scenario=0;hive()}],['משימה מתקדמת · '+config.scenarios[1].label,()=>{opts.scenario=1;hive()}]])
+    menuOpen=false
+    if(intro)endIntro(false)
+    if(introSeen)return greet()
+    introSeen=true;opening(greet)
   }
   function hive(){
     info('כשאני עוברת מפרח לפרח, גרגרי אבקה נדבקים אליי ועוזרים להאבקה. חוקרים מצאו על דבורי דבש גם סיבים ושברי פלסטיק.',()=>
@@ -542,16 +794,23 @@ export function play({root,sc,rig,el,voice,leave}){
     const spinning=fanOn||phase<3
     if(spinning)g.rotor.rotation.z-=dt*opts.fan*.06
     g.ventAir(t,spinning&&!study&&!animation,opts.wind,opts.fan)
+    g.riverFrame(dt,{wind:opts.wind,density:riverDensity(),speed:opts.fan/100,
+      opacity:spinning&&!study?(animation?.18:1):0,size:pointScale()})
+    soundFrame(spinning)
     if(study){g.inspectFrame((now-study.since)/1000);return}
     sc.camera.getWorldPosition(eye)
     sc.camera.getWorldDirection(heading)
     heading.y=0;heading.normalize()
 
 
-    g.wings.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.55+.36*Math.sin(now*.027)))
+    // Fast wing beats, faster while flying, plus a gentle hover bob.
+    const beat=intro||flight!==null?.13:.105
+    g.wings.forEach((o,i)=>o.rotation.z=(i?1:-1)*(.28+.52*Math.sin(now*beat)))
     talk+=((voice.level?.()||0)-talk)*Math.min(1,dt*18)
     g.mouth.scale.set(.15-.03*talk,.035+.17*talk,.05)
-    if(flight!==null){
+    if(intro){
+      introFrame(now)
+    }else if(flight!==null){
       const u=Math.min(1,(now-flight)/6700)
       g.bee.position.set(-5.52+10.01*u,2-.09*u+Math.sin(Math.PI*u)*.87,2.4-1.63*u)
       if(u===1){flight=null;landUntil=now+1500}
@@ -563,8 +822,9 @@ export function play({root,sc,rig,el,voice,leave}){
       goal.y+=.06+.065*Math.sin(t*2.7)
       g.bee.position.lerp(goal,1-Math.exp(-dt*3.4))
     }
-    g.bee.lookAt(eye)
+    if(!intro)g.bee.lookAt(eye)
     g.bee.rotateZ(.065*Math.sin(t*2))
+    g.bee.rotateX(.05*Math.sin(t*1.3))
 
     const a=animation
     if(a&&!a.paused){
@@ -577,6 +837,15 @@ export function play({root,sc,rig,el,voice,leave}){
     tick(){this.el.beeFrame?.(performance.now())}
   })
   root.beeFrame=tick;root.setAttribute('bee-clock','')
+  try{sound=soundscape()}catch(e){console.warn('bee787 sound',e);sound=null}
   reset()
-  return ()=>{abort.abort();delete rig.rkHome;root.removeAttribute('bee-clock');delete root.beeFrame;ui.remove();g.dispose();voice.shutUp()}
+  // The greeting first (while the opening plays), then the rest of the story in order.
+  try{want(spoken(greetText),true);recordStory()}catch(e){console.warn('bee787 narration',e)}
+  return ()=>{
+    abort.abort();tts.stopped=true;tts.queue.length=0;delete rig.rkHome;root.removeAttribute('bee-clock');delete root.beeFrame
+    endIntro(false)
+    try{sound?.stop()}catch{};sound=null
+    voice.stopMusic?.();voice.shutUp()
+    ui.remove();g.dispose()
+  }
 }

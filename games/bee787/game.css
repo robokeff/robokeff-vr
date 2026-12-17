@@ -44,3 +44,8 @@
 .bee-ui aside{max-width:min(280px,38%);font-size:13px}
 @media(max-height:500px){.bee-ui footer{height:42%;padding:4px 7px}}
 .bee-ui.collapsed footer,.bee-ui.collapsed aside,.bee-ui.collapsed nav button:not(:nth-last-child(2)){display:none}
+/* Opening: only the skip button over the cinematic. */
+.bee-ui.bee-opening footer,.bee-ui.bee-opening aside{display:none}
+.bee-ui.bee-opening nav{justify-content:flex-end}
+/* The current objective under the step title. */
+.bee-ui footer strong .bee-goal{display:block;color:#bff7ec;font-style:normal;font-weight:600;margin-top:2px}
