@@ -4767,7 +4767,7 @@ function registerWorldMove(){
       g.innerHTML = [['home', '🏠 להתחלה'], ['lobby', '⌂ ללובי'], ['stick', '🕹 ג׳ויסטיק'], ['jump', this.jumpLabel()], ['voice', this.voiceLabel()], ['guide', '📖 מדריך']].map(([k, label], i) =>
         `<a-entity data-k="${k}" rk-ontop="60" position="0 ${(0.105 - i * 0.042).toFixed(3)} 0" he-text="value:*${label}; width:0.122; height:0.037; size:70; bg:rgba(25,81,111,0.96); border:#ffe197"></a-entity>`).join('') +
         // מספר הגרסה, כדי לראות במשקפת שהגרסה החדשה עלתה
-        `<a-entity rk-ontop="60" position="0 -0.14 0" he-text="value:גרסה ${typeof APP_VERSION !== 'undefined' ? APP_VERSION.slice(-6) : ''}; width:0.14; height:0.022; size:60; bg:rgba(0,0,0,0.55); color:#ffffff"></a-entity>`;
+        `<a-entity rk-ontop="60" position="0 -0.14 0" he-text="value:מערכת #${typeof APP_VERSION !== 'undefined' ? APP_VERSION.slice(-6) : ''}; width:0.14; height:0.022; size:60; bg:rgba(0,0,0,0.55); color:#ffffff"></a-entity>`;
       this.el.append(g); g.object3D.visible = false;
       this.jumpFn = () => g.querySelector('[data-k=jump]')?.setAttribute('he-text', 'value', '*' + this.jumpLabel()); window.addEventListener('rk-jump', this.jumpFn);
       this.voiceFn = () => g.querySelector('[data-k=voice]')?.setAttribute('he-text', 'value', '*' + this.voiceLabel()); window.addEventListener('rk-voice', this.voiceFn);
@@ -9230,7 +9230,7 @@ async function startDevice(){
             shade.setAttribute('width',3.5);shade.setAttribute('height',1.9);shade.setAttribute('position','0 1.5 -3.02');
             shade.setAttribute('material','shader:flat;color:#081a2e;opacity:.94;transparent:true');
             shade.setAttribute('rk-ontop','49');shade.classList.add('clickable');gallery.append(shade);
-            sign('תפריט · בחרו פעולה',0,2.2,3.3,.3,null,'#0a2c46',-3);
+            sign('תפריט  ·  גרסת המערכת #'+String(APP_VERSION).slice(-6),0,2.2,3.3,.3,null,'#0a2c46',-3);
             const acts=[['🏠 נקודת ההתחלה',state.lobbyStart],['🔁 שמע שוב',()=>{try{RKX.speak('בחרו עולם. לוחצים על הכרטיס שמתחת לדגם כדי להיכנס.')}catch{}}],
               ['🔍 חיפוש',()=>{draft=query;go('keys')}],
               ...(recent.length?[['▶ להמשיך',()=>recent.length>1?go('recent'):openWorld(recent[0])]]:[]),
