@@ -4627,7 +4627,7 @@ function registerWorldMove(){
         if (this.data.bat && this.hist.length > 1) { const a = this.hist[0], b = this.hist[this.hist.length - 1], tt = (b.t - a.t) / 1000;
           if (tt > 0.01) { const v = new THREE.Vector3().subVectors(b.p, a.p).divideScalar(tt), head = o.localToWorld(new THREE.Vector3(0, 0.1, 0));
             for (const e of window.__rkGrab) { const c = e.components?.['rk-grab']; if (!c?.data.ball || c.holder || performance.now() < (c.hitAt || 0)) continue;
-              const bp = e.object3D.getWorldPosition(new THREE.Vector3()); if (bp.distanceTo(head) > 0.12) continue;
+              const bp = e.object3D.getWorldPosition(new THREE.Vector3()); if (bp.distanceTo(head) > 0.13) continue;
               const sp = Math.max(1.2, v.length() * 1.4); const dir = v.lengthSq() > 0.04 ? v.clone().normalize() : bp.clone().sub(head).normalize();
               c.vel = dir.multiplyScalar(Math.min(8, sp)); c.vel.y += 0.9; c.half = null; c.peg = null; clearTimeout(c.homeT); c.hitAt = performance.now() + 250;
               try { RKX.fx('pop'); RKX.buzz(0.6, 40, this.who); } catch {} } } }
@@ -5204,6 +5204,15 @@ function registerWorldMove(){
     b.setAttribute('he-text', {value: '*' + label, width: el.dataset.radio ? 1.3 : .5, height: el.dataset.radio ? .36 : .14, size: 60, bg: 'rgba(10,25,50,.92)', border: '#ffe14d'});
     el.append(b); setTimeout(() => b.remove(), 3000);
   };
+  // 18.12 (בקשת ברוך: "עמוד עם סל בפינת המשחקים"): סל כדורסל. כדור שנופל דרך הטבעת מלמעלה = סל (צליל, רטט וקריאה)
+  if (!AFRAME.components['rk-hoop']) AFRAME.registerComponent('rk-hoop', {init(){ this.prev = new Map(); this.c = new THREE.Vector3(); this.b = new THREE.Vector3(); this.last = 0; },
+    tick(t){ if (!this.el.object3D.visible || !window.__rkGrab) return; let o = this.el.object3D; while (o) { if (!o.visible) return; o = o.parent; }
+      const ring = this.el.querySelector('.rk-hoop-ring'); if (!ring) return; ring.object3D.getWorldPosition(this.c);
+      for (const e of window.__rkGrab) { const g = e.components?.['rk-grab']; if (!g || !g.data?.ball || !e.object3D) continue;
+        e.object3D.getWorldPosition(this.b); const py = this.prev.get(e); this.prev.set(e, this.b.y);
+        if (g.holder || py == null) continue;
+        if (py > this.c.y && this.b.y <= this.c.y && Math.hypot(this.b.x - this.c.x, this.b.z - this.c.z) < 0.15 && t - this.last > 1500) { this.last = t;
+          try { RKX.fx('win'); } catch {} try { RKX.buzz(0.6, 80); } catch {} try { RKX.speak('סל! כל הכבוד'); } catch {} } } }});
   if (!AFRAME.components['rk-radio']) AFRAME.registerComponent('rk-radio', {init(){ this.el.classList.add('clickable'); this.el.addEventListener('click', () => rkRadioToggle(this.el)); }});
   AFRAME.registerComponent('rk-planet', {schema: {type: 'string', default: 'earth'},
     init(){ this.spin = (0.12 + (this.data.length % 4) * 0.05) * (this.data === 'moon' ? 0.5 : 1); },
@@ -8807,7 +8816,7 @@ async function startDevice(){
         rig.object3D.position.set(0,0,0);rig.object3D.rotation.set(0,0,0);delete rig.rkHome;move?.setHome();
         sc.querySelector('.rk-floor').classList.remove('clickable');
       };
-      const ROW_Y=2.55,ROW_Z=-3.6; // שורת הדפים והתפריט בלובי
+      const ROW_Y=2.68,ROW_Z=-4.5; // שורת הדפים והתפריט בלובי
       function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=state.gallery){
         const n=document.createElement('a-entity');n.setAttribute('position',{x,y,z});
         // 17.12 (בקשת ברוך, "טיפה להקטין אותם"): שלטי הלובי קטנים ב-14%, באותו מקום, כדי שלא יעלו אחד על השני
@@ -9015,11 +9024,11 @@ async function startDevice(){
       // 17.12 (בקשת ברוך): צעצועים לתפוס, לזרוק ולבנות בלובי, על שני שולחנות עגולים לפני נקודת ההתחלה.
       // מה שמניחים על שולחן או על קובייה נשאר שם (rk-surface + stay); מה שנפל לרצפה חוזר לשולחן אחרי 25 שניות
       function lobbyEnv(){const table=(x,toys)=>`<a-entity position="${x} 0 -0.75" rk-toybox><a-cylinder rk-surface radius=".36" height=".8" position="0 .4 0" color="#1e3a5f"></a-cylinder>
-        <a-torus radius=".36" radius-tubular=".012" rotation="90 0 0" position="0 .8 0" material="shader:flat;color:#ffe14d"></a-torus>${toys}</a-entity>`;
+        <a-torus radius=".36" radius-tubular=".012" rotation="90 0 0" position="0 .8 0" material="shader:flat;color:#ffe14d"></a-torus><a-image src="assets/logo.svg" width=".3" height=".3" position="0 .44 .362" material="transparent:true;alphaTest:.05"></a-image>${toys}</a-entity>`;
         // 18.12 (בקשת ברוך): שולחן שלישי, משחק השחלה (3 עמודים בגבהים שונים ו־6 טבעות בגדלים שונים), ומחבט עם כדור
         const table3=`<a-entity position="0 0 -1.35" rk-toybox><a-box rk-surface width="1.25" height=".72" depth=".42" position="0 .36 0" color="#1e3a5f"></a-box>
-          <a-box width="1.27" height=".012" depth=".44" position="0 .72 0" material="shader:flat;color:#ffe14d"></a-box><a-cylinder rk-peg radius=".014" height="0.14" position="-0.42 0.790 -.08" color="#f59e0b"></a-cylinder><a-cylinder radius=".045" height=".012" position="-0.42 .726 -.08" color="#f59e0b"></a-cylinder><a-cylinder rk-peg radius=".014" height="0.2" position="-0.2 0.820 -.08" color="#22c55e"></a-cylinder><a-cylinder radius=".045" height=".012" position="-0.2 .726 -.08" color="#22c55e"></a-cylinder><a-cylinder rk-peg radius=".014" height="0.26" position="0.02 0.850 -.08" color="#3b82f6"></a-cylinder><a-cylinder radius=".045" height=".012" position="0.02 .726 -.08" color="#3b82f6"></a-cylinder><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.045" radius-tubular=".013" rotation="90 0 0" position="-0.52 .735 0.11" color="#ef4444"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.055" radius-tubular=".013" rotation="90 0 0" position="-0.4 .735 0.13" color="#f97316"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.04" radius-tubular=".013" rotation="90 0 0" position="-0.27 .735 0.11" color="#eab308"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.06" radius-tubular=".013" rotation="90 0 0" position="-0.15 .735 0.13" color="#a855f7"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.05" radius-tubular=".013" rotation="90 0 0" position="-0.03 .735 0.11" color="#ec4899"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.045" radius-tubular=".013" rotation="90 0 0" position="0.08 .735 0.13" color="#14b8a6"></a-torus><a-entity rk-grab="home:30;stay:true;bat:true" position=".33 .74 .02" rotation="-90 0 0"><a-cylinder radius=".014" height=".16" position="0 -.06 0" color="#7c4a1e"></a-cylinder><a-box width=".13" height=".15" depth=".02" position="0 .09 0" color="#dc2626"></a-box></a-entity><a-sphere rk-grab="home:8;ball:true" radius=".035" position=".5 .76 -.1" color="#d9f99d"></a-sphere></a-entity>`;
-        return lobbyEnv0()+table3+table(.95,`<a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.16 .86 .05" color="#ffc53d"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position=".02 .86 .14" color="#22c55e"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.02 .86 -.16" color="#a78bfa"></a-box><a-sphere rk-grab="home:25;stay:true" radius=".06" position=".16 .87 .04" color="#ff5a8a"></a-sphere><a-cylinder rk-grab="home:25;stay:true" radius=".045" height=".13" position=".14 .88 -.12" color="#38bdf8"></a-cylinder>`)+table(-.95,`<a-entity rk-radio position="-.02 .8 .02"><a-entity rk-glb="src:assets/models/radio.glb;fit:m;size:.16;fb:star"></a-entity><a-box width=".2" height=".16" depth=".14" position="0 .08 0" material="transparent:true;opacity:0;depthWrite:false"></a-box></a-entity><a-box rk-grab="home:25;stay:true" rk-surface width=".12" height=".12" depth=".12" position=".14 .87 .06" color="#f97316"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".08" height=".08" depth=".08" position=".16 .85 -.13" color="#facc15"></a-box><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".05" height=".14" position="-.14 .88 .08" color="#38bdf8"></a-cylinder><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".035" height=".2" position="-.05 .91 -.15" color="#f472b6"></a-cylinder><a-torus rk-grab="home:25;stay:true" radius=".06" radius-tubular=".016" rotation="90 0 0" position="-.16 .83 -.1" color="#4ade80"></a-torus><a-sphere rk-grab="home:25;stay:true" radius=".05" position=".0 .86 .17" color="#60a5fa"></a-sphere>`)}
+          <a-box width="1.27" height=".012" depth=".44" position="0 .72 0" material="shader:flat;color:#ffe14d"></a-box><a-image src="assets/logo.svg" width=".34" height=".34" position="0 .38 .212" material="transparent:true;alphaTest:.05"></a-image><a-image src="assets/logo.svg" width=".14" height=".14" position=".46 .7215 .12" rotation="-90 0 0" material="transparent:true;alphaTest:.05"></a-image><a-cylinder rk-peg radius=".014" height="0.14" position="-0.42 0.790 -.08" color="#f59e0b"></a-cylinder><a-cylinder radius=".045" height=".012" position="-0.42 .726 -.08" color="#f59e0b"></a-cylinder><a-cylinder rk-peg radius=".014" height="0.2" position="-0.2 0.820 -.08" color="#22c55e"></a-cylinder><a-cylinder radius=".045" height=".012" position="-0.2 .726 -.08" color="#22c55e"></a-cylinder><a-cylinder rk-peg radius=".014" height="0.26" position="0.02 0.850 -.08" color="#3b82f6"></a-cylinder><a-cylinder radius=".045" height=".012" position="0.02 .726 -.08" color="#3b82f6"></a-cylinder><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.045" radius-tubular=".013" rotation="90 0 0" position="-0.52 .735 0.11" color="#ef4444"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.055" radius-tubular=".013" rotation="90 0 0" position="-0.4 .735 0.13" color="#f97316"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.04" radius-tubular=".013" rotation="90 0 0" position="-0.27 .735 0.11" color="#eab308"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.06" radius-tubular=".013" rotation="90 0 0" position="-0.15 .735 0.13" color="#a855f7"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.05" radius-tubular=".013" rotation="90 0 0" position="-0.03 .735 0.11" color="#ec4899"></a-torus><a-torus rk-grab="home:30;stay:true;ring:true" rk-surface radius="0.045" radius-tubular=".013" rotation="90 0 0" position="0.08 .735 0.13" color="#14b8a6"></a-torus><a-entity rk-grab="home:30;stay:true;bat:true" position=".33 .735 .02" rotation="-90 0 0"><a-cylinder radius=".078" height=".014" rotation="90 0 0" position="0 .1 0" color="#dc2626"></a-cylinder><a-cylinder radius=".079" height=".004" rotation="90 0 0" position="0 .1 -.009" color="#111827"></a-cylinder><a-box width=".032" height=".12" depth=".024" position="0 -.025 0" color="#c08a4a"></a-box><a-box width=".05" height=".03" depth=".022" position="0 .03 0" color="#c08a4a"></a-box><a-box width=".2" height=".3" depth=".08" position="0 .04 0" material="transparent:true;opacity:0;depthWrite:false"></a-box></a-entity><a-sphere rk-grab="home:8;ball:true" radius=".04" position=".52 .77 -.1" color="#d9f99d"></a-sphere><a-sphere rk-grab="home:8;ball:true" radius=".04" position=".52 .77 .1" color="#fb923c"></a-sphere></a-entity>`;
+        return lobbyEnv0()+`<a-entity position="-.95 0 -.75"><a-cylinder radius=".07" height=".8" position="0 .4 0" color="#1e3a5f"></a-cylinder><a-entity rk-radio position="-.02 .8 .02"><a-entity rk-glb="src:assets/models/radio.glb;fit:m;size:.16;fb:star"></a-entity><a-box width=".2" height=".16" depth=".14" position="0 .08 0" material="transparent:true;opacity:0;depthWrite:false"></a-box></a-entity></a-entity><a-entity class="rk-playcorner" visible="false">`+table3+table(.95,`<a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.16 .86 .05" color="#ffc53d"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position=".02 .86 .14" color="#22c55e"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".1" height=".1" depth=".1" position="-.02 .86 -.16" color="#a78bfa"></a-box><a-sphere rk-grab="home:25;stay:true" radius=".06" position=".16 .87 .04" color="#ff5a8a"></a-sphere><a-cylinder rk-grab="home:25;stay:true" radius=".045" height=".13" position=".14 .88 -.12" color="#38bdf8"></a-cylinder>`)+table(-.95,`<a-box rk-grab="home:25;stay:true" rk-surface width=".12" height=".12" depth=".12" position=".14 .87 .06" color="#f97316"></a-box><a-box rk-grab="home:25;stay:true" rk-surface width=".08" height=".08" depth=".08" position=".16 .85 -.13" color="#facc15"></a-box><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".05" height=".14" position="-.14 .88 .08" color="#38bdf8"></a-cylinder><a-cylinder rk-grab="home:25;stay:true" rk-surface radius=".035" height=".2" position="-.05 .91 -.15" color="#f472b6"></a-cylinder><a-torus rk-grab="home:25;stay:true" radius=".06" radius-tubular=".016" rotation="90 0 0" position="-.16 .83 -.1" color="#4ade80"></a-torus><a-sphere rk-grab="home:25;stay:true" radius=".05" position=".0 .86 .17" color="#60a5fa"></a-sphere>`)+`<a-entity rk-hoop position="1.75 0 -1.55" rotation="0 -40 0"><a-cylinder radius=".04" height="1.95" position="0 .975 -.12" color="#94a3b8"></a-cylinder><a-cylinder radius=".22" height=".04" position="0 .02 -.12" color="#334155"></a-cylinder><a-box width=".72" height=".48" depth=".03" position="0 1.95 -.1" color="#f8fafc"></a-box><a-box width=".26" height=".2" depth=".032" position="0 1.86 -.098" material="shader:flat;color:#ef4444;wireframe:true"></a-box><a-torus class="rk-hoop-ring" radius=".16" radius-tubular=".011" rotation="90 0 0" position="0 1.75 .1" color="#f97316"></a-torus><a-cylinder radius=".16" height=".18" open-ended="true" position="0 1.66 .1" material="color:#fff;opacity:.35;transparent:true;side:double;wireframe:true"></a-cylinder></a-entity><a-sphere rk-grab="home:12;ball:true" radius=".09" position="1.45 .1 -1.15" color="#ea580c"></a-sphere><a-sphere rk-grab="home:12;ball:true" radius=".09" position="1.6 .1 -1.0" color="#ea580c"></a-sphere><a-sphere rk-grab="home:12;ball:true" radius=".09" position="1.3 .1 -1.3" color="#ea580c"></a-sphere><a-sphere rk-grab="home:12;ball:true" radius=".09" position="1.5 .1 -1.4" color="#ea580c"></a-sphere></a-entity>`}
       function lobbyEnv0(){const L=LOBBY_STYLES[lobbyStyle()];
         if(L.garden)return gardenEnv();
         return `<a-sky color="${L.sky}"></a-sky>
@@ -9137,8 +9146,10 @@ async function startDevice(){
               const angle=slot>stations.length/2?slot-stations.length:slot;
               // 17.12 (בקשת ברוך): רק העולם שנבחר עומד מקדימה. כל השאר מפוזרים מסביב לחדר (מ-80 מעלות ועד מאחור),
               // כדי שלא יעמדו מתחת לתפריטים. מסתובבים אליהם או מעבירים ב-← →
-              // 18.12 (ברוך: "כל העולמות... מה הוא עושה?"): כל העולמות בעמוד עומדים מולכם בקשת (עד 7, 28 מעלות בין במה לבמה), ולא מאחור
-              const degrees=angle*28;
+              // 18.12 (ברוך: "השארתי רק את העולם המרכזי באמצע, משמאלו ומימינו לפנות"): רק העולם שנבחר מקדימה, הצדדים שלו פנויים,
+              // ושאר העולמות מפוזרים מסביב (מ-90 מעלות ועד מאחור). מעבירים ב-← → או מסתובבים אליהם
+              const half=Math.max(1,Math.ceil((stations.length-1)/2)),spread=half>1?80/(half-1):0;
+              const degrees=slot===0?0:Math.sign(angle)*(90+(Math.abs(angle)-1)*spread);
               pivot.object3D.rotation.y=THREE.MathUtils.degToRad(degrees);
             });
           }
@@ -9214,16 +9225,16 @@ async function startDevice(){
           // 17.12 (בקשת ברוך): שורת הדפים קרובה ונמוכה, לפני הכרטיסים, כדי שהתמונות לא יסתירו אותה
           if(pages>1){
             // 17.12 (בקשת ברוך: "לא למטה"): השורה עברה למעלה, מעל הדגמים ומתחת לכפתורי המקצועות
-            if(page>0)sign('הקודם ›',.55,ROW_Y,1,.3,()=>{page--;menu()},'#24467d',ROW_Z);
-            sign('עמוד '+(page+1)+' מתוך '+pages,-.55,ROW_Y,1,.3,null,'#142e55',ROW_Z);
-            if(page+1<pages)sign('‹ הבא',-1.65,ROW_Y,1,.3,()=>{page++;menu()},'#006d70',ROW_Z);
+            // 18.12 (ברוך: "תפריטים עולים אחד על השני"): שורת הדפים באותה רשת של העמודות (y 2.68), רק בין העמודות, בלי שלט "עמוד x מתוך y" נפרד
+            if(page>0)sign('הקודם ›',1.2,ROW_Y,1.05,.34,()=>{page--;menu()},'#24467d',ROW_Z);
+            if(page+1<pages)sign('‹ הבא · '+(page+1)+'/'+pages,-1.2,ROW_Y,1.05,.34,()=>{page++;menu()},'#006d70',ROW_Z);
           }
         }
         // תבנית העולם גם בלובי (17.12, בקשת ברוך): כפתור "☰ תפריט" כתום עם חזרה להתחלה, כמו בעולמות. Y בשלט עושה אותו דבר
         if(mode!=='room'){
           // מעבר בין שתי סביבות הלובי בלחיצה אחת, ליד כפתור התפריט (נשמר במשקפת)
-          sign(LOBBY_STYLES[lobbyStyle()==='dark'?'light':'dark'].name,pages>1&&mode!=='keys'?2.75:1.1,ROW_Y,1.1,.3,switchLobbyStyle,'#3b5b8c',ROW_Z);
-          sign(state.menuOpen?'✖ סגירת התפריט':'☰ תפריט',pages>1&&mode!=='keys'?1.65:0,ROW_Y,1,.3,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#c25a08',-2.6);
+          // 18.12: מעבר סביבת הלובי נמצא רק בתפריט ☰ (כדי שלא יעלה על העמודה הימנית)
+          sign(state.menuOpen?'✖ סגירת התפריט':'☰ תפריט',0,ROW_Y,1.05,.34,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#c25a08',-2.6);
           if(state.menuOpen){
             const pick=fn=>()=>{state.menuOpen=false;try{RKX.fx('select')}catch{}fn()};
             const shade=document.createElement('a-plane');
@@ -9249,7 +9260,7 @@ async function startDevice(){
         // Side rails remain visible without covering the cards or paging controls.
         if(history.length||page)sign('חזרה',2.9,3.72,1.1,.37,back,'#264978');
         // מרכוז (17.12, בקשת ברוך: "אני אהיה בדיוק במרכז החדר"): מזיזים את הרוכב כך שהראש בדיוק במרכז הלובי ומול הכרטיסים
-        sign('מרכוז',2.9,3.2,1.1,.37,()=>{state.centerRig();menu()},'#224064');
+        sign('מרכוז',2.9,3.2,1.1,.37,()=>{state.centerRig();anchor=null;menu();try{RKX.speak('אתם במרכז החדר')}catch{}},'#224064');
         // 17.12: גרסה חדשה עלתה בזמן שהמשקפת בתוך הלובי ב-VR. לחיצה טוענת אותה (ואז נכנסים שוב ל-VR)
         if(window.__rkNewVer&&window.__rkNewVer>APP_VERSION)sign('⬆ גרסה חדשה · לחצו לעדכון',0,4.25,2.9,.38,()=>reloadToVersion(window.__rkNewVer),'#b45309');
         if(!state.onNewVer){state.onNewVer=()=>{if(campus===state&&!P.current&&mode!=='keys')menu()};window.addEventListener('rk-new-version',state.onNewVer)}
@@ -9259,6 +9270,12 @@ async function startDevice(){
           // 17.12 (בקשת ברוך בבדיקה במשקפת: "לחצתי על מצב עמידה, הוא לא הקריא"): צליל קצר ואחריו שם המצב בקול (משפט קצר שנשמר בספרייה)
           try{RKX.fx('select')}catch{}menu();try{RKX.speak({seat:'מצב ישיבה',stand:'מצב עמידה',room:'מצב הליכה בחדר'}[m])}catch{}},'#224064');
         sign('יציאה',-2.9,3.72,1.1,.37,goHome,'#872e50');
+        // 18.12 (בקשת ברוך): "מצב משחק" מציג או מסתיר את כל פינת המשחקים (שני השולחנות העגולים, שולחן ההשחלה והסל). בהתחלה מוסתרת
+        {const pcOn=()=>{try{return localStorage.getItem('rk_playcorner')==='1'}catch{return false}};
+          const pcApply=()=>document.querySelectorAll('.rk-playcorner').forEach(n=>{n.object3D.visible=pcOn();n.querySelectorAll('[rk-grab],.clickable').forEach(c=>{if(pcOn())c.classList.add('clickable');})});
+          pcApply();
+          sign(pcOn()?'🎮 הסתרת המשחקים':'🎮 מצב משחק',2.9,2.16,1.1,.37,()=>{try{localStorage.setItem('rk_playcorner',pcOn()?'0':'1')}catch{}pcApply();try{RKX.fx('select')}catch{}try{RKX.speak(pcOn()?'פינת המשחקים פתוחה':'פינת המשחקים מוסתרת')}catch{}menu()},'#0f766e');
+          if(!state.pcWarm){state.pcWarm=1;setTimeout(()=>{try{RKX.prewarm(['מצב ישיבה','מצב עמידה','מצב הליכה בחדר','אתם במרכז החדר','פינת המשחקים פתוחה','פינת המשחקים מוסתרת','סל! כל הכבוד'])}catch{}},1500)}}
         // מדריך מאויר לידיים (17.12, בקשת ברוך): לוח בצד ימין שלא מסתיר את הכרטיסים, עם יד מונפשת לכל שלב ו"הבא"/"הקודם" למורה.
         // נסגר ב-✖ (נשמר במשקפת) ונפתח שוב ב"📖 מדריך ידיים", בתפריט או בתפריט כף היד. בבדיקת הגבולות הוא נפתח בשלב הגבולות
         if(mode!=='keys'){
@@ -9301,6 +9318,8 @@ async function startDevice(){
         const run=async()=>{
           if(!active())return;
           const g=state.gallery; if(g)g.object3D.visible=false;
+          // 18.12 (ברוך: "נעלם לי התפריט לגמרי"): אם הפתיח נתקע, התפריט חוזר לבד אחרי 14 שניות
+          setTimeout(()=>{const n=state.gallery;if(n&&!n.object3D.visible)n.object3D.visible=true},14000);
           try{RKX.playMusic(lobbyStyle()==='light'?'story':'space')}catch{}
           try{await worldOpening({icon:'🥽',logo:'assets/logo.svg',fx:true,color:'#ffc53d',title:'ברוכים הבאים ל־VRKeff',
             lines:['עולם חדש נוצר, רק בשבילכם','כאן כל שיעור הופך להרפתקה','בוחרים עולם, נכנסים וחוקרים','מוכנים? אתם הולכים ליהנות!']},active)}catch(e){console.warn('lobby intro',e)}
