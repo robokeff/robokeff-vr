@@ -2863,8 +2863,16 @@ const RKX = {
       [523, 659, 784, 1047].forEach(f => this.tone(f, t + 0.45, 1.6, {type: 'triangle', g: 0.12, att: 0.03})); this.buzz(0.8, 200); }
   },
   // רטט: גם בבקרים של WebXR (במשקפת) וגם בגיימפד רגיל
-  buzz(power, ms){ try { const src = [...(AFRAME?.scenes?.[0]?.xrSession?.inputSources || [])].map(s => s.gamepad);
-    [...src, ...(navigator.getGamepads?.() || [])].forEach(gp => { const h = gp?.hapticActuators?.[0]; if (h?.pulse) h.pulse(power, ms); else h?.playEffect?.('dual-rumble', {duration: ms, strongMagnitude: power, weakMagnitude: power}); }); } catch {} },
+  // 17.12 רטט בשלטים (בקשת ברוך). hand: 'left' / 'right' לשלט אחד בלבד. מתג "📳 רטט" בתפריט הלובי (rk_haptic, פועל כברירת מחדל)
+  hapticOn(){ try { return localStorage.getItem('rk_haptic') !== '0'; } catch { return true; } },
+  setHaptic(on){ try { localStorage.setItem('rk_haptic', on ? '1' : '0'); } catch {} if (on) this.buzz(0.6, 90); },
+  // תבניות קבועות לכל המשחקים: hover, click, grab, teleport, correct, wrong, win
+  haptic(kind, hand){ const P = {hover: [[0.12, 14]], click: [[0.4, 35]], grab: [[0.55, 50]], teleport: [[0.3, 40], [0.5, 60, 90]],
+      correct: [[0.5, 60], [0.8, 90, 140], [1, 120, 300]], wrong: [[0.7, 180], [0.4, 120, 260]], win: [[0.6, 80], [0.8, 80, 140], [1, 200, 300]]}[kind] || [[0.3, 30]];
+    P.forEach(([p, ms, at]) => at ? setTimeout(() => this.buzz(p, ms, hand), at) : this.buzz(p, ms, hand)); },
+  buzz(power, ms, hand){ if (!this.hapticOn()) return; try { const xs = [...(AFRAME?.scenes?.[0]?.xrSession?.inputSources || [])].filter(s => !hand || s.handedness === hand);
+    const src = xs.map(s => s.gamepad); if (xs.length || hand) { src.forEach(gp => { const h = gp?.hapticActuators?.[0]; if (h?.pulse) h.pulse(power, ms); else h?.playEffect?.('dual-rumble', {duration: ms, strongMagnitude: power, weakMagnitude: power}); }); return; }
+    [...(navigator.getGamepads?.() || [])].forEach(gp => { const h = gp?.hapticActuators?.[0]; if (h?.pulse) h.pulse(power, ms); else h?.playEffect?.('dual-rumble', {duration: ms, strongMagnitude: power, weakMagnitude: power}); }); } catch {} },
   ambience(theme){
     this.stopAmb(); if (!this.init()) return;
     const c = this.ctx, bus = c.createGain(); bus.gain.value = 0; bus.connect(this.master); this.amb = bus;
@@ -4026,7 +4034,10 @@ function registerWorldMove(){
         this.teleport(p); });
       if (!this.el.sceneEl.__rkUiWatch) { this.el.sceneEl.__rkUiWatch = true;
         this.el.sceneEl.addEventListener('click', e => { if (!e.target?.classList?.contains('rk-floor')) window.__rkUiAt = performance.now(); }, true);
-        this.el.sceneEl.addEventListener('mousedown', e => { if (!e.target?.classList?.contains('rk-floor')) window.__rkUiAt = performance.now(); }, true); }
+        this.el.sceneEl.addEventListener('mousedown', e => { if (!e.target?.classList?.contains('rk-floor')) window.__rkUiAt = performance.now(); }, true);
+        // 17.12 רטט קטן כשהקרן של שלט עוברת על כפתור (רק בשלט שמכוון אליו)
+        this.el.sceneEl.addEventListener('mouseenter', e => { const t = e.target, c = e.detail?.cursorEl; if (!c || !t?.classList?.contains('clickable') || t.classList.contains('rk-floor')) return;
+          const hand = c.getAttribute?.('laser-controls')?.hand; if (!hand || performance.now() - (this.hovAt || 0) < 60) return; this.hovAt = performance.now(); try { RKX.haptic('hover', hand); } catch {} }, true); }
       // חוק קבוע (17.12, בקשת ברוך): חזרה לנקודת ההתחלה בכפתור Y בשלט השמאלי, עם אייקון 🏠 שמופיע ליד הכפתור. אין כפתור על היד.
       // לחיצה קצרה על Y: חזרה לנקודת ההתחלה. החזקה של שנייה: חזרה ללובי
       const left = this.el.querySelector('[laser-controls*="left"]');
@@ -4119,7 +4130,7 @@ function registerWorldMove(){
       const go = () => { const o = this.el.object3D, cp = new THREE.Vector3(); this.cam.object3D.getWorldPosition(cp);
         o.position.x += p.x - cp.x; o.position.z += p.z - cp.z; this.clamp(); };
       this.flash(130, go);
-      try { RKX.fx('whoosh'); } catch {}
+      try { RKX.fx('whoosh'); RKX.haptic('teleport'); } catch {}
     },
     tick(t, dt){
       this.unblack(t);
@@ -4250,6 +4261,8 @@ function registerWorldMove(){
       const it = xr?.near?.(p, 0.12);
       if (it && !xr.held) { xr.proxy.position.copy(p); xr.proxy.quaternion.copy(this.wristWorldQ(h)); xr.grab(h.hand, xr.proxy, it); h.mode = 'grab'; return; }
       h.mode = 'ray'; h.pose = {p: h.ray.object3D.position.clone(), q: h.ray.object3D.quaternion.clone()}; h.ray.emit('rk-hdown'); h.ray.emit('triggerdown');
+      // 17.12: צביטה באוויר (לא על כפתור) = הדק של השלט באותו צד, כדי שעולמות שמקשיבים לשלט (סטודיו האמנות: ציור, הזזה, צביעה) יעבדו גם בידיים
+      if (h.laser && !h.ray.components.cursor?.intersectedEl) { h.fwd = true; h.laser.emit('triggerdown'); }
     },
     release(h){
       if (!h.down) return; h.down = false; const mode = h.mode; h.mode = null;
@@ -4261,6 +4274,7 @@ function registerWorldMove(){
       if (cur && rc && h.pose && performance.now() - h.t0 < 700 && cur.cursorDownEl && cur.intersectedEl !== cur.cursorDownEl) {
         h.ray.object3D.position.copy(h.pose.p); h.ray.object3D.quaternion.copy(h.pose.q); h.ray.object3D.updateMatrixWorld(true); rc.checkIntersections(); }
       h.ray.emit('rk-hup'); h.ray.emit('triggerup'); // triggerup: לעולמות שמסיימים גרירה בהדק
+      if (h.fwd) { h.fwd = false; h.laser?.emit('triggerup'); }
     },
     tick(t){
       const rig = this.el, sc = rig.sceneEl, vr = sc.is('vr-mode'), frame = sc.frame, ref = sc.renderer?.xr?.getReferenceSpace?.();
@@ -4279,6 +4293,8 @@ function registerWorldMove(){
           const cam = sc.camera?.el?.object3D; if (!cam) continue; const k = this.joint(h, 6, this.v[1]), sh = this.v[2].copy(cam.position);
           const yaw = new THREE.Euler().setFromQuaternion(cam.quaternion, 'YXZ').y; sh.y -= 0.18; sh.x += Math.cos(yaw) * (h.side === 'right' ? 0.13 : -0.13); sh.z -= Math.sin(yaw) * (h.side === 'right' ? 0.13 : -0.13);
           o.position.copy(k); o.quaternion.setFromUnitVectors(this.NZ, this.v[3].subVectors(k, sh).normalize()); }
+        // השלט של אותו צד הולך עם הקרן של היד, כדי שעולם שמצייר או תופס מקצה השלט יקבל את מקום היד
+        if (h.laser && (!lc || lHand)) { h.laser.object3D.position.copy(o.position); h.laser.object3D.quaternion.copy(o.quaternion); }
       }
       if (any !== this.active) { this.active = any; rig.querySelectorAll('.rk-ybtn').forEach(b => { b.object3D.visible = !any; });
         if (any) rig.components['rk-move']?.hint(true); sc.emit('rk-hands', {on: any}); }
@@ -8533,6 +8549,7 @@ async function startDevice(){
               [LOBBY_STYLES[lobbyStyle()==='dark'?'light':'dark'].name,switchLobbyStyle],
               ['📖 מדריך',()=>state.openGuide(0)],
               [window.rkJumpOn?.()?'🦘 קפיצה: פעילה':'🦘 קפיצה: כבויה',()=>window.rkSetJump?.(!window.rkJumpOn?.())],
+              [RKX.hapticOn()?'📳 רטט: פועל':'📳 רטט: כבוי',()=>RKX.setHaptic(!RKX.hapticOn())],
               ['⏏ יציאה',goHome]];
             acts.forEach(([t,fn],i)=>sign(t,(1-i%3)*1.1,1.77-Math.floor(i/3)*.45,1.02,.38,()=>{pick(fn)();if(campus===state&&!P.current&&!opening&&mode!=='keys')menu()},t.startsWith('⏏')?'#872e50':'#0c4953',-2.98));
           }
