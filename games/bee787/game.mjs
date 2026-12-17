@@ -410,7 +410,7 @@ export function play({root,sc,rig,el,voice,leave}){
     const title=study?(study.index<0?'חתך החממה':specimens[study.index][0]):phase<7?'שלב '+(phase+1)+' מתוך 7 · '+phases[phase]:phases[phase]
     const goal=study?'חוקרים מקרוב. "חזרה למשימה" ממשיך מאיפה שעצרתם':'המשימה עכשיו: '+goals[phase]
     const common=[['🏠 נקודת ההתחלה',goHome],[study?'מרכוז':'חזור לדבורה',()=>{anchorNeeded=true;if(!study)jump(place);draw()}],
-      ...(study?[]:[['פינת מחקר',()=>research()],['זכוכית מגדלת',()=>research(0)]]),['שמע שוב',()=>{muted=false;speak()}],
+      ...(study?[]:[['פינת מחקר',()=>research()],['זכוכית מגדלת',()=>research(0)],['מיקרוסקופ',()=>research(1)]]),['שמע שוב',()=>{muted=false;speak()}],
       [muted?'הפעל קול':'השתק',()=>{muted=!muted;draw();speak()}],['התחל מחדש',reset],['חזור ללובי',leave]]
     const toggle=[collapsed?'הצגת חלון':'מזעור',()=>{collapsed=!collapsed;draw()}]
     common.splice(common.length-1,0,toggle)
@@ -429,9 +429,6 @@ export function play({root,sc,rig,el,voice,leave}){
     actions.forEach(([name,fn])=>button(choices,name,fn))
     controls.replaceChildren();objects.replaceChildren()
     labels.object3D.visible=objects.object3D.visible=!study
-    if(!study){
-      label(objects,'מיקרוסקופ',6.76,1.96,1.29,1,.22,()=>research(1),'#075c54')
-    }
     if(target){
       const [x,y,z,index=0]=target
       label(objects,actions[index][0],x,y,z,1.15,.24,actions[index][1],'#006658')
@@ -496,7 +493,7 @@ export function play({root,sc,rig,el,voice,leave}){
     label(labels,team,0,2.49,-.42,1.52,.26)
     label(labels,'מערב',-4,2.26,.66,.76,.22)
     label(labels,'מזרח',4,2.26,.66,.76,.22)
-    label(labels,'מעבדת זיהוי',6,1.94,1.03,1.25,.27)
+    if(g.lab.visible)label(labels,'מעבדת זיהוי',6,1.94,1.03,1.25,.27)
     if(g.tag.visible)label(labels,'787',4.4,1.33,.58,.34,.17)
     if(text)label(labels,text.replaceAll('\n','|'),-1.66,1.69,-.48,1.62,1.65)
     if(installed){
@@ -533,6 +530,7 @@ export function play({root,sc,rig,el,voice,leave}){
     g.tag.visible=g.flag.visible=g.cartridge.visible=false
     g.meters.forEach(o=>o.visible=false)
     g.samples.forEach(o=>{o.visible=false;o.scale.setScalar(1)})
+    g.lab.visible=false
     g.samples[2].position.set(4.26,1.65,.87)
     g.flower.scale.setScalar(.68)
     g.bee.position.set(-5.52,2,2.4);g.vane.rotation.y=0;g.display([],0,false)
@@ -583,7 +581,7 @@ export function play({root,sc,rig,el,voice,leave}){
     g.samples.forEach(o=>o.visible=false);g.flower.scale.setScalar(.68)
     quiz('חומר','איך נבדוק אם הסיב הכחול הוא פלסטיק?',['לפי הצבע','בבדיקה שמזהה את החומר','לפי מספר החלקיקים'],1,
       'גם צמר אפשר לצבוע בכחול.','צבע הוא רמז בלבד. בואו נניח את הדגימה בעמדת הזיהוי.',()=>{
-        jump('lab')
+        g.lab.visible=true;board();jump('lab')
         show('המעבדה מוכנה. הניחו את הסיב במגש המואר.',[['הנחת הדגימה',()=>{
           g.samples[2].position.set(6,1.11,1.44);g.samples[2].visible=true
           show('זיהוי מדומה: הסיב עשוי פלסטיק. חיישן השטח סופר חלקיקים מכל הסוגים. הוא לא מזהה חומר.',[['אל יריעת החממה',sheet]])
@@ -591,6 +589,7 @@ export function play({root,sc,rig,el,voice,leave}){
       })
   }
   function sheet(){
+    g.lab.visible=false;g.samples[2].visible=false;board()
     jump('sheet')
     info('שמש, רוח ושחיקה יכולות לפורר יריעות חממה, שקיות ושלטים ישנים. גם בגדים סינתטיים משחררים סיבים שהרוח נושאת למטע.',()=>
       quiz('מקור','מצאנו חלקיק ליד החממה. האם הוא בהכרח מהיריעה שלה?',['כן, היא הכי קרובה','צריך לבדוק עוד מקורות'],1,

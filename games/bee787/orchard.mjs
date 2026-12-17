@@ -200,11 +200,14 @@ export function orchard(root){
   put(land,'box',green,-6,1.7,2,1.6,.16,1.45)
   for(const x of [-7.55,-4.45])put(land,'box',green,x,1.64,2,.17,3.28,.17)
   put(land,'box',navy,-6,3.2,2,3.5,.26,.3)
-  put(land,'box',navy,5.96,.93,1,2,.13,1.1)
-  for(const x of [5.17,6.75])put(land,'box',white,x,.45,1,.12,.9,.92)
-  put(land,'box',white,6,1.4,1,1.08,.8,.63)
-  put(land,'box',navy,6,1.36,1.34,.84,.36,.04)
-  put(land,'disc',0x30edcd,6,1.04,1.44,.58,.048,.46)
+  // The identification bench (spectrometer + microscope) is its own group, hidden until the
+  // story reaches the identification step, so it never stands in the orchard without a reason.
+  const lab=group(world);lab.name='lab-bench';lab.visible=false
+  put(lab,'box',navy,5.96,.93,1,2,.13,1.1)
+  for(const x of [5.17,6.75])put(lab,'box',white,x,.45,1,.12,.9,.92)
+  put(lab,'box',white,6,1.4,1,1.08,.8,.63)
+  put(lab,'box',navy,6,1.36,1.34,.84,.36,.04)
+  put(lab,'disc',0x30edcd,6,1.04,1.44,.58,.048,.46)
   // Batch the static scenery by geometry to limit headset draw calls.
   function batch(source,destination){
     const batches=new Map()
@@ -311,7 +314,7 @@ export function orchard(root){
     new V(-.06,-.13,0),new V(-.05,-.04,.01),new V(.048,.036,0),new V(.06,.13,.01)
   ]),18,.015,7,false)
   // A table microscope at the right end of the laboratory bench.
-  const scope=group(world,6.76,1,1.24)
+  const scope=group(lab,6.76,1,1.24)
   put(scope,'box',navy,0,.04,0,.44,.08,.38)
   put(scope,'disc',green,.12,.32,0,.065,.56,.065)
   put(scope,'box',navy,0,.24,0,.42,.035,.32)
@@ -492,5 +495,5 @@ void main(){
     world.removeFromParent();trail.material.dispose()
     for(const resource of [...Object.values(shapes),...mats.values(),glass,sky.geometry,sky.material,fuzz,belly,stripes,rim,eyeMat,wingMat,glow,glowWhite,riverGeo,riverMat])resource.dispose()
   }
-  return {world,riverFrame,ventAir,study,examine,inspectFrame,breeze,bee,mouth,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
+  return {world,lab,riverFrame,ventAir,study,examine,inspectFrame,breeze,bee,mouth,wings,rotor,tag,flower,flag,meters,cartridge,plates,fibres,charge,vane,samples,display,dispose}
 }

@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 // מומחה עיצוב העולמות של VRKeff: בודק עולם JSON לפי docs/WORLD_DESIGN_EXPERT.md
+// כל עולם נבנה לפי התבנית הקבועה docs/WORLD_TEMPLATE.md. הבודק מסמן את מה שהעולם צריך לספק לה
+// (כותרת משנה, 4 שורות פתיח, ברכה, תג, משימה בכל תחנה, חידון).
 // שימוש:  node tools/world-expert.mjs world.json        (עולם אחד או מערך עולמות)
 //         node tools/world-expert.mjs - < worlds.json   (קריאה מ-stdin)
 //         node tools/world-expert.mjs --json world.json  (פלט JSON למכונה)
@@ -102,7 +104,7 @@ export function checkWorld(W, {library} = {}){
   // טקסט
   if (len(W.title) > LIMITS.title) S(`שם העולם ארוך מ-${LIMITS.title} תווים`)
   if (len(W.subtitle) > LIMITS.subtitle) S(`כותרת המשנה ארוכה מ-${LIMITS.subtitle} תווים`)
-  if (!String(W.subtitle || '').trim()) S('אין כותרת משנה. היא שאלת המסע בדף תצוגת המורה והתקציר כשמשתפים את הקישור לעולם (דף השיתוף w/)')
+  if (!String(W.subtitle || '').trim()) S('אין כותרת משנה. היא מופיעה בדף תצוגת המורה והתקציר כשמשתפים את הקישור לעולם (דף השיתוף w/)')
   if (len(W.welcome) > LIMITS.welcome) S(`ברכת הקריין ארוכה מ-${LIMITS.welcome} תווים`)
   ;(W.lines || []).forEach(l => { if (len(l) > LIMITS.line) S(`שורת פתיח ארוכה מ-${LIMITS.line} תווים: "${l}"`) })
   const all = [W.title, W.subtitle, W.welcome, W.badge, ...(W.lines || []), ...items.flatMap(it => [it.name, it.fun, ...(it.facts || []), it.task?.q, ...(it.task?.options || [])]), ...quiz.map(q => q.q)].join(' ')

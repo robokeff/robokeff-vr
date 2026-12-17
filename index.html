@@ -2272,6 +2272,31 @@ function ctrlButtons(el, cfg, s){ const {session,later}=s;
       abox.getCenter(ap); ap.y = abox.max.y + 0.3; arrowHost.object3D.worldToLocal(ap);
       arrow.object3D.position.copy(ap); arrow.object3D.visible = true; } catch {}
   }, 150);
+  // תבנית העולם (כמו בעקבות הדבורה): כפתור "☰ תפריט" כתום שפותח לוח פעולות קבוע בכל עולם
+  if (qb) { const qp0 = qb.getAttribute('position') || '0 0.95 -1.35', qp = typeof qp0 === 'string' ? (([x, y, z]) => ({x: +x, y: +y, z: +z}))(qp0.trim().split(/\s+/)) : qp0, qr = qb.getAttribute('rotation');
+    const hov = 'animation__e="property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120"';
+    const mBtn = document.createElement('a-entity'); mBtn.className = 'clickable rk-menu-btn'; mBtn.dataset.btn = 'menu';
+    mBtn.setAttribute('position', {x: +qp.x + 1.22, y: +qp.y, z: +qp.z}); mBtn.setAttribute('rotation', qr);
+    mBtn.setAttribute('he-text', 'value:☰ תפריט; width:0.46; height:0.18; size:80; bg:rgba(194,90,8,0.97); color:#ffffff');
+    mBtn.setAttribute('animation__e', 'property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120'); mBtn.setAttribute('animation__l', 'property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120');
+    qb.parentNode.append(mBtn);
+    let panel = null;
+    const closeMenu = () => { panel?.remove(); panel = null; mBtn.setAttribute('he-text', 'value', '☰ תפריט'); };
+    const press = sel => () => el.querySelector(sel)?.emit('click');
+    const openMenu = () => { if (panel) return closeMenu();
+      const exitBtn = el.querySelector('[data-btn=exit]'), exitTxt = (exitBtn?.getAttribute('he-text')?.value || '✖ סיום').trim();
+      const acts = [['🏠 נקודת ההתחלה', () => el.querySelector('#rkRig')?.components['rk-move']?.home()], ['🔁 שמע שוב', again], ['📍 איפה אני', where],
+        ['➡️ לתחנה הבאה', goNext], ['🎮 מדריך', press('[data-btn=guide]')], [exitTxt, press('[data-btn=exit]')]];
+      panel = document.createElement('a-entity'); panel.className = 'rk-menu';
+      panel.setAttribute('position', {x: +qp.x, y: +qp.y, z: +qp.z}); panel.setAttribute('rotation', qr);
+      panel.innerHTML = `<a-entity position="0 0.86 -0.01" he-text="value:תפריט · בחרו פעולה; width:1.9; height:0.15; size:60; bg:rgba(10,44,70,0.95); color:#ffffff"></a-entity>` +
+        acts.map(([t], i) => `<a-entity class="clickable" data-mi="${i}" position="${((1 - i % 3) * 0.62).toFixed(2)} ${(0.66 - Math.floor(i / 3) * 0.2).toFixed(2)} 0" he-text="value:${t.replace(/[;:]/g, ' ')}; width:0.58; height:0.16; size:64; bg:${i === 5 ? 'rgba(239,68,68,0.95)' : 'rgba(12,73,83,0.96)'}; color:#ffffff" ${hov}></a-entity>`).join('');
+      qb.parentNode.append(panel); mBtn.setAttribute('he-text', 'value', '✖ סגירת התפריט');
+      panel.querySelectorAll('[data-mi]').forEach(b => b.addEventListener('click', e => { e.stopPropagation(); const f = acts[+b.dataset.mi][1]; closeMenu(); try { RKX.fx('select'); } catch {} try { f(); } catch (err) { console.warn('menu', err); } }));
+      try { RKX.fx('select'); } catch {} };
+    mBtn.addEventListener('click', openMenu, {signal: session?.signal});
+    session?.signal.addEventListener('abort', () => { closeMenu(); mBtn.remove(); });
+  }
   el.querySelectorAll('[laser-controls]').forEach(c => {
     ['abuttondown', 'xbuttondown'].forEach(ev => c.addEventListener(ev, again,{signal:session?.signal}));
     c.addEventListener('bbuttondown', where,{signal:session?.signal}); // Y שמור לחזרה להתחלה
@@ -6557,7 +6582,7 @@ async function captureCover(c){
     box.querySelector('.rkx-skip')?.click(); try { RKX.shutUp(); RKX.stop?.(); } catch {}
     await new Promise(r => setTimeout(r, 3500));          // דגמים, טקסטורות ותאורה
     // נקי: בלי שלטים, בלי הדמות ובלי כפתורים
-    sc.querySelectorAll('[he-text], #rkBuddy, .rk-opt, [data-btn]').forEach(e => { if (!e.closest('.item')) e.setAttribute('visible', false); });
+    sc.querySelectorAll('[he-text], #rkBuddy, .rk-opt, [data-btn], .rk-arrow').forEach(e => { if (!e.closest('.item')) e.setAttribute('visible', false); });
     box.querySelectorAll('.rkx-intro, .rkx-hud').forEach(e => e.remove());
     const cam = sc.camera, rig = sc.querySelector('#rkRig') || cam.el.parentNode, lc = cam.el.components['look-controls'];
     const map = !!sc.querySelector('[rk-relief]');
@@ -7177,7 +7202,7 @@ async function startDevice(){
   const subjOf = c => c.category || c.world?.subjects?.[0] || 'כללי', sIc = k => (SUBJ[k] || ['✨'])[0], sCol = k => (SUBJ[k] || [, '#64748b'])[1];
   const subjectsOf = c => [...new Set([c.category, ...(c.world?.subjects || []), subjOf(c)].filter(Boolean))];
   const imgOf = cardImg;
-  // דף הפתיחה של תצוגת המורה: תמונה, מקצוע, כיתות וזמן, שאלת המסע, התחנות, וכניסה לעולם או ללובי
+  // דף הפתיחה של תצוגת המורה: תמונה, מקצוע, כיתות וזמן, כותרת המשנה, התחנות, וכניסה לעולם או ללובי
   function teacherIntro(c){
     const w=c.world||{}, k=subjOf(c), items=w.items||[], n=items.length, img=imgOf(c)||c.thumbnail||'';
     const ex=typeof WORLD_EXP!=='undefined'?WORLD_EXP[c.url]:null, icon=w.icon||ex?.icon||sIc(k);
