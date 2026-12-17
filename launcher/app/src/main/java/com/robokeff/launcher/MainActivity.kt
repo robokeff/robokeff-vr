@@ -59,6 +59,8 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         if (isLobby(intent)) web.loadUrl(lobbyUrl)
+        else if (intent.getBooleanExtra("rk_pending", false))
+            web.postDelayed({ web.evaluateJavascript("window.rkTick && window.rkTick()", null) }, 1_500L)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
