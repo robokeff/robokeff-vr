@@ -6672,13 +6672,16 @@ function showWorldAudit(list){
 /* שיתוף עולם: דף קטן לכל עולם כללי (w/<id>/), שנוצר אוטומטית ב-GitHub (tools/build-share-pages.mjs),
    כדי שבוואטסאפ יופיעו שם העולם, תקציר ותמונה ולא רק "VRKeff" */
 const SHARE_BASE = 'https://robokeff.github.io/robokeff-vr/w/';
-const shareable = c => !!c && !c.school_id && ['world', 'webxr'].includes(c.type);
+// בעקבות הדבורה נשמר בספרייה כעולם של בית ספר, אבל הוא ציבורי (קבצים באתר, תצוגה מקדימה ?bee=787), ולכן משתפים אותו בדף w/bee787/
+const isBee = c => c?.url === beeContent.url;
+const shareable = c => !!c && (isBee(c) || (!c.school_id && ['world', 'webxr'].includes(c.type)));
+const shareUrl = c => SHARE_BASE + (isBee(c) ? 'bee787' : c.id) + '/';
 // הטקסט שנשלח בוואטסאפ: אייקון ושם, תקציר של שורה, וקישור דף השיתוף (שמציג תמונה ותקציר)
-const shareText = c => `${c.world?.icon || '🥽'} ${c.title}\n${(c.description || c.world?.subtitle || '').trim().split('\n')[0]}\n${SHARE_BASE + c.id + '/'}`;
+const shareText = c => `${c.world?.icon || '🥽'} ${c.title}\n${(c.description || c.world?.subtitle || '').trim().split('\n')[0]}\n${shareUrl(c)}`;
 const shareWaHref = c => 'https://wa.me/?text=' + encodeURIComponent(shareText(c));
 function shareWorld(c){
   if (!shareable(c)) return toast('אפשר לשתף רק עולמות כלליים', true);
-  const url = SHARE_BASE + c.id + '/';
+  const url = shareUrl(c);
   const text = shareText(c);
   const w = modal({title: '🔗 שיתוף העולם', body: `<p>כשמדביקים את הקישור בוואטסאפ מופיעים שם העולם, תקציר ותמונה.</p>
     <input readonly value="${esc(url)}" dir="ltr" data-u>

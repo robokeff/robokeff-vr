@@ -29,7 +29,7 @@ function beeFromIndex(){
 
 async function loadContent(){
   if (process.env.SHARE_FROM) return JSON.parse(fs.readFileSync(process.env.SHARE_FROM, 'utf8')); // בדיקה מקומית
-  const q = `${URL_}/rest/v1/vr_content?select=id,type,title,description,thumbnail,category,world&school_id=is.null&type=in.(world,webxr)&order=title`;
+  const q = `${URL_}/rest/v1/vr_content?select=id,type,url,title,description,thumbnail,category,world&school_id=is.null&type=in.(world,webxr)&order=title`;
   const r = await fetch(q, {headers: {apikey: KEY, Authorization: 'Bearer ' + KEY}});
   if (!r.ok) throw new Error('קריאת התכנים נכשלה: ' + r.status + ' ' + (await r.text()).slice(0, 200));
   return r.json();
@@ -98,8 +98,12 @@ function page(c){
 `;
 }
 
-const items = await loadContent();
-const bee = beeFromIndex();
+const loaded = await loadContent();
+// הדבורה נמצאת גם בספרייה (מ-17.12). כותרת, תקציר ותמונה שנערכו בניהול גוברים על ברירת המחדל
+const dbBee = loaded.find(c => c.url === 'builtin:bee787');
+const items = loaded.filter(c => c.url !== 'builtin:bee787');
+const beeBase = beeFromIndex();
+const bee = beeBase && {...beeBase, ...(dbBee ? Object.fromEntries(['title', 'description', 'thumbnail'].filter(k => dbBee[k]).map(k => [k, dbBee[k]])) : {})};
 const all = [...(bee ? [bee] : []), ...items];
 if (!items.length) throw new Error('לא התקבלו עולמות. לא מוחקים דפים קיימים');
 fs.rmSync(OUT, {recursive: true, force: true});
