@@ -4574,6 +4574,7 @@ function worldQA(W){
   if (/[*|]/.test(all)) warn.push('יש בטקסט כוכבית או קו | (לא מוצגים טוב בעולם)');
   if (/\S\/(ת|ה|ות|ים)\b/.test(all)) warn.push('יש ניסוח עם לוכסן (כמו "חוקר/ת"). עדיף פנייה ברבים');
   // מומחה העיצוב (docs/WORLD_DESIGN_EXPERT.md, הבודק המלא: tools/world-expert.mjs)
+  if (!String(W.subtitle || '').trim()) warn.push('אין כותרת משנה. היא התקציר שמופיע כשמשתפים את הקישור לעולם');
   if (len(W.welcome, 160)) warn.push('ברכת הקריין ארוכה מ-160 תווים (הקריין מסביר, השלטים רק מזכירים)');
   items.forEach(it => { if (/^(🔴|🟠|🟡|🟢|🔵|🟣|🟤|⚫|⚪|🟥|🟧|🟨|🟩|🟦|🟪|⬛|⬜|✨|⭐|❓)$/u.test(it.icon || '') && !(W.subjects || []).includes('אמנות')) warn.push(`"${it.name}": האמוג'י ${it.icon} כללי ולא מראה את הדבר עצמו`);
     if (it.task?.q && !(it.task.answer >= 0 && it.task.answer < (it.task.options || []).length)) err.push(`"${it.name}": התשובה הנכונה במשימה לא מצביעה על אפשרות`); });
@@ -6582,6 +6583,24 @@ function showWorldAudit(list){
   const results=worlds.map(c=>({c,result:worldRouteAudit(c)}));
   modal({title:'בדיקת כל העולמות · '+worlds.length,wide:true,body:`<p>בדיקת נתונים ומסלולי טעינה לכל העולמות בספרייה, כולל כל הכיתות והמקצועות. זו אינה בדיקת כניסה פיזית במשקפת.</p><p>בעיות: ${results.filter(x=>x.result[0]==='בעיה').length} · נבדקו: ${results.length}</p><div style="max-height:55vh;overflow:auto"><table><thead><tr><th>עולם</th><th>מקצוע</th><th>מצב</th><th>פירוט</th></tr></thead><tbody>${results.map(({c,result})=>`<tr><td>${esc(c.title)}</td><td>${esc(c.category||c.world?.subjects?.[0]||'כללי')}</td><td>${esc(result[0])}</td><td>${esc(result[1])}</td></tr>`).join('')}</tbody></table></div>`});
 }
+/* שיתוף עולם: דף קטן לכל עולם כללי (w/<id>/), שנוצר אוטומטית ב-GitHub (tools/build-share-pages.mjs),
+   כדי שבוואטסאפ יופיעו שם העולם, תקציר ותמונה ולא רק "VRKeff" */
+const SHARE_BASE = 'https://robokeff.github.io/robokeff-vr/w/';
+const shareable = c => !!c && !c.school_id && ['world', 'webxr'].includes(c.type);
+function shareWorld(c){
+  if (!shareable(c)) return toast('אפשר לשתף רק עולמות כלליים', true);
+  const url = SHARE_BASE + c.id + '/';
+  const text = `${c.world?.icon || '🥽'} ${c.title}\n${(c.description || c.world?.subtitle || '').trim()}\n${url}`;
+  const w = modal({title: '🔗 שיתוף העולם', body: `<p>כשמדביקים את הקישור בוואטסאפ מופיעים שם העולם, תקציר ותמונה.</p>
+    <input readonly value="${esc(url)}" dir="ltr" data-u>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap"><button type="button" class="btn primary" data-cp>📋 העתק קישור</button>
+      <a class="btn wa" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">${WA_ICON}שיתוף בוואטסאפ</a>
+      <a class="btn" href="${esc(url)}" target="_blank" rel="noopener">פתח את הדף ↗</a></div>
+    <p class="muted" style="font-size:13px;margin-bottom:0">עולם חדש, או תקציר ותמונה שהשתנו, מתעדכנים בדף בתוך כחצי שעה. וואטסאפ שומר תצוגה ישנה לזמן מה.</p>`});
+  const root = w?.el || document.querySelector('.modal-bg:last-of-type');
+  const cp = root?.querySelector('[data-cp]');
+  if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(url); toast('הקישור הועתק'); } catch { root.querySelector('[data-u]').select(); toast('סמנו והעתיקו את הקישור', true); } };
+}
 /* פתיחת הלובי במחשב מספריית התכנים: משקפת בדיקה אחת קבועה לכל בית ספר ("🖥 תצוגת לובי במחשב"),
    שמתחברת מחדש בכל לחיצה ונפתחת ישר בלובי. לא נוגעת במשקפות האמיתיות */
 async function openLobbyPreview(prefSchool){
@@ -6623,7 +6642,7 @@ function renderContentTab(m){
         <span class="chip ${c.school_id ? 'blue' : 'brand'}">${c.school_id ? esc(schoolName(c.school_id)) : 'כללי'}</span></div>
         ${(c.description || '').replace(/\s*#Unity\b/gi, '') ? `<div style="font-size:14px">${esc(c.description.replace(/\s*#Unity\b/gi, ''))}</div>` : ''}
         ${c.type === 'world' && c.world?.layout === 'code' ? `<div class="u" dir="rtl">🤖 עולם תכנות · ${c.world.levels?.length || 0} שלבים${(c.world.levels || []).some(l => !codeSolvable(l)) ? ' · <b style="color:#ef4444">⚠️ יש שלב שלא פתיר</b>' : ' · ✅ כל השלבים פתירים'}</div>` : c.type === 'world' ? `<div class="u" dir="rtl">${esc(c.world?.icon || '✨')} ${c.world?.items?.length || 0} תחנות · ${c.world?.quiz?.length || 0} שאלות · ${esc(WSTYLES[c.world?.style]?.name || '')}</div>` : `<div class="u">${esc(c.url)}</div>`}
-        <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>
+        <div class="acts" style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap"><button class="btn sm" data-prev="${c.id}">👁 תצוגה מקדימה</button>${shareable(c) ? `<button class="btn sm" data-share="${c.id}" title="קישור לשליחה בוואטסאפ, עם שם העולם, תקציר ותמונה">🔗 שיתוף</button>` : ''}
         ${canEdit ? `<button class="btn sm" data-edit="${c.id}">עריכה</button>${isSuper() && ['world', 'webxr'].includes(c.type) ? `<button class="btn sm" data-shot="${c.id}" title="תמונת שער ב-AI שמתאימה לשיעור">🎨 ${c.thumbnail ? 'תמונת שער' : 'צור תמונת שער'}</button>` : ''}<button class="btn sm danger" data-del="${c.id}">מחיקה</button>` : ''}</div></div></div>`;
     }).join('')}</div>` : '<div class="empty">הספרייה ריקה.</div>'}`;
   const auditButton=document.createElement('button');auditButton.className='btn';auditButton.textContent='בדיקת כל העולמות';m.querySelector('.bar')?.append(auditButton);auditButton.onclick=()=>showWorldAudit(list);
@@ -6639,6 +6658,7 @@ function renderContentTab(m){
   m.querySelectorAll('[data-del]').forEach(b => b.onclick = async () => { if (await confirmBox('למחוק את התוכן? הוא יוסר מכל המשקפות.')) { try { await api.deleteContent(b.dataset.del); await refresh(); } catch (e) { toast(e.message, true); } } });
   const cv = $('#covers', m); if (cv) cv.onclick = () => makeCovers(st.data.content);
   const pr = $('#prerec', m); if (pr) pr.onclick = () => prerecordAll(list);
+  m.querySelectorAll('[data-share]').forEach(b => b.onclick = () => shareWorld(list.find(x => x.id === b.dataset.share)));
   m.querySelectorAll('[data-prev]').forEach(b => b.onclick = () => {
     const c = list.find(x => x.id === b.dataset.prev);
     const site = ['link', 'robokeff', 'pdf'].includes(c.type);

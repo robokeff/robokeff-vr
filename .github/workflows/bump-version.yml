@@ -3,7 +3,7 @@ name: bump version
 on:
   push:
     branches: [main]
-    paths-ignore: ['version.json', 'launcher/**', '.github/**']
+    paths-ignore: ['version.json', 'launcher/**', '.github/**', 'w/**']
 permissions:
   contents: write
 jobs:
