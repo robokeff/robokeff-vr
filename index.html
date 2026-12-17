@@ -5549,10 +5549,16 @@ async function renderReports(m){
 }
 
 /* ---------- התראות: מכסות, קרדיטים ותשלומים של שירותים חיצוניים (מנהל-על) ---------- */
+// בדיקת ההגייה של הקריינות (משפט קצר שנשמע אחרת ממה שכתוב) היא הערה, לא תקלה ולא מכסה: לא נספרת בפס האדום
+const isAlertNote = a => a.service === 'gemini_tts' && a.kind !== 'quota' && /^pronunciation:/.test(a.detail || '');
+const NOTE_SVC = {name: 'בדיקת הגייה', icon: '🗣', what: 'זו לא תקלה ולא מכסה. בדיקת ההגייה האוטומטית שמעה משפט קצר אחרת ממה שכתוב (בפרטים רואים איזה). הקריינות ממשיכה לעבוד.',
+  fix: 'אין צורך בתשלום או בשינוי. אם המשפט באמת נשמע לא נכון במשקפת, מקליטים אותו מחדש. אחרת מסמנים "טופל".', links: []};
 const ORG = 'ajfauclxykfabaccucnj';
 const ALERT_SVC = {
   gemini_tts: {name: 'קריינות (Gemini TTS)', icon: '🗣', what: 'משפטים שכבר הוקלטו ממשיכים להתנגן. משפטים חדשים לא ייווצרו עד שהמכסה מתחדשת (בדרך כלל למחרת). השרת כבר עובר לבד לשני מודלים חלופיים.',
-    fix: 'כדי לקבל מכסה גדולה יותר: מעלים את רמת החיוב (Tier) של הפרויקט ב-Google, או מחכים ליום הבא.',
+    fix: 'כדי לקבל מכסה גדולה יותר: מעלים את רמת החיוב (Tier) של הפרויקט ב-Google, או מחכים ליום הבא. המכסה נמדדת במספר בקשות ליום לכל מודל, לא בכסף, ולכן יתרה בחשבון לא מגדילה אותה. ב"מגבלות קצב" רואים את הרמה הנוכחית ואת המכסה היומית של כל מודל.',
+    // שגיאה שאינה מכסה (למשל משפט אחד שנכשל): לא מציגים לה הסבר של מכסה
+    error: {what: 'משפט אחד או כמה לא הוקלטו בגלל שגיאה בשירות. זו לא מכסה, והקריינות ממשיכה לעבוד.', fix: 'בפרטים הטכניים רואים מה נכשל. אם זה לא חוזר, מסמנים "טופל".'},
     links: [['💳 חיוב ותשלום ב-Google', 'https://console.cloud.google.com/billing'], ['📊 שימוש ומכסות', 'https://aistudio.google.com/usage'], ['⏱ מגבלות קצב', 'https://ai.dev/rate-limit'], ['🔑 מפתחות API', 'https://aistudio.google.com/apikey']]},
   gemini_ai: {name: 'Gemini (עולמות ותמונות)', icon: '✨', what: 'יצירת עולמות חדשים, תמונות לתחנות ותמונות שער לא עובדת כרגע. עולמות ותמונות שכבר נוצרו ממשיכים לעבוד.',
     fix: 'בודקים שהחיוב פעיל ושיש יתרה, ושהמפתח VRKeff תקין. אחרי תשלום הכול חוזר לעבוד לבד.',
@@ -5575,12 +5581,14 @@ async function renderAlerts(m){
   try { [rows, use] = await Promise.all([api.alerts(), api.usage().catch(e => { err = e.message; return null; })]); }
   catch (e) { m.innerHTML = `<div class="empty">לא ניתן לטעון את ההתראות: ${esc(e.message)}<br><span class="muted">אם זו הפעם הראשונה, ייתכן שהטבלה vr_alerts עוד לא נוצרה בשרת.</span></div>`; return; }
   st.data.alerts = rows;
-  const open = rows.filter(a => !a.resolved_at), old = rows.filter(a => a.resolved_at);
+  const open = rows.filter(a => !a.resolved_at && !isAlertNote(a)), notes = rows.filter(a => !a.resolved_at && isAlertNote(a)), old = rows.filter(a => a.resolved_at);
   const t = d => new Date(d).toLocaleString('he-IL', {dateStyle: 'short', timeStyle: 'short'});
   const lk = ([l, u]) => u === '#wa' ? `<button class="btn sm" data-wa="1">${l}</button>` : `<a class="btn sm" href="${u}" target="_blank" rel="noopener">${l} ↗</a>`;
-  const card = a => { const S = ALERT_SVC[a.service] || ALERT_SVC.other;
-    return `<div class="card" style="border-inline-start:6px solid ${a.resolved_at ? '#64748b' : '#ef4444'};margin-bottom:12px">
-      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:26px">${S.icon}</span><b style="font-size:17px;flex:1">${esc(a.title)}</b>
+  const card = a => { const base = ALERT_SVC[a.service] || ALERT_SVC.other, note = isAlertNote(a);
+    const S = note ? NOTE_SVC : a.kind !== 'quota' && base.error ? {...base, ...base.error} : base;
+    const title = note ? 'בדיקת הגייה: משפט שנשמע אחרת ממה שכתוב' : a.title;
+    return `<div class="card" style="border-inline-start:6px solid ${a.resolved_at ? '#64748b' : note ? '#f59e0b' : '#ef4444'};margin-bottom:12px">
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><span style="font-size:26px">${S.icon}</span><b style="font-size:17px;flex:1">${esc(title)}</b>
         <span class="chip">${esc(S.name)}</span>${a.count > 1 ? `<span class="chip">×${a.count}</span>` : ''}</div>
       <div class="muted" style="font-size:13px;margin:6px 0">לראשונה: ${t(a.first_at)} · לאחרונה: ${t(a.last_at)}${a.resolved_at ? ' · טופל: ' + t(a.resolved_at) : ''}</div>
       ${a.resolved_at ? '' : `<p style="margin:6px 0"><b>מה זה אומר:</b> ${S.what}</p><p style="margin:6px 0"><b>מה עושים:</b> ${S.fix}</p>`}
@@ -5593,6 +5601,7 @@ async function renderAlerts(m){
   m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">כשמכסה, קרדיט או מנוי של שירות חיצוני נגמרים, נפתחת כאן התראה עם קישור לתשלום או לעדכון. ההתראה נשארת עד שמסמנים "טופל". אם הבעיה חוזרת, נפתחת התראה חדשה.</span>
       <button class="btn" id="arefresh">↻ רענון</button>${old.length ? '<button class="btn" id="aclean">🧹 מחיקת ההתראות שטופלו</button>' : ''}</div>
     ${open.length ? open.map(card).join('') : '<div class="empty" style="margin-bottom:12px">✅ אין התראות פתוחות. כל השירותים פועלים.</div>'}
+    ${notes.length ? `<details style="margin-bottom:12px"><summary class="muted" style="cursor:pointer">🗣 ${notes.length} הערות של בדיקת ההגייה (לא תקלה)</summary><div style="margin-top:10px">${notes.map(card).join('')}</div></details>` : ''}
     <div class="card" style="margin-bottom:12px"><h3 style="margin-top:0">📦 שימוש ב-Supabase (תוכנית חינמית)</h3>
       ${use ? `<div style="display:flex;gap:24px;flex-wrap:wrap">${meter('🗄 אחסון קבצים', use.storage_mb, use.storage_limit, `מתוכם קריינות: ${use.tts_mb}MB`)}${meter('🧮 מסד נתונים', use.db_mb, use.db_limit)}</div>
         <p class="muted" style="font-size:13px">מ-80% נפתחת התראה אוטומטית. התנועה החודשית (Egress) לא נמדדת כאן. רואים אותה בעמוד השימוש של Supabase.</p>`
@@ -5726,7 +5735,7 @@ function renderShell(){
   if (!isTeacher()) tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
   const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
   if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`], ['errors', '🐞 יומן שגיאות']);
-  const openAlerts = (st.data.alerts || []).filter(a => !a.resolved_at);
+  const openAlerts = (st.data.alerts || []).filter(a => !a.resolved_at && !isAlertNote(a));
   if (isSuper()) tabs.push(['alerts', `🔔 התראות ותשלומים${openAlerts.length ? ` <span class="chip" style="background:#ef4444;color:#fff">${openAlerts.length}</span>` : ''}`]);
   // a tab the user may not see (for example after a role change) goes back to the live control; checked after every tab is listed
   if (!tabs.some(([k]) => k === st.tab)) st.tab = 'live';
