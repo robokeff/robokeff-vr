@@ -37,7 +37,10 @@ def test_game(page):
     page.wait_for_selector('[data-tab=perm]')
     page.evaluate("""()=>{
       const db=JSON.parse(localStorage.rk_vr_demo_v8)
-      db.content=db.content.filter(c=>c.url!=='builtin:bee787')
+      const school_id=db.devices.find(d=>d.pairing_code==='DEMO42').school_id
+      db.content=Array.from({length:38},(_,i)=>({id:'item'+i,title:'עולם '+i,type:'webxr',url:'builtin:solar',category:'מדע'}))
+      db.sp=[]
+      db.allowed=db.content.map(c=>({school_id,content_id:c.id}))
       localStorage.rk_vr_demo_v8=JSON.stringify(db)
     }""")
     page.reload()
@@ -56,6 +59,8 @@ def test_game(page):
     page.wait_for_function("v=>document.querySelector('#pver')?.textContent.includes(v)",arg='#'+v[-6:])
     print(page.inner_text('#pver'))
     page.locator(".vw-go").click()
+    assert '39 עולמות' in page.inner_text('.hh-stats')
+    assert 'המובילים 787' in page.locator('.tile').first.inner_text()
     page.locator('[data-hekeys]').click()
     for k in ['ד','ב','ו','ר','ה','חפש']:
         page.get_by_role('button',name=k,exact=True).click()

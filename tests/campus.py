@@ -80,9 +80,9 @@ def test_game(page):
       clickLabel('כל העולמות')
     }""")
     page.wait_for_function("cards().length===12")
-    for i in range(12):
+    for i in [7,*range(7),*range(8,12)]:
         page.evaluate("""i=>{
-          const box=cards()[i]
+          const box=cards()[i===7?0:i<7?i+1:i]
           ;(i%2?box.nextElementSibling:box).emit('click')
           clickLabel('האזור פנוי')
         }""",i)

@@ -481,7 +481,7 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
-const APP_VERSION = '20261217073703'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261217080730'; // מתעדכן אוטומטית בכל העלאה לאתר
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -6863,7 +6863,9 @@ async function startDevice(){
     return match(title)||(mode==='worlds'&&match(subjOf(items[0])))||campusProps[index];
   }
   // One texture and one raycast target per card, including the title and badge.
+  const beeLogo='games/bee787/logo.png';
   function drawCampusCard(tile,title,icon,badge,cover,i){
+    const logo=cover.url===beeContent.url && title===cover.title ? new Image() : null;
     const canvas=document.createElement('canvas');
     canvas.width=768;canvas.height=432;
     const ctx=canvas.getContext('2d');
@@ -6894,6 +6896,7 @@ async function startDevice(){
         ctx.font='142px Arial';ctx.textAlign='center';ctx.textBaseline='middle';
         ctx.fillStyle='white';ctx.fillText(icon,384,157,190);
       }
+      if(logo?.naturalWidth)ctx.drawImage(logo,24,20,184,184);
       ctx.fillStyle='#0c1934';ctx.fillRect(0,294,768,138);
       ctx.fillStyle='#09162dee';ctx.beginPath();ctx.roundRect(484,22,258,72,28);ctx.fill();
       ctx.direction='rtl';ctx.textBaseline='middle';ctx.textAlign='center';
@@ -6914,12 +6917,17 @@ async function startDevice(){
     paint();
     const image=new Image();
     image.crossOrigin='anonymous';
+    if(logo){
+      logo.onload=()=>{if(tile.isConnected)paint(image.naturalWidth?image:null)};
+      logo.src=beeLogo;
+    }
     const sources=[...new Set([imgOf(cover),cover.thumbnail].filter(Boolean))];
     const loadNext=()=>{if(sources.length)image.src=sources.shift()};
     image.onerror=loadNext;
     image.onload=()=>{if(tile.isConnected&&image.naturalWidth)paint(image)};
     loadNext();
     tile.addEventListener('disconnected',()=>{
+      if(logo)logo.onload=null;
       image.onload=image.onerror=null;
       mesh.geometry.dispose();mesh.material.dispose();texture.dispose();
     },{once:true});
@@ -6931,7 +6939,8 @@ async function startDevice(){
         ${img ? `<img src="${esc(img)}" alt="" loading="lazy" decoding="async" width="480" height="270" ${imgFallback(c, img)}>` : ''}
         <span class="hc-ic">${w.icon || (typeof WORLD_EXP !== 'undefined' && WORLD_EXP[c.url]?.icon) || (IMMERSIVE(c) ? sIc(k) : TYPES[c.type]?.ic) || sIc(k)}</span>
         ${!img && ics.length ? `<span class="hc-mini">${ics.map((x, n) => `<i style="--n:${n}">${x}</i>`).join('')}</span>` : ''}
-        <span class="hc-kind">${KIND[c.type] || TYPES[c.type]?.he || ''}</span></div>
+        ${c.url===beeContent.url?`<img src="${beeLogo}" alt="המובילים 787" onerror="this.remove()" style="inset:8px 8px auto auto;width:32%;height:auto;z-index:2">`:''}
+        <span class="hc-kind">${c.url===beeContent.url?'המובילים 787':KIND[c.type] || TYPES[c.type]?.he || ''}</span></div>
       <div class="hc-body"><b>${esc(c.title)}</b>
         <span class="hc-sub">${esc(w.subtitle || c.description || '')}</span>
         <span class="hc-meta">${sIc(k)} ${esc(k)}${g ? ' · ' + esc(g) : ''}${(w.items || []).length ? ` · ${w.items.length} תחנות ⭐` : ''}</span></div></button>`; }
@@ -7216,7 +7225,11 @@ async function startDevice(){
           sign('פנו מכשולים ובדקו את גבולות המשחק ב־Quest.|לחצו על כפתור Meta בשלט הימני ופתחו הגדרות מהירות.|בחרו גבולות והגדירו אזור נייח או שטח פנוי בחדר.|הלובי אינו מחליף את הגנת הגבולות של המשקפת.',0,2.42,5.8,1.55,null,'#17385b');
           sign('האזור פנוי ובטוח · המשך',0,1.18,3.8,.58,confirmRoom,'#086555');
         }else if(mode==='keys'){
-          const display=sign(draft||'הקלידו שם עולם או מקצוע',0,3.1,5.4,.45,null,'#164e70');
+          const keyboard=document.createElement('a-entity');
+          keyboard.setAttribute('position','0 .85 -4.5');
+          keyboard.setAttribute('scale','.5 .5 .5');
+          gallery.append(keyboard);
+          const display=sign(draft||'הקלידו שם עולם או מקצוע',0,3.1,5.4,.45,null,'#164e70',0,keyboard);
           keyRows.forEach((row,j)=>row.forEach((key,i)=>{
             const step=j===4?1.36:.55;
             sign(key,(i-(row.length-1)/2)*step,2.53-j*.54,step-.055,.46,()=>{
@@ -7225,7 +7238,7 @@ async function startDevice(){
               }
               draft=editQuery(draft,key);
               display.setAttribute('he-text','value','*'+(draft||'הקלידו שם עולם או מקצוע'));
-            },key==='חפש'?'#007264':'#25375d');
+            },key==='חפש'?'#007264':'#25375d',0,keyboard);
           }));
         }else{
           const tab=(label,x,active,fn)=>sign(label,x,3.19,1.91,.39,fn,active?'#006d70':'#25375d');
@@ -7236,7 +7249,7 @@ async function startDevice(){
           sign('חיפוש בעברית',-3.78,2.61,1.4,.44,()=>{draft=query;go('keys')},'#006d70');
           const bee=byGrade.find(c=>c.url===beeContent.url);
           if(bee && mode==='subjects' && !page)
-            sign('🐝 בעקבות הדבורה',0,2.78,2.35,.33,()=>openWorld(bee),'#965600');
+            sign('🐝 בעקבות הדבורה · 787',0,2.78,2.9,.33,()=>openWorld(bee),'#965600');
           const stations=rows.slice(page*capacity,(page+1)*capacity);
           const ring=document.createElement('a-entity');
           gallery.append(ring);
@@ -7286,7 +7299,7 @@ async function startDevice(){
               target.addEventListener('mouseleave',()=>stand.object3D.scale.setScalar(1));
             }
             const cover=items.find(imgOf)||items[0];
-            const badge=mode==='worlds'?(KIND[cover.type]||TYPES[cover.type]?.he||subjOf(cover)):items.length+(items.length===1?' עולם':' עולמות');
+            const badge=mode==='worlds'&&cover.url===beeContent.url?'המובילים 787':mode==='worlds'?(KIND[cover.type]||TYPES[cover.type]?.he||subjOf(cover)):items.length+(items.length===1?' עולם':' עולמות');
             drawCampusCard(tile,title,icon,badge,cover,i);
           });
           if(stations.length){
@@ -7370,7 +7383,8 @@ async function startDevice(){
         + (ks.length > 1 ? `<div class="hlead">📚 בחרו מקצוע</div><div class="sgrid">${ks.map(k => sCard(k, ofSubj(k, forG), true)).join('')}</div>` : '')
         + `<div class="hlead">🥽 כל העולמות לכיתה ${esc(P.grade)}׳</div>` + grid(shown);
     } else { // מסך הבית: כרטיסיות מקצועות גדולות, ואחריהן כרטיסיות כיתות
-      main = `<div class="hlead">📚 בחרו מקצוע <small>${cats.length} מקצועות</small></div><div class="sgrid">${cats.map(k => sCard(k, ofSubj(k))).join('')}</div>`
+      const bee=P.content.find(c=>c.url===beeContent.url);
+      main = (bee?grid([bee]):'') + `<div class="hlead">📚 בחרו מקצוע <small>${cats.length} מקצועות</small></div><div class="sgrid">${cats.map(k => sCard(k, ofSubj(k))).join('')}</div>`
         + (grades.length > 1 ? `<div class="hlead">🎒 או בחרו כיתה</div><div class="ggrid">${grades.map(g => gCard(g, P.content.filter(c => inGrade(c, g)).length)).join('')}</div>` : '');
     }
     el.innerHTML = `${isLocked() ? '<div class="lockban">🔒 המורה נעל את המסך. המתן להוראות.</div>' : ''}
@@ -7390,6 +7404,7 @@ async function startDevice(){
       const dlg=modal({title:'חיפוש בעברית',body:`<div dir="rtl" style="text-align:center">
         <output style="display:block;font-size:24px;min-height:44px"></output>
         ${keyRows.map(row=>`<div dir="ltr" style="display:flex;gap:3px;margin:5px 0">${row.map(k=>`<button class="btn" style="flex:1;min-width:0;justify-content:center;padding:12px 0;font-size:20px">${k}</button>`).join('')}</div>`).join('')}</div>`});
+      dlg.el.querySelector('.modal').style.transform='scale(.5)';
       const out=dlg.el.querySelector('output');out.textContent=sr.value;
       dlg.el.querySelectorAll('output ~ div button').forEach(b=>b.onclick=()=>{
         if(b.textContent==='חפש'){P.q=out.textContent.trim();P.grade=P.cat=null;dlg.close();goHome();}
@@ -7599,7 +7614,9 @@ async function startDevice(){
       // Enrich only worlds already authorized by the device API.
       r.content = r.content.map(c => c.url !== beeContent.url ? c : {...c,
         thumbnail:c.thumbnail || beeContent.thumbnail, category:c.category || 'מדע',
-        world:{icon:'🐝',grades:['ה','ו','ז','ח'],subjects:['מדעים','סביבה'],subtitle:'דבורים והאבקה',...c.world}});
+        world:{icon:'🐝',grades:['ה','ו','ז','ח'],subjects:['מדעים','סביבה'],...c.world,subtitle:'המובילים 787 דבורים והאבקה '+(c.world?.subtitle||'')}});
+      const featured=r.content.findIndex(c=>c.url===beeContent.url);
+      if(featured>0)r.content.unshift(...r.content.splice(featured,1));
       const key = JSON.stringify(r.content.map(c => [c.id, c.title, c.url, c.type]));
       const contentChanged = key !== P.contentKey; P.content = r.content; P.contentKey = key;
       // תוכן שהוסר מהאישור נסגר מיד
