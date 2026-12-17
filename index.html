@@ -4107,8 +4107,22 @@ function registerWorldMove(){
       this.m.object3D.rotation.y = this.r0 + da * 7; this.m.object3D.rotation.x = Math.max(-0.7, Math.min(0.7, this.x0 - de * 4)); }
   });
   // לוח ההסבר תמיד נראה, גם כשהולכים קרוב לדגמים
-  AFRAME.registerComponent('rk-ontop', {tick(){ const m = this.el.getObject3D('mesh'); if (!m || this.done) return;
-    m.traverse(o => { if (o.material) { o.material.depthTest = false; o.material.transparent = true; o.renderOrder = 50; } }); this.done = true; }});
+  // 17.12 (בקשת ברוך): גם התפריטים בלובי ובעולמות תמיד מעל הדגמים, וגם כשהולכים בחדר והדגם קרוב, הקרן בוחרת קודם את התפריט.
+  // מספר הערך הוא סדר הציור (ברירת מחדל 50). הטקסט נבנה מחדש כשמשנים אותו, ולכן בודקים כל פעם שהרשת מתחלפת
+  AFRAME.registerComponent('rk-ontop', {schema: {type: 'int', default: 50},
+    init(){ this.el.object3D.userData.rkTop = true; },
+    tick(){ const m = this.el.getObject3D('mesh'); if (!m || m === this.last) return; this.last = m;
+      m.traverse(o => { if (o.material) { [].concat(o.material).forEach(x => { x.depthTest = false; x.transparent = true; }); o.renderOrder = this.data; } }); }});
+  // הקרן של השלט: פגיעה בחלק שמסומן rk-ontop (ונראה) קודמת לכל פגיעה אחרת, גם אם דגם קרוב יותר עומד באמצע
+  if (!THREE.Raycaster.prototype.rkTopFirst) {
+    const io = THREE.Raycaster.prototype.intersectObjects;
+    const onTop = o => { let top = false; for (let p = o; p; p = p.parent) { if (p.visible === false) return false; if (p.userData && p.userData.rkTop) top = true; } return top; };
+    THREE.Raycaster.prototype.intersectObjects = function (objects, recursive, out) {
+      const r = io.call(this, objects, recursive, out);
+      if (r && r.length > 1) { const t = r.filter(h => onTop(h.object)); if (t.length && t.length < r.length) { const rest = r.filter(h => !t.includes(h)); r.length = 0; r.push(...t, ...rest); } }
+      return r; };
+    THREE.Raycaster.prototype.rkTopFirst = true;
+  }
   // צללים אמיתיים: האור הראשי מטיל צל, וכל הדגמים מטילים ומקבלים צל
   AFRAME.registerComponent('rk-shadows', {
     init(){ const sc = this.el; let n = 0; const run = () => {
@@ -7570,6 +7584,8 @@ async function startDevice(){
       };
       function sign(label,x,y,w,h,action,color='#113456',z=-4.5,parent=state.gallery){
         const n=document.createElement('a-entity');n.setAttribute('position',{x,y,z});
+        // 17.12 (בקשת ברוך): כל שלט ותפריט בלובי מצויר מעל הדגמים ונבחר לפניהם, גם כשמתקרבים לדגם
+        n.setAttribute('rk-ontop','');
         n.setAttribute('he-text',{value:'*'+label,width:w,height:h,size:w<.6?570:Math.min(114,Math.floor(520*h/w)/label.split('|').length),bg:color,border:'#81c8ee'});
         if(action){n.classList.add('clickable');n.addEventListener('click',()=>{if(n.isConnected&&campus===state)action()});n.setAttribute('animation__focus','property:scale;to:1.045 1.045 1;startEvents:mouseenter;dur:130');n.setAttribute('animation__blur','property:scale;to:1 1 1;startEvents:mouseleave;dur:130')}
         parent.append(n);return n;
@@ -7821,9 +7837,8 @@ async function startDevice(){
             const t=recent[0].title.length>16?recent[0].title.slice(0,15)+'…':recent[0].title;
             sign('▶ להמשיך|'+t,3.78,2.55,1.4,.56,()=>recent.length>1?go('recent'):openWorld(recent[0]),'#7a3fb0');
           }
-          const bee=byGrade.find(c=>c.url===beeContent.url);
-          if(bee && mode==='subjects' && !page)
-            sign('🐝 בעקבות הדבורה · 787',0,2.78,2.9,.33,()=>openWorld(bee),'#965600');
+          // 17.12 (בקשת ברוך): הוסר השלט הקבוע "בעקבות הדבורה" מעל הדגמים. הכותרת למעלה מתחלפת לפי הכיתה, המקצוע או החיפוש שבוחרים,
+          // ועולם הדבורה נמצא בכרטיסים שלו כמו כל עולם
           const stations=rows.slice(page*capacity,(page+1)*capacity), usedModels=new Set(['flower']);
           const ring=document.createElement('a-entity');
           gallery.append(ring);
@@ -7908,7 +7923,7 @@ async function startDevice(){
             const shade=document.createElement('a-plane');
             shade.setAttribute('width',3.5);shade.setAttribute('height',1.9);shade.setAttribute('position','0 1.5 -3.02');
             shade.setAttribute('material','shader:flat;color:#081a2e;opacity:.94;transparent:true');
-            shade.classList.add('clickable');gallery.append(shade);
+            shade.setAttribute('rk-ontop','49');shade.classList.add('clickable');gallery.append(shade);
             sign('תפריט · בחרו פעולה',0,2.2,3.3,.3,null,'#0a2c46',-3);
             const acts=[['🏠 נקודת ההתחלה',state.lobbyStart],['🔁 שמע שוב',()=>{try{RKX.speak('בחרו עולם. לוחצים על הכרטיס שמתחת לדגם כדי להיכנס.')}catch{}}],
               ['🔍 חיפוש',()=>{draft=query;go('keys')}],
@@ -8015,8 +8030,9 @@ async function startDevice(){
         + (ks.length > 1 ? `<div class="hlead">📚 בחרו מקצוע</div><div class="sgrid">${ks.map(k => sCard(k, ofSubj(k, forG), true)).join('')}</div>` : '')
         + `<div class="hlead">🥽 כל העולמות לכיתה ${esc(P.grade)}׳</div>` + grid(shown);
     } else { // מסך הבית: כרטיסיות מקצועות גדולות, ואחריהן כרטיסיות כיתות
-      const bee=P.content.find(c=>c.url===beeContent.url);
-      main = (bee?grid([bee]):'') + `<div class="hlead">📚 בחרו מקצוע <small>${cats.length} מקצועות</small></div><div class="sgrid">${cats.map(k => sCard(k, ofSubj(k))).join('')}</div>`
+      // 17.12 (בקשת ברוך): בראש המסך כבר לא קבוע "בעקבות הדבורה". מופיע העולם האחרון שנפתח במשקפת הזאת, ומתחלף לפי מה שבוחרים
+      const last=recentIds().map(id=>P.content.find(c=>c.id===id)).find(Boolean);
+      main = (last?`<div class="hlead">▶ המשך מאיפה שעצרתם</div>`+grid([last]):'') + `<div class="hlead">📚 בחרו מקצוע <small>${cats.length} מקצועות</small></div><div class="sgrid">${cats.map(k => sCard(k, ofSubj(k))).join('')}</div>`
         + (grades.length > 1 ? `<div class="hlead">🎒 או בחרו כיתה</div><div class="ggrid">${grades.map(g => gCard(g, P.content.filter(c => inGrade(c, g)).length)).join('')}</div>` : '');
     }
     el.innerHTML = `${isLocked() ? '<div class="lockban">🔒 המורה נעל את המסך. המתן להוראות.</div>' : ''}
@@ -8147,6 +8163,7 @@ async function startDevice(){
     if(!c)return;
     if(campus){campus.select?.(c);return;}
     stopAllSound(); dismissCampus();
+    rememberWorld(c.id); // מסך הבית מציג למעלה את העולם האחרון שנבחר
     // בתוך תוכנת RoboKeff (WebView אין בו VR מלא): עולמות ותוכן 360 נפתחים בדפדפן של Meta Quest
     if (window.RoboKeffNative?.openBrowser && IMMERSIVE(c) && !onBreak()) {
       closeWin(); P.current = c; header();
