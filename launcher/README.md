@@ -35,7 +35,7 @@ https://github.com/robokeff/robokeff-vr/releases/tag/launcher-latest
    צריכה להופיע שורה שמסתיימת ב-`device`. אם מופיע `unauthorized`, מאשרים שוב בתוך המשקפת.
 
 ### 2. התקנת האפליקציה
-האפליקציה מסומנת כ-testOnly (בשביל אפשרות הביטול), ולכן חובה להוסיף **`-t`**:
+הגרסה להפצה מאפשרת התקנה רגילה. הפקודה תומכת גם בגרסת ניסוי שנבנתה עם `-PtestBuild=true`. עדכונים מתחילים בלחיצה על מספר גרסת האפליקציה.
 ```
 adb install -r -t RoboKeffLauncher.apk
 ```
@@ -88,7 +88,7 @@ adb shell am task lock stop
 adb shell dpm remove-active-admin com.robokeff.launcher/.AdminReceiver
 adb uninstall com.robokeff.launcher
 ```
-הפקודה האמצעית עובדת רק כי האפליקציה מסומנת testOnly. לכן לא כדאי להסיר את הסימון הזה בזמן הניסויים.
+הפקודה האמצעית מיועדת רק למנהל מכשיר שהוגדר בגרסת ניסוי עם testOnly. בגרסה להפצה משתמשים בביטול המלא דרך תפריט המנהל. לניסוי הדורש הסרה דרך ADB בנו מראש עם `gradle assembleDebug -PtestBuild=true`.
 
 **אפשרות 3, מוצא אחרון: איפוס יצרן.**
 מכבים את המשקפת, מדליקים כשמחזיקים **הפעלה + הנמכת עוצמה**, ובוחרים Factory Reset עם כפתורי העוצמה. **זה מוחק את כל התוכן מהמשקפת.**

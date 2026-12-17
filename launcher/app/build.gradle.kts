@@ -15,6 +15,7 @@ android {
         applicationId = "com.robokeff.launcher"
         minSdk = 29          // Meta Quest 1 = Android 10
         targetSdk = 29
+        manifestPlaceholders["testBuild"] = (project.findProperty("testBuild") == "true").toString()
         versionCode = 100 + runNo
         versionName = "1.$runNo"
         buildConfigField("long", "BUILD_TIME", "${buildTime}L")

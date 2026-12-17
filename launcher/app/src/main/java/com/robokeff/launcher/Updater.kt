@@ -38,6 +38,7 @@ object Updater {
             instanceFollowRedirects = true
         }
 
+    @Synchronized
     fun check(act: Activity, manual: Boolean = false) {
         if (busy) { if (manual) say("בדיקת עדכון כבר מתבצעת"); return }
         busy = true
@@ -52,6 +53,10 @@ object Updater {
                 val cur = currentCode(act)
                 Log.i(TAG, "Update check: current=$cur latest=$latest")
                 if (latest <= cur) { if (manual) say("יש לכם את הגרסה האחרונה"); return@thread }
+                if (!manual) {
+                    say("גרסה 1.$n זמינה · לחצו כאן לעדכון")
+                    return@thread
+                }
                 val assets = rel.optJSONArray("assets") ?: error("פרטי הגרסה חסרים")
                 var apiUrl: String? = null
                 for (i in 0 until assets.length()) {
@@ -62,11 +67,13 @@ object Updater {
                 say("⬇ מוריד עדכון לגרסה 1.$n...")
                 val f = File(act.cacheDir, "update.apk")
                 get(apiUrl, "application/octet-stream").inputStream.use { inp -> f.outputStream().use { inp.copyTo(it) } }
+                val info = act.packageManager.getPackageArchiveInfo(f.absolutePath, 0)
+                require(info != null && info.packageName == act.packageName && info.longVersionCode == latest)
                 say("📦 מתקין את גרסה 1.$n...")
                 install(act, f)
             } catch (e: Exception) {
                 Log.e(TAG, "Update failed", e)
-                say("עדכון האפליקציה נכשל. בדקו חיבור ונסו שוב")
+                if (manual) say("עדכון האפליקציה נכשל. בדקו חיבור ונסו שוב")
             } finally { busy = false }
         }
     }

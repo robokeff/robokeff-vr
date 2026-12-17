@@ -69,16 +69,17 @@ class MainActivity : Activity() {
         web.loadUrl(if (isLobby(intent)) lobbyUrl else Config.START_URL)
         AppInventory.report(this)
         Guard.start(this)
-        // עדכון עצמי: בדיקה בהפעלה, כל 15 דקות, וכל פעם שחוזרים לאפליקציה
+        // The installer runs only on an explicit request.
         Updater.onStatus = { msg -> runOnUiThread { versionLabel.text = versionText() + "\n" + msg } }
         Updater.check(this)
-        val h = Handler(Looper.getMainLooper())
-        h.postDelayed(object : Runnable { override fun run() { Updater.check(this@MainActivity); h.postDelayed(this, 15 * 60_000L) } }, 15 * 60_000L)
     }
 
-    private var lastUpdCheck = 0L
+    override fun onDestroy() {
+        Updater.onStatus = null
+        super.onDestroy()
+    }
+
     override fun onResume() {
-        if (System.currentTimeMillis() - lastUpdCheck > 2 * 60_000L) { lastUpdCheck = System.currentTimeMillis(); Updater.check(this) }
         super.onResume()
         hideSystemBars()
         enterLockTaskIfPossible()
@@ -197,7 +198,7 @@ class MainActivity : Activity() {
             setPadding(dp(12), 0, dp(12), 0)
             text = versionText()
             // לחיצה על מספר הגרסה = בדיקת עדכון עכשיו
-            setOnClickListener { text = "🔎 בודק עדכונים..."; Updater.check(this@MainActivity, manual = true) }
+            setOnClickListener { Updater.check(this@MainActivity, manual = true) }
         }
         bar.addView(versionLabel)
         bar.addView(spacer, LinearLayout.LayoutParams(0, 1, 1f))
@@ -284,7 +285,7 @@ class MainActivity : Activity() {
             button.setCompoundDrawablesRelativeWithIntrinsicBounds(icon, 0, 0, 0)
             list.addView(button)
         }
-        shortcut("VRKeff", R.drawable.ic_vrkeff, Config.START_URL)
+        shortcut("VRKeff", R.mipmap.vrkeff, Config.START_URL)
         shortcut("לובי העולמות", R.drawable.ic_lobby, lobbyUrl)
         for (app in Config.APPROVED_APPS) {
             val intent = launchIntentFor(app.packageName)
