@@ -7641,6 +7641,23 @@ async function startDevice(){
           sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
         });
       }
+      // סגנונות לובי (17.12, בקשת ברוך: "יש כאלה שאוהבים, יש כאלה שלא"): כהה (המקורי) ובהיר. הבחירה נשמרת במכשיר
+      const LOBBY_STYLES={dark:{name:'🌙 לובי כהה',sky:'#101736',amb:1.3,ring:'#318ab4',floor:'',balls:['#8068ef','#1598bd','#ef8956'],torus:'#8eeaff'},
+        light:{name:'☀️ לובי בהיר',sky:'#bfe2ff',amb:1.75,ring:'#2f7fb8',floor:'#e8f2fb',balls:['#a78bfa','#38bdf8','#fb923c'],torus:'#ffffff'}};
+      const lobbyStyle=()=>{try{return LOBBY_STYLES[localStorage.getItem('rk_lobby_style')]?localStorage.getItem('rk_lobby_style'):'dark'}catch{return 'dark'}};
+      function lobbyEnv(){const L=LOBBY_STYLES[lobbyStyle()];
+        return `<a-sky color="${L.sky}"></a-sky>
+          <a-light type="ambient" intensity="${L.amb}"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
+          ${L.floor?`<a-circle radius="9" rotation="-90 0 0" position="0 .001 0" material="shader:flat;color:${L.floor}"></a-circle>`:''}
+          ${[1.9,4,7].map(r=>`<a-ring radius-inner="${r}" radius-outer="${r+.035}" rotation="-90 0 0" position="0 .002 0" material="shader:flat;color:${L.ring}"></a-ring>`).join('')}
+          ${Array.from({length:12},(_,i)=>`<a-entity rotation="0 ${i*30+15} 0"><a-sphere position="0 ${i%3+4} -9" radius="${i%2?.44:.7}" color="${L.balls[i%3]}"><a-torus radius=".96" radius-tubular=".024" rotation="67 0 25" color="${L.torus}"></a-torus></a-sphere></a-entity>`).join('')}`;}
+      function switchLobbyStyle(){
+        const k=Object.keys(LOBBY_STYLES),next=k[(k.indexOf(lobbyStyle())+1)%k.length];
+        try{localStorage.setItem('rk_lobby_style',next)}catch{}
+        [...set.children].forEach(c=>{if(c!==state.gallery)c.remove()});
+        set.insertAdjacentHTML('afterbegin',lobbyEnv());
+        try{RKX.speak(next==='light'?'לובי בהיר':'לובי כהה')}catch{}
+      }
       function menu(note=''){
         if(campus!==state)return;
         if(isLocked()||onBreak())return goHome();
@@ -7674,10 +7691,7 @@ async function startDevice(){
         const capacity=12, pages=Math.max(1,Math.ceil(rows.length/capacity));
         page=Math.max(0,Math.min(page,pages-1));
         // Keep the environment mounted while paging through the catalogue.
-        if(!state.gallery)set.innerHTML=`<a-sky color="#101736"></a-sky>
-          <a-light type="ambient" intensity="1.3"></a-light><a-light type="directional" position="2 5 3" intensity="1.4"></a-light>
-          ${[1.9,4,7].map(r=>`<a-ring radius-inner="${r}" radius-outer="${r+.035}" rotation="-90 0 0" position="0 .002 0" material="shader:flat;color:#318ab4"></a-ring>`).join('')}
-          ${Array.from({length:12},(_,i)=>`<a-entity rotation="0 ${i*30+15} 0"><a-sphere position="0 ${i%3+4} -9" radius="${i%2?.44:.7}" color="${['#8068ef','#1598bd','#ef8956'][i%3]}"><a-torus radius=".96" radius-tubular=".024" rotation="67 0 25" color="#8eeaff"></a-torus></a-sphere></a-entity>`).join('')}`;
+        if(!state.gallery)set.innerHTML=lobbyEnv();
         const gallery=document.createElement('a-entity');
         const pos=new THREE.Vector3(), direction=new THREE.Vector3();camera.object3D.getWorldPosition(pos);camera.object3D.getWorldDirection(direction);
         // THREE camera points along -Z; use the tracked camera when available.
@@ -7799,10 +7813,30 @@ async function startDevice(){
             }
           }
           if(!rows.length)sign('אין תכנים זמינים בבחירה זו',0,2,4,.5);
+          // 17.12 (בקשת ברוך): שורת הדפים קרובה ונמוכה, לפני הכרטיסים, כדי שהתמונות לא יסתירו אותה
           if(pages>1){
-            if(page>0)sign('הקודם ›',2.02,.05,1.91,.32,()=>{page--;menu()},'#24467d');
-            sign('עמוד '+(page+1)+' מתוך '+pages,0,.05,1.91,.32);
-            if(page+1<pages)sign('‹ הבא',-2.02,.05,1.91,.32,()=>{page++;menu()},'#006d70');
+            if(page>0)sign('הקודם ›',.55,.42,1,.3,()=>{page--;menu()},'#24467d',-2.6);
+            sign('עמוד '+(page+1)+' מתוך '+pages,-.55,.42,1,.3,null,'#142e55',-2.6);
+            if(page+1<pages)sign('‹ הבא',-1.65,.42,1,.3,()=>{page++;menu()},'#006d70',-2.6);
+          }
+        }
+        // תבנית העולם גם בלובי (17.12, בקשת ברוך): כפתור "☰ תפריט" כתום עם חזרה להתחלה, כמו בעולמות. Y בשלט עושה אותו דבר
+        if(mode!=='room'){
+          sign(state.menuOpen?'✖ סגירת התפריט':'☰ תפריט',pages>1&&mode!=='keys'?1.65:0,.42,1,.3,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#c25a08',-2.6);
+          if(state.menuOpen){
+            const pick=fn=>()=>{state.menuOpen=false;try{RKX.fx('select')}catch{}fn()};
+            const shade=document.createElement('a-plane');
+            shade.setAttribute('width',3.5);shade.setAttribute('height',1.9);shade.setAttribute('position','0 1.5 -3.02');
+            shade.setAttribute('material','shader:flat;color:#081a2e;opacity:.94;transparent:true');
+            shade.classList.add('clickable');gallery.append(shade);
+            sign('תפריט · בחרו פעולה',0,2.2,3.3,.3,null,'#0a2c46',-3);
+            const acts=[['🏠 נקודת ההתחלה',state.lobbyStart],['🔁 שמע שוב',()=>{try{RKX.speak('בחרו עולם. לוחצים על הכרטיס שמתחת לדגם כדי להיכנס.')}catch{}}],
+              ['🔍 חיפוש',()=>{draft=query;go('keys')}],
+              ...(recent.length?[['▶ להמשיך',()=>recent.length>1?go('recent'):openWorld(recent[0])]]:[]),
+              [LOBBY_STYLES[lobbyStyle()==='dark'?'light':'dark'].name,switchLobbyStyle],
+              ['🎮 מדריך',()=>{try{RKX.speak('הדק לבחירה. ג׳ויסטיק להליכה ולסיבוב. כפתור Y בשלט השמאלי מחזיר להתחלה.')}catch{}}],
+              ['⏏ יציאה',goHome]];
+            acts.forEach(([t,fn],i)=>sign(t,(1-i%3)*1.1,1.77-Math.floor(i/3)*.45,1.02,.38,()=>{pick(fn)();if(campus===state&&!P.current&&!opening&&mode!=='keys')menu()},t.startsWith('⏏')?'#872e50':'#0c4953',-2.98));
           }
         }
         // Side rails remain visible without covering the cards or paging controls.
@@ -7814,7 +7848,33 @@ async function startDevice(){
           try{RKX.speak({seat:'מצב ישיבה: הג׳ויסטיק מזיז אתכם',stand:'מצב עמידה',room:'מצב הליכה: הולכים בחדר באמת'}[m])}catch{}menu()},'#224064');
         sign('יציאה',-3.78,3.73,1.1,.41,goHome,'#872e50');
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
+        // Y בשלט השמאלי בלובי: חזרה להתחלה (המסך הראשון של הלובי, מול הכרטיסים). בעולם, clear() מוחק את זה
+        rig.rkHome=state.lobbyStart;
         sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
+      }
+      state.lobbyStart=()=>{
+        if(campus!==state||P.current||opening)return;
+        state.menuOpen=false;history.length=0;pending=null;grade=subject=query='';mode='subjects';page=0;
+        rig.object3D.position.set(0,0,0);rig.object3D.rotation.set(0,0,0);anchor=null;
+        if(state.gallery){state.gallery.remove();state.gallery=null;}
+        menu();
+      };
+      // פתיח ללובי (17.12, בקשת ברוך): מוזיקה, כרטיס פתיחה וקריינות קצרה, פעם אחת בכל טעינה, עם "דלג". רק אחרי הכניסה ל-VR במשקפת
+      function lobbyIntro(){
+        if(window.__rkLobbyIntro)return; window.__rkLobbyIntro=true;
+        const active=()=>campus===state&&!P.current&&!opening;
+        const run=async()=>{
+          if(!active())return;
+          const g=state.gallery; if(g)g.object3D.visible=false;
+          try{RKX.playMusic(lobbyStyle()==='light'?'story':'space')}catch{}
+          try{await worldOpening({icon:'🥽',color:'#ffc53d',title:'ברוכים הבאים ל־VRKeff',
+            lines:['עולם חדש נוצר, רק בשבילכם','כאן כל שיעור הופך להרפתקה','בוחרים עולם, נכנסים וחוקרים','מוכנים? אתם הולכים ליהנות!']},active)}catch(e){console.warn('lobby intro',e)}
+          const now=state.gallery; if(now){now.object3D.visible=true;now.setAttribute('scale','.85 .85 .85');now.setAttribute('animation__show','property: scale; to: 1 1 1; dur: 700; easing: easeOutBack');}
+          setTimeout(()=>{if(active())try{RKX.stopMusic()}catch{}},5000);
+        };
+        Promise.resolve(navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false)).then(vr=>{
+          if(vr&&!sc.is('vr-mode'))sc.addEventListener('enter-vr',()=>setTimeout(run,700),{once:true});else run();
+        });
       }
       state.refresh=()=>{if(!opening&&!P.current)menu()};roomReady=!ROOM_FLOW||!!P.roomConfirmed;
       const direct=P.content.find(c=>c.id===saved?.direct);
@@ -7824,7 +7884,7 @@ async function startDevice(){
         if(!headset)roomReady=true;
         openWorld(direct);
       }
-      else menu();
+      else{menu();lobbyIntro();}
       sc.addEventListener('exit-vr',()=>{if(campus===state)goHome()},{once:true});
       if(navigator.xr && await navigator.xr.isSessionSupported('immersive-vr').catch(()=>false) && campus===state){
         const b=state.overlay=document.createElement('button');b.className='btn primary bigbtn';b.style.cssText='position:absolute;inset:8px auto auto 50%;transform:translateX(-50%);z-index:10';b.textContent='כניסה ללובי ב־VR';
