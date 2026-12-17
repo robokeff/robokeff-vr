@@ -532,6 +532,8 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
 const APP_VERSION = '20261217235110'; // מתעדכן אוטומטית בכל העלאה לאתר
+// 18.12 (ברוך: "אל תסבך אותי, שים לי מספרים פשוטים"): מספר גרסה פשוט שעולה ב-0.01 בכל עדכון (הבוט מעלה אותו)
+const APP_NUM = 129; const VER_TXT = (APP_NUM / 100).toFixed(2);
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
@@ -4771,7 +4773,7 @@ function registerWorldMove(){
       g.innerHTML = [['home', '🏠 להתחלה'], ['lobby', '⌂ ללובי'], ['stick', '🕹 ג׳ויסטיק'], ['jump', this.jumpLabel()], ['voice', this.voiceLabel()]].map(([k, label], i) =>
         `<a-entity data-k="${k}" rk-ontop="60" position="0 ${(0.105 - i * 0.042).toFixed(3)} 0" he-text="value:*${label}; width:0.122; height:0.037; size:70; bg:rgba(25,81,111,0.96); border:#ffe197"></a-entity>`).join('') +
         // מספר הגרסה, כדי לראות במשקפת שהגרסה החדשה עלתה
-        `<a-entity rk-ontop="60" position="0 -0.14 0" he-text="value:מערכת #${typeof APP_VERSION !== 'undefined' ? APP_VERSION.slice(-6) : ''}; width:0.14; height:0.022; size:60; bg:rgba(0,0,0,0.55); color:#ffffff"></a-entity>`;
+        `<a-entity rk-ontop="60" position="0 -0.14 0" he-text="value:גרסה ${typeof VER_TXT !== 'undefined' ? VER_TXT : ''}; width:0.14; height:0.022; size:60; bg:rgba(0,0,0,0.55); color:#ffffff"></a-entity>`;
       this.el.append(g); g.object3D.visible = false;
       this.jumpFn = () => g.querySelector('[data-k=jump]')?.setAttribute('he-text', 'value', '*' + this.jumpLabel()); window.addEventListener('rk-jump', this.jumpFn);
       this.voiceFn = () => g.querySelector('[data-k=voice]')?.setAttribute('he-text', 'value', '*' + this.voiceLabel()); window.addEventListener('rk-voice', this.voiceFn);
@@ -6374,7 +6376,7 @@ function waFloat(){
 
 function lpFoot(){
   return `<div class="lp-foot">© רובוכיף · VRKeff · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 ·
-    <a href="#terms">תקנון ופרטיות</a> · <a href="#accessibility">הצהרת נגישות</a> · <a href="https://robokeff.co.il" target="_blank" rel="noopener">robokeff.co.il</a> · <span dir="rtl">גרסה ${fmtVer(APP_VERSION)}</span></div>`;
+    <a href="#terms">תקנון ופרטיות</a> · <a href="#accessibility">הצהרת נגישות</a> · <a href="https://robokeff.co.il" target="_blank" rel="noopener">robokeff.co.il</a> · <span dir="rtl">גרסה ${VER_TXT}</span></div>`;
 }
 const DOCS = {
   terms: {title: 'תקנון האתר, תנאי שימוש ומדיניות פרטיות', body: `
@@ -7116,7 +7118,7 @@ function renderShell(){
       <span class="muted" style="font-size:14px">${esc(st.me.full_name || '')}</span>
       ${api.demo ? '<button class="btn sm" id="reset">איפוס הדגמה</button>' : ''}
       <a class="btn sm" id="cast" href="https://horizon.meta.com/casting/" target="_blank" rel="noopener" title="השידור הרגיל של Meta (Meta Casting). לצפייה של VRKeff לוחצים &quot;📺 צפייה&quot; בכרטיס של המשקפת בבקרה החיה. בתוך המשקפת: תפריט ← Camera ← Cast ← Computer, ואז מאשרים בדף שנפתח" style="text-decoration:none">📡 שידור של Meta</a>
-      <button class="btn sm ver-chip" id="ver" title="גרסת המערכת. לחצו כדי לבדוק אם יש עדכון">🏷 גרסה ${fmtVer(APP_VERSION)}</button>
+      <button class="btn sm ver-chip" id="ver" title="גרסת המערכת. לחצו כדי לבדוק אם יש עדכון">🏷 גרסה ${VER_TXT}</button>
       ${isSuper() ? `<button class="btn sm" id="bell" title="התראות על מכסות, קרדיטים ותשלומים" style="${openAlerts.length ? 'background:#ef4444;color:#fff;border-color:#ef4444' : ''}">🔔 ${openAlerts.length || ''}</button>` : ''}
       ${siteThemeBtn()}
       <button class="btn sm" id="out">יציאה</button>
@@ -7576,7 +7578,7 @@ function showDeviceDetails(id){
   modal({title:'פרטי משקפת · '+d.name,body:`<table><tbody>
   <tr><th>גרסת Launcher שדווחה</th><td>${a?esc(a.v):'טרם דווחה'}</td></tr>
   <tr><th>מועד דיווח הגרסה</th><td>${esc(date(a?.at))}</td></tr>
-  <tr><th>גרסת אתר במחשב הניהול</th><td>${esc(fmtVer(APP_VERSION))} (לא גרסת המשקפת)</td></tr>
+  <tr><th>גרסת אתר במחשב הניהול</th><td>${VER_TXT} · ${esc(fmtVer(APP_VERSION))} (לא גרסת המשקפת)</td></tr>
   <tr><th>גרסת אתר במשקפת</th><td>לא מדווחת כרגע</td></tr>
   <tr><th>מצב חיבור</th><td>${isOnline(d)?'מחוברת':'לא מחוברת'}</td></tr>
   <tr><th>חיבור אחרון</th><td>${esc(date(d.last_seen))}</td></tr>
@@ -8458,7 +8460,7 @@ async function startDevice(){
     const N = window.RoboKeffNative; let appV = '';
     try { appV = N?.version?.() || ''; const at = +(N?.updatedAt?.() || 0); if (appV && at) appV += ' · עודכנה ' + new Date(at).toLocaleString('he-IL', {day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem'}); } catch {}
     // 18.12 (ברוך: "יש לי גרסה אחרונה, רק 1.29"): המספר הבולט הוא גרסת המערכת, שעולה בכל עדכון. מספר האפליקציה (משתנה רק בהתקנה) קטן בסוף
-    if ($('#pver')) $('#pver').textContent = `🏷 גרסה ${APP_VERSION.slice(-6)} · עודכנה ${fmtVer(APP_VERSION)}${appV ? '  ·  (אפליקציית המשקפת ' + appV + ', משתנה רק בהתקנה)' : ''}`;
+    if ($('#pver')) $('#pver').textContent = `🏷 גרסה ${VER_TXT} · עודכנה ${fmtVer(APP_VERSION)}`;
     lockOverlay();
   }
   // מסך נעילה מלא ומעוצב (כשהמורה נועל), והודעת "שוחרר" כשמשחררים
@@ -9170,7 +9172,7 @@ async function startDevice(){
         // 18.12: מספר הגרסה תמיד גלוי מעל הכותרת, כדי שיהיה ברור מיד שהמשקפת התעדכנה
         // 18.12 (ברוך, להצגה): כותרת עליונה שמציגה את VRKeff כלמידה חווייתית חדשנית
         if(mode!=='keys'&&mode!=='room')sign('🥽 VRKeff  ·  למידה חווייתית חדשנית בעידן ה־AI',0,4.85,4.6,.42,null,'#3b1d6e');
-        if(mode!=='keys')sign('VRKeff  ·  גרסה '+String(APP_VERSION).slice(-6),0,4.0,1.7,.2,null,'#0a2c46');
+        if(mode!=='keys')sign('VRKeff  ·  גרסה '+VER_TXT,0,4.0,1.7,.2,null,'#0a2c46');
         if(mode==='room'){
           // 17.12: אתר (WebXR) לא יכול לפתוח את מסך הגבולות של Meta. רק אפליקציית VRKeff במשקפת יכולה, ולכן בדפדפן מסבירים איך עושים את זה במשקפת
           const nat=!!window.RoboKeffNative?.openHeadsetBoundary;
@@ -9318,7 +9320,7 @@ async function startDevice(){
             shade.setAttribute('width',3.5);shade.setAttribute('height',1.9);shade.setAttribute('position','0 1.5 -3.02');
             shade.setAttribute('material','shader:flat;color:#081a2e;opacity:.94;transparent:true');
             shade.setAttribute('rk-ontop','49');shade.classList.add('clickable');gallery.append(shade);
-            sign('תפריט  ·  גרסת המערכת #'+String(APP_VERSION).slice(-6),0,2.2,3.3,.3,null,'#0a2c46',-3);
+            sign('תפריט  ·  גרסה '+VER_TXT,0,2.2,3.3,.3,null,'#0a2c46',-3);
             const acts=[['🏠 נקודת ההתחלה',state.lobbyStart],['🔁 שמע שוב',()=>{try{RKX.speak('בחרו עולם. לוחצים על הכרטיס שמתחת לדגם כדי להיכנס.')}catch{}}],
               ['🔍 חיפוש',()=>{draft=query;go('keys')}],
               ...(recent.length?[['▶ להמשיך',()=>recent.length>1?go('recent'):openWorld(recent[0])]]:[]),
@@ -9339,7 +9341,7 @@ async function startDevice(){
         // מרכוז (17.12, בקשת ברוך: "אני אהיה בדיוק במרכז החדר"): מזיזים את הרוכב כך שהראש בדיוק במרכז הלובי ומול הכרטיסים
         sign('מרכוז',2.9,3.2,1.1,.37,()=>{state.centerRig();anchor=null;menu();try{RKX.speak('אתם במרכז החדר')}catch{}},'#224064');
         // 17.12: גרסה חדשה עלתה בזמן שהמשקפת בתוך הלובי ב-VR. לחיצה טוענת אותה (ואז נכנסים שוב ל-VR)
-        if(window.__rkNewVer&&window.__rkNewVer>APP_VERSION)sign('⬆ גרסה חדשה · לחצו לעדכון',0,4.35,2.9,.34,()=>reloadToVersion(window.__rkNewVer),'#b45309');
+        if(window.__rkNewVer&&window.__rkNewVer>APP_VERSION)sign('⬆ גרסה חדשה'+(window.__rkNewNum?' '+(window.__rkNewNum/100).toFixed(2):'')+' · לחצו לעדכון',0,4.35,2.9,.34,()=>reloadToVersion(window.__rkNewVer),'#b45309');
         if(!state.onNewVer){state.onNewVer=()=>{if(campus===state&&!P.current&&mode!=='keys')menu()};window.addEventListener('rk-new-version',state.onNewVer)}
         if(ROOM_FLOW&&mode!=='room')sign('גבולות',-2.9,3.2,1.1,.37,()=>go('room'),'#224064');
         // מצב משחק: ישיבה, עמידה או הליכה בחדר. לחיצה עוברת למצב הבא
@@ -9774,7 +9776,7 @@ function showUpdBar(v){
   if (updDismissed === v) return; document.getElementById('updbar')?.remove();
   const b = document.createElement('div'); b.id = 'updbar'; b.className = 'updbar'; b.setAttribute('role', 'status');
   b.innerHTML = `<span style="font-size:22px">🚀</span><div class="ub-t"><b>עלתה גרסה חדשה של המערכת</b>
-      <small>הגרסה שלכם: ${esc(fmtVer(APP_VERSION))} · החדשה: ${esc(fmtVer(v))}</small></div>
+      <small>הגרסה שלכם: ${VER_TXT}${window.__rkNewNum ? ' · החדשה: ' + (window.__rkNewNum / 100).toFixed(2) : ''}</small></div>
     <button class="btn sm ub-go">🔄 רענון לגרסה החדשה</button><button class="ub-x" aria-label="סגירה" title="אחר כך">✕</button>`;
   b.querySelector('.ub-go').onclick = () => reloadToVersion(v);
   b.querySelector('.ub-x').onclick = () => { updDismissed = v; b.remove(); };
@@ -9784,10 +9786,10 @@ function showUpdBar(v){
 async function checkNow(btn){
   if (btn) { btn.disabled = true; btn.textContent = '⏳ בודק עדכונים…'; }
   let v = '';
-  try { const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); v = (await r.json()).v; } catch {}
-  if (btn) { btn.disabled = false; btn.textContent = '🏷 גרסה ' + fmtVer(APP_VERSION); }
+  try { const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); const j = await r.json(); v = j.v; if (+j.n) window.__rkNewNum = +j.n; } catch {}
+  if (btn) { btn.disabled = false; btn.textContent = '🏷 גרסה ' + VER_TXT; }
   if (!v) return toast('לא הצלחתי לבדוק עדכונים כרגע', true);
-  if (v <= APP_VERSION) return toast('✓ המערכת מעודכנת לגרסה האחרונה (' + fmtVer(v) + ')');
+  if (v <= APP_VERSION) return toast('✓ המערכת מעודכנת לגרסה האחרונה (' + VER_TXT + ')');
   updDismissed = ''; showUpdBar(v);
 }
 
@@ -9801,7 +9803,7 @@ async function checkVersion(){
   if (APP_VERSION === 'dev' || IN_CLAUDE) return;
   try {
     const r = await fetch('version.json?t=' + Date.now(), {cache: 'no-store'}); if (!r.ok) return;
-    const {v} = await r.json(); if (!/^\d{14}$/.test(v) || v <= APP_VERSION) return;
+    const {v, n} = await r.json(); if (+n) window.__rkNewNum = +n; if (!/^\d{14}$/.test(v) || v <= APP_VERSION) return;
     if (new URL(location.href).searchParams.get('v') === v) return; // כבר ניסינו לטעון את הגרסה הזאת (מטמון) — לא נכנסים ללולאה
     if (!pendingVersion) { pendingVersion = v; pendingSince = Date.now(); }
     if (MODE === 'device') {
