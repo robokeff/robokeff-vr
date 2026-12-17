@@ -47,7 +47,7 @@
 <script src="config.js"></script>
 <style>
   :root{
-    --bg:#0f1526; --panel:#172038; --panel2:#1e2946; --line:#2b3860; --text:#eef2ff; --muted:#93a0c4;
+    --bg:#0f1526; --panel:#172038; --panel2:#1e2946; --line:#2b3860; --text:#eef2ff; --muted:#93a0c4; --well:#0c1220;
     --brand:#ff7a1a; --brand2:#ffa45c; --ok:#2fd27a; --bad:#ff5a6a; --warn:#ffc53d; --blue:#4da3ff;
     --r:14px;
   }
@@ -60,14 +60,28 @@
   .btn.danger{color:var(--bad)}
   .btn.sm{padding:5px 10px;font-size:14px}
   .btn:disabled{opacity:.4;cursor:not-allowed}
-  input,select,textarea{background:#0c1220;border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
+  input,select,textarea{background:var(--well);border:1px solid var(--line);border-radius:10px;padding:9px 11px;width:100%}
   label.f{display:block;margin:10px 0 4px;color:var(--muted);font-size:14px}
   .muted{color:var(--muted)}
   .chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12px;background:var(--panel2);border:1px solid var(--line)}
   .chip.brand{background:rgba(255,122,26,.15);border-color:rgba(255,122,26,.5);color:var(--brand2)}
   .chip.blue{background:rgba(77,163,255,.12);border-color:rgba(77,163,255,.4);color:#9ccbff}
-  code.big{font-size:28px;letter-spacing:6px;background:#0c1220;padding:6px 14px;border-radius:10px;border:1px dashed var(--brand);color:var(--brand2)}
+  code.big{font-size:28px;letter-spacing:6px;background:var(--well);padding:6px 14px;border-radius:10px;border:1px dashed var(--brand);color:var(--brand2)}
 
+  /* ---------- מצב בהיר לאתר הניהול, המורים והשלט (לא בתוך המשקפת). כפתור ☀/🌙 בכותרת ---------- */
+  html.site-light{--bg:#f4f6fb;--panel:#ffffff;--panel2:#eef1f8;--line:#d3dae8;--text:#141a2e;--muted:#55617f;--well:#f0f3f9;
+    --brand2:#c4580e;--ok:#12915a;--bad:#d42f47;--blue:#1d6fd6;color-scheme:light}
+  html.site-light input,html.site-light select,html.site-light textarea{background:#fff;color:#141a2e}
+  html.site-light .top{box-shadow:0 1px 10px rgba(20,26,46,.07)}
+  html.site-light .chip.blue{color:#1d5fae;background:rgba(77,163,255,.12)}
+  html.site-light .chip.brand{color:#b5500b}
+  html.site-light .toast.bad{color:#b4233a}
+  html.site-light .modal-bg{background:rgba(20,26,46,.45)}
+  html.site-light .btn{box-shadow:0 1px 2px rgba(20,26,46,.05)}
+  html.site-light .btn.primary{color:#1a0d00}
+  html.site-light .rm-dev{background:#fff;border-color:#d3dae8}
+  html.site-light .rm-bar{background:rgba(255,255,255,.97);border-top-color:#d3dae8;box-shadow:0 -4px 16px rgba(20,26,46,.08)}
+  html.site-light .rm-lesson{color:#fff}
   /* ---------- Admin ---------- */
   .top{display:flex;align-items:center;gap:14px;padding:12px 20px;background:var(--panel);border-bottom:1px solid var(--line);flex-wrap:wrap}
   .logo{font-weight:700;font-size:20px}.logo b{color:var(--brand)}
@@ -88,7 +102,7 @@
   .dev.off{opacity:.6}
   .dev input{position:absolute;top:12px;left:12px;width:18px;height:18px;accent-color:var(--brand)}
   .dev .dn{font-weight:700;font-size:17px}
-  .dev .now{margin:10px 0;padding:8px 10px;background:#0c1220;border-radius:10px;font-size:14px;min-height:38px}
+  .dev .now{margin:10px 0;padding:8px 10px;background:var(--well);border-radius:10px;font-size:14px;min-height:38px}
   .dev .st{display:flex;gap:10px;font-size:13px;color:var(--muted);flex-wrap:wrap}
   .dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--bad);margin-left:5px}
   .dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}
@@ -519,6 +533,17 @@ const LS = {
   set(k,v){ try { localStorage.setItem(k,v); } catch {} },
   del(k){ try { localStorage.removeItem(k); } catch {} }
 };
+// מצב בהיר/כהה לאתר (ניהול, מורים, שלט ודף הבית). בתוך המשקפת לא משנים כלום. ברירת המחדל בהירה, נשמר בדפדפן
+function siteTheme(){ return LS.get('rk_site_theme') === 'dark' ? 'dark' : 'light'; }
+function applySiteTheme(){ document.documentElement.classList.toggle('site-light', MODE !== 'device' && siteTheme() === 'light'); }
+function siteThemeBtn(cls = 'btn sm'){ return `<button class="${cls} thm-site" title="מסך בהיר / כהה" aria-label="החלפת מסך בהיר או כהה">${siteTheme() === 'light' ? '🌙 כהה' : '☀️ בהיר'}</button>`; }
+function toggleSiteTheme(){
+  LS.set('rk_site_theme', siteTheme() === 'light' ? 'dark' : 'light'); applySiteTheme();
+  document.querySelectorAll('.thm-site').forEach(b => b.textContent = siteTheme() === 'light' ? '🌙 כהה' : '☀️ בהיר');
+  try { wireTheme(); } catch {}
+}
+document.addEventListener('click', e => { if (e.target.closest?.('.thm-site')) toggleSiteTheme(); });
+applySiteTheme();
 const isOnline = d => d.last_seen && (Date.now() - new Date(d.last_seen).getTime() < ONLINE_MS);
 const TYPES = {
   link:     {ic:'🌐', he:'קישור / משחק'},
@@ -5088,15 +5113,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:' && !IN_CLAUDE
 }
 
 // מצב בהיר/כהה לדף הבית: נשמר בדפדפן, וברירת המחדל לפי הגדרת המערכת
-function lpTheme(){
-  const saved = LS.get('rk_theme'); if (saved) return saved;
-  try { return matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark'; } catch { return 'dark'; }
-}
+function lpTheme(){ return siteTheme(); }
 function wireTheme(){
   const lp = document.querySelector('.lp'); if (!lp) return;
   lp.classList.toggle('light', lpTheme() === 'light');
   const b = document.getElementById('thm');
-  if (b) b.onclick = () => { LS.set('rk_theme', lpTheme() === 'light' ? 'dark' : 'light'); lp.classList.toggle('light', lpTheme() === 'light'); b.textContent = lpTheme() === 'light' ? '🌙' : '☀️'; };
+  if (b) { b.textContent = lpTheme() === 'light' ? '🌙' : '☀️'; b.onclick = () => toggleSiteTheme(); }
 }
 function lpNav(){
   return `<nav class="lp-nav"><a href="#" class="brand-logo" aria-label="VRKeff, דף הבית"><img src="assets/icon.svg" alt=""><span>VR<b>KEFF</b></span></a>
@@ -5384,7 +5406,7 @@ function lessonForm(l){
     }});
   const box = mm.el.querySelector('[data-steps]');
   const draw = () => {
-    box.innerHTML = steps.length ? steps.map((id, i) => { const c = contentById(id); return `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:#0c1220;border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
+    box.innerHTML = steps.length ? steps.map((id, i) => { const c = contentById(id); return `<div style="display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--well);border:1px solid var(--line);border-radius:10px;margin-bottom:6px">
       <b style="color:var(--brand2);width:24px">${i + 1}</b><span style="flex:1">${c ? `${TYPES[c.type]?.ic || ''} ${esc(c.title)}` : 'תוכן שנמחק'}</span>
       <button type="button" class="btn sm" data-up="${i}" ${i ? '' : 'disabled'}>↑</button><button type="button" class="btn sm" data-down="${i}" ${i < steps.length - 1 ? '' : 'disabled'}>↓</button>
       <button type="button" class="btn sm danger" data-rm="${i}">✕</button></div>`; }).join('') : '<p class="muted">עדיין אין שלבים.</p>';
@@ -5620,7 +5642,7 @@ function renderRequests(m){
       <div class="muted" style="font-size:14px">${esc(r.role_title || '')}</div>
       <div>🏫 <b>${esc(r.school_name)}</b>${r.city ? ' · ' + esc(r.city) : ''}</div>
       ${r.phone ? `<div dir="ltr" style="text-align:right">📞 ${esc(r.phone)}</div>` : ''}${r.email ? `<div dir="ltr" style="text-align:right">✉ ${esc(r.email)}</div>` : ''}
-      ${r.headsets ? `<div>🥽 ${esc(r.headsets)} משקפות</div>` : ''}${r.message ? `<div style="font-size:14px;background:#0c1220;border-radius:10px;padding:8px">${esc(r.message)}</div>` : ''}
+      ${r.headsets ? `<div>🥽 ${esc(r.headsets)} משקפות</div>` : ''}${r.message ? `<div style="font-size:14px;background:var(--well);border-radius:10px;padding:8px">${esc(r.message)}</div>` : ''}
       <div class="muted" style="font-size:12px">${ago(r.created_at)}</div>
       <div style="display:flex;gap:6px;margin-top:auto;flex-wrap:wrap">
         ${r.status === 'pending' ? `<button class="btn sm primary" data-ok-r="${r.id}">✓ אישור ויצירת משתמש</button><button class="btn sm" data-rej="${r.id}">✕ דחייה</button>` : ''}
@@ -5720,6 +5742,7 @@ function renderShell(){
       <a class="btn sm" id="cast" href="https://horizon.meta.com/casting/" target="_blank" rel="noopener" title="השידור הרגיל של Meta (Meta Casting). לצפייה של VRKeff לוחצים &quot;📺 צפייה&quot; בכרטיס של המשקפת בבקרה החיה. בתוך המשקפת: תפריט ← Camera ← Cast ← Computer, ואז מאשרים בדף שנפתח" style="text-decoration:none">📡 שידור של Meta</a>
       <button class="btn sm ver-chip" id="ver" title="גרסת המערכת. לחצו כדי לבדוק אם יש עדכון">🏷 גרסה ${fmtVer(APP_VERSION)}</button>
       ${isSuper() ? `<button class="btn sm" id="bell" title="התראות על מכסות, קרדיטים ותשלומים" style="${openAlerts.length ? 'background:#ef4444;color:#fff;border-color:#ef4444' : ''}">🔔 ${openAlerts.length || ''}</button>` : ''}
+      ${siteThemeBtn()}
       <button class="btn sm" id="out">יציאה</button>
     </div>
     ${isSuper() && openAlerts.length && st.tab !== 'alerts' ? `<div class="alert-strip" id="alertStrip">⚠️ ${openAlerts.length === 1 ? esc(openAlerts[0].title) : `${openAlerts.length} התראות פתוחות: ` + openAlerts.map(a => esc(ALERT_SVC[a.service]?.name || a.service)).join(' · ')} <b style="text-decoration:underline;cursor:pointer">לפרטים ולתשלום ←</b></div>` : ''}
@@ -6032,7 +6055,7 @@ async function startRemote(){
   const render = () => { const S2 = R.st; if (!S2) return; const ds = S2.devices, nOn = ds.filter(on).length, nSel = R.sel.size;
     const L = R.lesson, cur = L && (S2.content.find(c => c.id === L.steps[L.i]));
     app.innerHTML = `<div class="rm-top"><div><b>📱 השלט של ${esc(S2.teacher)}</b><div class="muted">${esc(S2.school || '')} · ${nOn} מתוך ${ds.length} ${S2.personal ? 'המשקפות שלך' : 'משקפות'} מחוברות</div></div>
-        <button class="btn sm" id="rmAll">${nSel ? 'ניקוי בחירה' : 'בחירת הכל'}</button></div>
+        ${siteThemeBtn()}<button class="btn sm" id="rmAll">${nSel ? 'ניקוי בחירה' : 'בחירת הכל'}</button></div>
       ${L ? `<div class="rm-lesson"><div><b>📖 ${esc(L.name)}</b><div class="muted">שלב ${L.i + 1} מתוך ${L.steps.length}${cur ? ': ' + esc(cur.title) : ''}</div></div>
         <button class="btn" id="lPrev" ${L.i ? '' : 'disabled'}>◀</button><button class="btn primary" id="lNext">${L.i + 1 < L.steps.length ? 'הבא ▶' : 'סיום ✓'}</button></div>` : ''}
       <div class="rm-grid">${ds.map(d => `<div class="rm-dev ${on(d) ? 'on' : ''} ${R.sel.has(d.id) ? 'sel' : ''}" data-d="${d.id}">
@@ -6202,7 +6225,7 @@ function renderDevices(m){
   m.innerHTML = `<div class="bar">
       ${isSuper() && st.data.schools.length > 1 ? `<select id="fs">${schoolOpts(st.school, true)}</select>` : ''}
       <div style="flex:1"></div>
-      <span class="muted" style="font-size:13px">כתובת הנגן:</span><code dir="ltr" style="background:#0c1220;padding:6px 10px;border-radius:8px;font-size:13px">${esc(playerURL())}</code>
+      <span class="muted" style="font-size:13px">כתובת הנגן:</span><code dir="ltr" style="background:var(--well);padding:6px 10px;border-radius:8px;font-size:13px">${esc(playerURL())}</code>
       <button class="btn sm" id="cpurl">📋 העתקה</button>
       <button class="btn" id="bulktime" ${st.dsel.size ? '' : 'disabled'}>⏱ הגבלת זמן לנבחרות</button>
       <button class="btn" id="bulkguard" ${st.dsel.size ? '' : 'disabled'}>🛡️ נעילת אפליקציות לנבחרות</button>
