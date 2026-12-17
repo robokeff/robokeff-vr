@@ -2770,6 +2770,9 @@ const RKX = {
 };
 RKX.prefs(); window.RKX = RKX;
 // חוק קבוע: לפני שנפתח עולם חדש, כל השמע של העולם הקודם נעצר (קריינות, מוזיקה, רקע, וידאו וצלילי סצנה)
+// 17.12: לבקשת ברוך כל בדיקת הגבולות ואזור העבודה כבויה. את אזור המשחק מגדירים לבד בהגדרות של Meta.
+// כדי להחזיר: ROOM_FLOW=true (חלון הגבולות, מסך "בדיקת בטיחות" בלובי, שלט "גבולות" וכפתור "גבולות ואזור עבודה")
+var ROOM_FLOW = false;
 function stopAllSound(){
   try { RKX.stop(); } catch {}
   try { window.speechSynthesis?.cancel(); } catch {}
@@ -7111,6 +7114,7 @@ async function startDevice(){
   let gateWin=null, gateNext=null;
   function closeGate(){gateNext=null;const m=gateWin;gateWin=null;try{m?.close()}catch{}}
   function boundaryGate(next){
+    if(!ROOM_FLOW)return next(true);
     if(!window.RoboKeffNative?.openHeadsetSettings||roomOkToday())return next(roomOkToday());
     if(isLocked()||onBreak())return closeGate();
     gateNext=next;
@@ -7505,12 +7509,12 @@ async function startDevice(){
         // Side rails remain visible without covering the cards or paging controls.
         if(history.length||page)sign('חזרה',3.78,3.73,1.1,.41,back,'#264978');
         sign('מרכוז',3.78,3.19,1.1,.41,()=>{anchor=null;menu()},'#224064');
-        if(mode!=='room')sign('גבולות',-3.78,3.19,1.1,.41,()=>go('room'),'#224064');
+        if(ROOM_FLOW&&mode!=='room')sign('גבולות',-3.78,3.19,1.1,.41,()=>go('room'),'#224064');
         sign('יציאה',-3.78,3.73,1.1,.41,goHome,'#872e50');
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
         sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
       }
-      state.refresh=()=>{if(!opening&&!P.current)menu()};roomReady=!!P.roomConfirmed;
+      state.refresh=()=>{if(!opening&&!P.current)menu()};roomReady=!ROOM_FLOW||!!P.roomConfirmed;
       const direct=P.content.find(c=>c.id===saved?.direct);
       if(direct){
         const headset=await navigator.xr?.isSessionSupported('immersive-vr').catch(()=>false);
@@ -7578,7 +7582,7 @@ async function startDevice(){
           ${P.school?.name ? `<div class="hh-school">🏫 ${esc(P.school.name)}${P.device?.classroom ? ` · ${esc(P.device.classroom)}` : ''}</div>` : ''}
           <h1>מה לומדים היום? 🚀</h1>
           ${!isLocked() && P.content.length ? '<button class="btn primary bigbtn" data-campus>🏫 כניסה ללובי בית הספר ב־VR</button>' : ''}
-          ${!isLocked() && P.token ? '<button class="btn bigbtn" data-bounds>🧭 גבולות ואזור עבודה</button>' : ''}
+          ${ROOM_FLOW && !isLocked() && P.token ? '<button class="btn bigbtn" data-bounds>🧭 גבולות ואזור עבודה</button>' : ''}
           ${!isLocked() && P.token && window.RoboKeffNative?.openHeadsetSettings ? '<button class="btn" data-msettings>⚙ הגדרות המשקפת</button>' : ''}
           <div class="hh-stats"><span>🥽 ${P.content.length} עולמות ותכנים</span><span>📚 ${cats.length} מקצועות</span>${P.device?.name ? `<span>👓 ${esc(P.device.name)}</span>` : ''}</div></div>
         <button class="btn" data-hekeys>מקלדת עברית</button><input class="hsearch" type="search" placeholder="🔎 חיפוש עולם" value="${esc(P.q || '')}"></div>
@@ -7703,7 +7707,7 @@ async function startDevice(){
       $('#stage').innerHTML = `<div class="pair" style="margin-top:6vh"><div style="font-size:54px">🥽</div><p style="font-size:24px">${esc(c.title)}</p>
         <p class="muted">העולם נפתח בתצוגה מלאה. לוחצים שם על "כניסה ל-VR".<br>כדי לחזור לכאן: כפתור הבית.</p>
         <button class="btn primary bigbtn" data-again>פתח שוב</button> <button class="btn bigbtn" data-home>⌂ חזרה לתכנים</button></div>`;
-      $('#stage [data-again]').onclick = () => openInBrowser(c, roomOkToday()); $('#stage [data-home]').onclick = () => goHome();
+      $('#stage [data-again]').onclick = () => openInBrowser(c, !ROOM_FLOW || roomOkToday()); $('#stage [data-home]').onclick = () => goHome();
       boundaryGate(ok => openInBrowser(c, ok)); return;
     }
     if(c.type==='world'||(c.type==='webxr'&&c.url?.startsWith('builtin:'))||['video360','image360'].includes(c.type)){
