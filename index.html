@@ -2758,6 +2758,13 @@ const RKX = {
   }
 };
 RKX.prefs(); window.RKX = RKX;
+// חוק קבוע: לפני שנפתח עולם חדש, כל השמע של העולם הקודם נעצר (קריינות, מוזיקה, רקע, וידאו וצלילי סצנה)
+function stopAllSound(){
+  try { RKX.stop(); } catch {}
+  try { window.speechSynthesis?.cancel(); } catch {}
+  document.querySelectorAll('video,audio').forEach(m => { try { m.pause(); } catch {} });
+  document.querySelectorAll('[sound]').forEach(n => { try { n.components?.sound?.stopSound(); } catch {} });
+}
 document.addEventListener('pointerdown', () => { if (RKX.ctx) RKX.init(); }, true);
 try { window.speechSynthesis?.getVoices(); } catch {}
 
@@ -7048,13 +7055,20 @@ async function startDevice(){
   const ROOM_KEY='rk_room_ok';
   const today=()=>new Date().toLocaleDateString('en-CA');
   const roomOkToday=()=>{try{return localStorage.getItem(ROOM_KEY)===today()}catch{return false}};
+  // חלון גבולות אחד בלבד: עולם נוסף שנשלח מחליף את היעד, ונעילה סוגרת את החלון
+  let gateWin=null, gateNext=null;
+  function closeGate(){gateNext=null;const m=gateWin;gateWin=null;try{m?.close()}catch{}}
   function boundaryGate(next){
     if(!window.RoboKeffNative?.openHeadsetSettings||roomOkToday())return next(roomOkToday());
-    const m=modal({title:'🧭 לפני הכניסה ללובי: גבולות ואזור עבודה',okText:'✓ האזור פנוי ובטוח · כניסה ללובי',
+    if(isLocked()||onBreak())return closeGate();
+    gateNext=next;
+    if(gateWin?.el?.isConnected)return;
+    const m=gateWin=modal({title:'🧭 לפני הכניסה ללובי: גבולות ואזור עבודה',okText:'✓ האזור פנוי ובטוח · כניסה ללובי',
       body:`<p>פנו מכשולים מסביב, ובדקו שגבולות המשחק של המשקפת מתאימים לחדר.</p>
         <p><button type="button" class="btn primary bigbtn" data-gb>🧭 פתיחת מסך הגבולות</button></p>
         <p class="muted">אם מסך הגבולות לא נפתח: <button type="button" class="btn" data-gs>⚙ הגדרות המשקפת</button> ← מרחב פיזי ← גבולות.<br>אחרי שמסיימים, חוזרים ל-VRKeff ולוחצים על הכפתור הירוק. השאלה הזו מופיעה פעם ביום.</p>`,
-      onOk:()=>{try{localStorage.setItem(ROOM_KEY,today())}catch{}next(true);}});
+      onOk:()=>{try{localStorage.setItem(ROOM_KEY,today())}catch{}const go=gateNext;gateNext=null;gateWin=null;if(isLocked()||onBreak())return;go?.(true);}});
+    m.el.querySelector('[data-x]')?.addEventListener('click',()=>{if(gateWin===m){gateWin=null;gateNext=null}});
     m.el.querySelector('[data-gb]').onclick=()=>headsetSettings('boundary');
     m.el.querySelector('[data-gs]').onclick=()=>headsetSettings('settings');
   }
@@ -7132,12 +7146,16 @@ async function startDevice(){
         if(mode==='room'){pending=null;back();return}
         opening=false;anchor=null;menu();
       };
+      // חוק קבוע: עולם שנשלח (מהמורה, מהלובי או מתוך עולם) סוגר קודם לגמרי את העולם הפתוח, כולל השמע, ורק אז נפתח
       state.select=c=>{
-        if(P.current||mode==='room')state.home();
+        if(!c)return;
+        if(mode==='room'&&!roomReady){pending=c.id;return;} // מסך הגבולות כבר פתוח: אחרי האישור ייפתח העולם האחרון שנשלח
+        if(mode==='room'){pending=null;({grade,subject,mode,page,query=''}=history.pop()||{grade:'',subject:'',mode:'subjects',page:0});}
+        opening=false;anchor=null;clear();P.current=null;
         openWorld(c);
       };
       const clear=()=>{
-        revision++; state.dispose?.(); state.dispose=null; RKX.stop();
+        revision++; state.dispose?.(); state.dispose=null; stopAllSound();
         state.cleanup();
         sc.components['rk-fn']?.fns.clear();
         sc.__artTicks?.clear();
@@ -7625,7 +7643,7 @@ async function startDevice(){
   async function open(c, gesture = false){
     if(!c)return;
     if(campus){campus.select?.(c);return;}
-    dismissCampus();
+    stopAllSound(); dismissCampus();
     // בתוך תוכנת RoboKeff (WebView אין בו VR מלא): עולמות ותוכן 360 נפתחים בדפדפן של Meta Quest
     if (window.RoboKeffNative?.openBrowser && IMMERSIVE(c) && !onBreak()) {
       closeWin(); P.current = c; header();
@@ -7744,8 +7762,8 @@ async function startDevice(){
       for (const c of r.commands || []) {
         ids.push(c.id);
         if (c.type === 'open') { const ct = P.content.find(x => x.id === c.payload?.content_id); if (ct) open(ct); }
-        else if (c.type === 'home') { if(campus?.home)campus.home();else goHome(); }
-        else if (c.type === 'lock') { P.locked = true; P.localUnlock = false; }
+        else if (c.type === 'home') { closeGate(); if(campus?.home)campus.home();else goHome(); }
+        else if (c.type === 'lock') { P.locked = true; P.localUnlock = false; closeGate(); }
         else if (c.type === 'unlock') { P.locked = false; P.localUnlock = false; }
         else if (c.type === 'message') showMessage(c.payload?.text || '');
         else if (c.type === 'identify') identify();
@@ -7836,6 +7854,11 @@ async function checkVersion(){
 setInterval(checkVersion, 60e3); setTimeout(checkVersion, 8000);
 
 /* ---------- הפעלה ---------- */
+// במשקפת: דף שעבר לרקע (למשל כשחוזרים לאפליקציית VRKeff) או נסגר לא ממשיך להשמיע את העולם הקודם
+if (MODE === 'device') {
+  document.addEventListener('visibilitychange', () => { if (document.hidden && !document.querySelector('a-scene')?.is?.('vr-mode')) stopAllSound(); });
+  window.addEventListener('pagehide', () => stopAllSound());
+}
 if (MODE === 'admin') { a11yWidget(); cookieBanner(); waFloat(); }
 window.__rkBooted = true;
 (MODE === 'device' ? startDevice() : MODE === 'remote' ? startRemote() : startAdmin()).catch(e => {
