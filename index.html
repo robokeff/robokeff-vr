@@ -1882,7 +1882,7 @@ async function buildArtStudio(el, session){
       else if (st.tool === 'paint') { const m = artHit(h.c) || nearest(tip, 0.2); if (m) { m.material = m.material.clone(); m.material.color.set(st.color); if (m.material.emissive && m.geometry.type === 'TubeGeometry') m.material.emissive.set(st.color); fx('select'); buzz(0.3, 30); } }
       else if (st.tool === 'erase') { if (!erase(h.mark || artHit(h.c) || nearest(tip, 0.25))) { say('*🧽 מחיקה|לא מצאנו צורה כאן|כוונו את הקרן אל צורה או ציור'); buzz(0.15, 20); } } });
     // B / Y button: erase the shape you are holding or pointing at, with any tool
-    ['bbuttondown', 'ybuttondown'].forEach(ev => listen(h.c,ev, () => { erase(h.held || artHit(h.c)); }));
+    listen(h.c,'bbuttondown', () => { erase(h.held || artHit(h.c)); }); // Y שמור לחזרה להתחלה
     listen(h.c,'triggerup', () => { endStroke(h); if (st.tool === 'move') release(h); });
     listen(h.c,'gripdown', () => { const m = artHit(h.c) || nearest(tipOf(h.c)); if (m) grab(h, m); });
     listen(h.c,'gripup', () => release(h));
@@ -2178,7 +2178,7 @@ async function buildShowcase(el, cfg, key, session){
   ctrlButtons(el, cfg, {session, later, active: () => active, stars, T, nItems, say, wpos, quizOn: () => !!quiz, cur: () => quiz});
 }
 // ----- כפתורי השלטים (מובנה בכל עולם, בלי הגדרה) -----
-// A/X: לשמוע שוב · B/Y: איפה אני (כוכבים ותחנה הבאה) · לחיצה על הג'ויסטיק: מעבר לתחנה הבאה · רטט כשמתקרבים לתחנה חדשה
+// A/X: לשמוע שוב · B: איפה אני · Y: חזרה להתחלה (החזקה: לובי) (כוכבים ותחנה הבאה) · לחיצה על הג'ויסטיק: מעבר לתחנה הבאה · רטט כשמתקרבים לתחנה חדשה
 function ctrlButtons(el, cfg, s){ const {session,later}=s;
   const items = () => [...el.querySelectorAll('.item')], seen = new Set(), buzzed = new Set();
   const name = id => cfg.items.find(x => x.id === id)?.he || '';
@@ -2204,7 +2204,7 @@ function ctrlButtons(el, cfg, s){ const {session,later}=s;
   el._rkActive = () => s.active(); el._rkWhere = where;
   el.querySelectorAll('[laser-controls]').forEach(c => {
     ['abuttondown', 'xbuttondown'].forEach(ev => c.addEventListener(ev, again,{signal:session?.signal}));
-    ['bbuttondown', 'ybuttondown'].forEach(ev => c.addEventListener(ev, where,{signal:session?.signal}));
+    c.addEventListener('bbuttondown', where,{signal:session?.signal}); // Y שמור לחזרה להתחלה
     c.addEventListener('thumbstickdown', goNext,{signal:session?.signal});
   });
   // רטט "חם": כשמתקרבים (פחות ממטר וחצי) לתחנה שעוד לא ביקרו בה
@@ -2214,8 +2214,8 @@ function ctrlButtons(el, cfg, s){ const {session,later}=s;
       const p = s.wpos(it); if (Math.hypot(p.x - cp.x, p.z - cp.z) < 1.5) { buzzed.add(id); RKX.buzz(0.25, 50); later(() => RKX.buzz(0.4, 70), 140); break; } } }, 500);
   // מדריך: כפתור "🎮 מדריך" בעולם, וגם בפעם הראשונה במשקפת. במשקפת - מפת השלט, במסך - עכבר ומקלדת
   const guide = () => { const vr = scene()?.is('vr-mode') || scene()?.is('ar-mode');
-    s.say(vr ? `*🎮 מדריך: הכפתורים בשלט|הדק: לחיצה ובחירה · כפתור צד: תפיסת דגם|A או X: לשמוע שוב · B או Y: איפה אני|ג'ויסטיק שמאלי: הליכה · ימני: סיבוב|לחיצה על הג'ויסטיק: לתחנה הבאה`
-             : `*🎮 מדריך|לחיצה על תחנה: הסבר ומשימה|גרירה על דגם: סיבוב והגדלה|חצים או WASD: הליכה · גרירה ברקע: להסתכל מסביב|במשקפת: A/X לשמוע שוב, B/Y איפה אני`, '#a78bfa');
+    s.say(vr ? `*🎮 מדריך: הכפתורים בשלט|הדק: לחיצה ובחירה · כפתור צד: תפיסת דגם|A או X: לשמוע שוב · B: איפה אני · Y 🏠: חזרה להתחלה (החזקה: לובי)|ג'ויסטיק שמאלי: הליכה · ימני: סיבוב|לחיצה על הג'ויסטיק: לתחנה הבאה`
+             : `*🎮 מדריך|לחיצה על תחנה: הסבר ומשימה|גרירה על דגם: סיבוב והגדלה|חצים או WASD: הליכה · גרירה ברקע: להסתכל מסביב|במשקפת: A/X לשמוע שוב, B איפה אני, Y חזרה להתחלה`, '#a78bfa');
     RKX.speak(vr ? 'הדק לבחירה. כפתור הצד לתפיסה. A לשמוע שוב. B כדי לדעת איפה אתם. לחיצה על הג\'ויסטיק לתחנה הבאה.' : 'לחצו על תחנה כדי לשמוע הסבר ולפתור משימה. גררו דגם כדי לסובב אותו.'); };
   el.querySelector('[data-btn=guide]')?.addEventListener('click', guide);
   // יציאה: יוצאים מ-VR וחוזרים לרשימת התכנים (במשקפת) או סוגרים את התצוגה
@@ -2773,6 +2773,10 @@ RKX.prefs(); window.RKX = RKX;
 // 17.12: לבקשת ברוך כל בדיקת הגבולות ואזור העבודה כבויה. את אזור המשחק מגדירים לבד בהגדרות של Meta.
 // כדי להחזיר: ROOM_FLOW=true (חלון הגבולות, מסך "בדיקת בטיחות" בלובי, שלט "גבולות" וכפתור "גבולות ואזור עבודה")
 var ROOM_FLOW = false;
+// מצב משחק במשקפת: 'seat' ישיבה (מרימים את נקודת המבט, ג'ויסטיק לתנועה), 'stand' עמידה (ברירת מחדל), 'room' הליכה בחדר (הולכים באמת, בלי תנועה בג'ויסטיק)
+const PLAY_MODES = {seat: '🪑 ישיבה', stand: '🧍 עמידה', room: '🚶 הליכה בחדר'};
+function rkPlayMode(){ try { const m = localStorage.getItem('rk_play_mode'); return PLAY_MODES[m] ? m : 'stand'; } catch { return 'stand'; } }
+function rkSetPlayMode(m){ try { localStorage.setItem('rk_play_mode', m); } catch {} window.dispatchEvent(new Event('rk-play-mode')); }
 function stopAllSound(){
   try { RKX.stop(); } catch {}
   try { window.speechSynthesis?.cancel(); } catch {}
@@ -3785,26 +3789,50 @@ function registerWorldMove(){
       this.ku = e => { delete this.keys[e.code]; };
       window.addEventListener('keydown', this.kd); window.addEventListener('keyup', this.ku);
       this.floor?.addEventListener('click', e => { const p = e.detail?.intersection?.point; if (p) this.teleport(p); });
-      // כפתור קבוע על שורש כף היד השמאלית: חזרה לנקודת ההתחלה של העולם (מכוונים אליו עם הבקר הימני)
+      // חוק קבוע (17.12, בקשת ברוך): חזרה לנקודת ההתחלה בכפתור Y בשלט השמאלי, עם אייקון 🏠 שמופיע ליד הכפתור. אין כפתור על היד.
+      // לחיצה קצרה על Y: חזרה לנקודת ההתחלה. החזקה של שנייה: חזרה ללובי
       const left = this.el.querySelector('[laser-controls*="left"]');
-      if (left && !left.querySelector('.rk-home-btn')) { const b = document.createElement('a-entity');
-        b.className = 'clickable rk-home-btn'; b.setAttribute('rk-ontop', ''); b.setAttribute('position', '0 0.05 0.08'); b.setAttribute('rotation', '-45 0 0');
-        b.setAttribute('he-text', 'value:🏠 להתחלה; width:0.2; height:0.075; size:76; bg:rgba(25,81,111,0.95); border:#ffe197');
-        b.setAttribute('animation__e', 'property: scale; to: 1.12 1.12 1; startEvents: mouseenter; dur: 120'); b.setAttribute('animation__l', 'property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120');
-        b.addEventListener('click', () => this.home()); left.append(b); }
+      if (left && !left.querySelector('.rk-ybtn')) { const b = document.createElement('a-entity');
+        b.className = 'rk-ybtn'; b.setAttribute('rk-ontop', ''); b.setAttribute('position', '0.012 0.03 0.012'); b.setAttribute('rotation', '-55 0 0');
+        b.setAttribute('he-text', 'value:Y 🏠; width:0.075; height:0.034; size:70; bg:rgba(25,81,111,0.95); border:#ffe197'); left.append(b);
+        let yT = 0, yLong = false;
+        left.addEventListener('ybuttondown', () => { yLong = false; clearTimeout(yT);
+          yT = setTimeout(() => { yLong = true; try { RKX.buzz(0.6, 80); } catch {} if (typeof window.rkCampusHome === 'function') window.rkCampusHome(); }, 900); });
+        left.addEventListener('ybuttonup', () => { clearTimeout(yT); if (!yLong) this.home(); }); }
+      // סימון בולט של מה שמכוונים אליו, בכל הלובי ובכל העולמות
+      this.el.querySelectorAll('[laser-controls]').forEach(c => { if (!c.hasAttribute('rk-pointer')) c.setAttribute('rk-pointer', ''); });
+      // מצב משחק: ישיבה, עמידה או הליכה בחדר
+      this.seatY = 0;
+      this.modeFn = () => this.applyMode(); window.addEventListener('rk-play-mode', this.modeFn);
+      this.el.sceneEl.addEventListener('enter-vr', () => { setTimeout(this.modeFn, 900); this.hint(true); });
       this.kh = e => { if (e.code === 'KeyH' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || '')) this.home(); };
       window.addEventListener('keydown', this.kh);
     },
     // נקודת ההתחלה נשמרת כשהעולם מתחיל (play), או במפורש כשעולם נטען בלובי
-    play(){ this.setHome(); },
-    setHome(){ const o = this.el.object3D; this.homePose = {x: o.position.x, y: o.position.y, z: o.position.z, r: o.rotation.y}; },
+    play(){ this.setHome(); this.hint(); },
+    setHome(){ const o = this.el.object3D; this.homePose = {x: o.position.x, y: o.position.y - (this.seatY || 0), z: o.position.z, r: o.rotation.y}; },
+    // ישיבה: מרימים את נקודת המבט לגובה של ילד עומד. עמידה והליכה: הגובה האמיתי
+    applyMode(){
+      const mode = rkPlayMode(), o = this.el.object3D, camY = this.cam?.object3D.position.y || 0;
+      let want = 0;
+      if (mode === 'seat' && this.el.sceneEl.is('vr-mode') && camY > 0.3) want = Math.max(0, Math.min(0.8, 1.45 - camY));
+      o.position.y += want - (this.seatY || 0); this.seatY = want;
+    },
+    // רמז קצר בתחילת עולם: איפה כפתור החזרה
+    hint(force){
+      const now = Date.now(); if (!this.el.sceneEl.is('vr-mode') || (!force && now - (this.hintAt || 0) < 60000)) return; this.hintAt = now;
+      const cam = this.cam; if (!cam) return; cam.querySelector('.rk-hint')?.remove();
+      const n = document.createElement('a-entity'); n.className = 'rk-hint'; n.setAttribute('rk-ontop', ''); n.setAttribute('position', '0 -0.32 -1.1');
+      n.setAttribute('he-text', 'value:*🏠 כפתור Y בשלט השמאלי: חזרה להתחלה|החזקה של שנייה: חזרה ללובי; width:0.78; height:0.16; size:74; bg:rgba(25,81,111,0.95); border:#ffe197');
+      cam.append(n); setTimeout(() => n.remove(), 6000);
+    },
     // חזרה לנקודת ההתחלה, מול מרכז העולם. עולם יכול להגדיר rkHome משלו (למשל עולם הדבורה)
     home(){
-      clearTimeout(this.teleportTimer);
+      clearTimeout(this.teleportTimer); this.el.sceneEl.querySelectorAll('.rk-hint').forEach(n => n.remove());
       const go = () => { this.stick = {x: 0, y: 0};
         if (typeof this.el.rkHome === 'function') { try { this.el.rkHome(); } catch (e) { console.error(e); } }
         else { const o = this.el.object3D, h = this.homePose || {x: 0, y: 0, z: 0, r: 0}, cp = new THREE.Vector3();
-          o.rotation.y += h.r - this.yaw(); o.position.y = h.y; o.updateMatrixWorld(true); this.cam.object3D.getWorldPosition(cp);
+          o.rotation.y += h.r - this.yaw(); o.position.y = h.y + (this.seatY || 0); o.updateMatrixWorld(true); this.cam.object3D.getWorldPosition(cp);
           o.position.x += h.x - cp.x; o.position.z += h.z - cp.z; }
         this.el.sceneEl.emit('rk-home'); };
       try { RKX.fx('whoosh'); } catch {}
@@ -3812,7 +3840,7 @@ function registerWorldMove(){
       this.fade.setAttribute('animation__in', 'property: components.material.material.opacity; from: 0; to: 1; dur: 200');
       this.teleportTimer = setTimeout(() => { go(); this.fade.setAttribute('animation__out', 'property: components.material.material.opacity; from: 1; to: 0; dur: 300'); }, 210);
     },
-    remove(){ window.removeEventListener('keydown', this.kh); window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); },
+    remove(){ window.removeEventListener('rk-play-mode', this.modeFn); window.removeEventListener('keydown', this.kh); window.removeEventListener('keydown', this.kd); window.removeEventListener('keyup', this.ku); },
     yaw(){ this.cam.object3D.getWorldQuaternion(this.q); const e = new THREE.Euler().setFromQuaternion(this.q, 'YXZ'); return e.y; },
     clamp(){ const p = this.el.object3D.position, r = Math.hypot(p.x, p.z), L = this.data.limit; if (r > L) { p.x *= L / r; p.z *= L / r; } },
     snap(deg){ // סיבוב סביב הראש של המשתמש
@@ -3834,6 +3862,7 @@ function registerWorldMove(){
       if (!dt) return; dt = Math.min(dt, 100);
       let fx = this.stick.x, fy = -this.stick.y, k = this.keys;
       if (k.KeyW || k.ArrowUp) fy = 1; if (k.KeyS || k.ArrowDown) fy = -1; if (k.KeyA || k.ArrowLeft) fx = -1; if (k.KeyD || k.ArrowRight) fx = 1;
+      if (rkPlayMode() === 'room' && this.el.sceneEl.is('vr-mode')) { fx = 0; fy = 0; }
       if (Math.abs(fx) > 0.15 || Math.abs(fy) > 0.15) {
         const y = this.yaw(), s = this.data.speed * dt / 1000, o = this.el.object3D.position;
         o.x += (-Math.sin(y) * fy + Math.cos(y) * fx) * s; o.z += (-Math.cos(y) * fy - Math.sin(y) * fx) * s; this.clamp();
@@ -3844,6 +3873,51 @@ function registerWorldMove(){
           hit = rc.getIntersection(this.floor); if (hit) break; }
         this.reticle.object3D.visible = !!hit; if (hit) this.reticle.object3D.position.set(hit.point.x, 0.02, hit.point.z);
       }
+    }
+  });
+  // חוק קבוע (17.12, בקשת ברוך): מה שמכוונים אליו עם השלט מסומן בבירור: מסגרת צהובה עבה, הגדלה קטנה, נקודה במקום הפגיעה ורטט קצר
+  AFRAME.registerComponent('rk-pointer', {
+    init(){
+      this.prev = null; this.V = new THREE.Vector3(); this.S = new THREE.Vector3();
+      try { this.el.setAttribute('raycaster', {lineColor: '#ffe14d', lineOpacity: 1}); } catch {}
+      const dot = this.dot = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), new THREE.MeshBasicMaterial({color: 0xffe14d, depthTest: false, transparent: true}));
+      dot.renderOrder = 1001; dot.visible = false; this.el.sceneEl.object3D.add(dot);
+    },
+    remove(){ this.unmark(); this.dot.parent?.remove(this.dot); },
+    tick(){
+      const cur = this.el.components.cursor, rc = this.el.components.raycaster; let t = cur?.intersectedEl || null;
+      if (t && (t.classList.contains('rk-floor') || !t.isConnected)) t = null;
+      if (t !== this.prev) { this.unmark(); if (t) this.mark(t); }
+      const hit = t && rc?.getIntersection?.(t);
+      this.dot.visible = !!hit && this.el.sceneEl.is('vr-mode'); if (hit) this.dot.position.copy(hit.point);
+    },
+    mark(t){
+      this.prev = t; const o = t.object3D; if (!o) return;
+      try { const g = this.el.components['tracked-controls']?.controller?.gamepad; const h = g?.hapticActuators?.[0];
+        if (h?.pulse) h.pulse(0.25, 25); else if (g?.vibrationActuator?.playEffect) g.vibrationActuator.playEffect('dual-rumble', {duration: 25, strongMagnitude: 0.25}); } catch {}
+      o.updateMatrixWorld(true);
+      const inv = new THREE.Matrix4().copy(o.matrixWorld).invert(), box = new THREE.Box3(), tmp = new THREE.Box3(), m = new THREE.Matrix4();
+      o.traverse(n => { if (!n.isMesh || !n.geometry || n.userData.rkHL || n.visible === false) return;
+        if (!n.geometry.boundingBox) n.geometry.computeBoundingBox(); tmp.copy(n.geometry.boundingBox).applyMatrix4(m.multiplyMatrices(inv, n.matrixWorld)); box.union(tmp); });
+      if (box.isEmpty()) return;
+      const sz = box.getSize(this.V.clone()), c = box.getCenter(this.V.clone()), ws = o.getWorldScale(this.S).x || 1;
+      if (Math.max(sz.x * ws, sz.y * ws) > 6) return;
+      // מסגרת: 4 פסים עבים סביב הצד הקדמי (לשלטים ולכפתורים), וקווי קופסה לדגמים
+      const th = 0.014 / ws, pad = 0.018 / ws, w = sz.x + pad * 2, hh = sz.y + pad * 2, z = box.max.z + 0.004 / ws;
+      const grp = new THREE.Group(); grp.userData.rkHL = true;
+      const mat = new THREE.MeshBasicMaterial({color: 0xffe14d, depthTest: false, transparent: true});
+      [[0, hh / 2, w + th, th], [0, -hh / 2, w + th, th], [-w / 2, 0, th, hh], [w / 2, 0, th, hh]].forEach(([x, y, bw, bh]) => {
+        const bar = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat); bar.position.set(c.x + x, c.y + y, z); bar.renderOrder = 1000; bar.userData.rkHL = true; grp.add(bar); });
+      if (sz.z > Math.max(sz.x, sz.y) * 0.2) { const lines = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(w, hh, sz.z + pad * 2)), new THREE.LineBasicMaterial({color: 0xffe14d, depthTest: false, transparent: true}));
+        lines.position.copy(c); lines.renderOrder = 1000; lines.userData.rkHL = true; grp.add(lines); grp.children.slice(0, 4).forEach(b => b.visible = false); }
+      o.add(grp); this.hl = grp;
+      // הגדלה קטנה, רק כשאין לדבר אנימציית ריחוף משלו
+      if (![...t.attributes].some(a => /^animation__(e|focus|hover)/.test(a.name)) && !t.dataset.held && !o.userData.rkHoverS) { o.userData.rkHoverS = o.scale.clone(); this.scaled = o; o.scale.multiplyScalar(1.05); }
+    },
+    unmark(){
+      if (this.hl) { this.hl.parent?.remove(this.hl); this.hl.traverse(n => { n.geometry?.dispose?.(); }); this.hl = null; }
+      if (this.scaled) { const o = this.scaled; if (o.userData.rkHoverS) o.scale.copy(o.userData.rkHoverS); delete o.userData.rkHoverS; this.scaled = null; }
+      this.prev = null;
     }
   });
   // תפיסת דגם: מחזיקים את ההדק (או העכבר / האצבע) על הדגם ומזיזים - הדגם מסתובב וגדל כדי לראות אותו מקרוב
@@ -6969,6 +7043,10 @@ async function startDevice(){
   const KIND = {world: '🥽 עולם VR', webxr: '🥽 עולם VR', image360: '🌄 תמונת 360', video360: '🎥 סרטון 360', video: '🎬 סרטון', web: '🌐 אתר', app: '📱 אפליקציה', lesson: '📖 שיעור'};
   // Only bundled model names can be interpolated into the scene.
   const campusThemes=[
+    [/פירות|Fruits|שבעת המינים/,'orangetree'],[/תחבורה|On the Move/,'cruise'],[/מזג האוויר|Weather/,'snowflake'],[/Hobbies|תחביב/,'backpack'],
+    [/Save the Planet|שומרים על/,'bamboo'],[/כוח המשיכה/,'rover'],[/שמי הלילה|Space Adventure/,'star'],[/אזורי הארץ/,'compass'],
+    [/יוון/,'belltower'],[/צבירה/,'potion'],[/צלילים|כלי הנגינה/,'radio'],[/צבעים/,'flower'],[/מתחת לאפס/,'snowtree'],[/אחוזים|שוק/,'stall'],
+    [/הסתברות/,'coin'],[/מודדים/,'compass'],[/שטח וההיקף/,'house'],[/פיתגורס/,'dome'],[/מצולעים/,'crystal'],[/כפל/,'chest'],
     [/דינוזאור/,'trex'],[/ים התיכון|אוקיינוס|דולפין/,'dolphin'],[/בעלי חיים|חיות/,'fox'],
     [/חלל|אסטרונומיה/,'spaceship'],[/מתמטיקה|הנדסה|חשבון/,'crystal'],
     [/רובוט|תכנות|טכנולוג/,'rover'],[/מוזיקה|מוסיקה/,'radio'],[/כימיה/,'potion'],[/מדע/,'planet'],
@@ -6977,17 +7055,19 @@ async function startDevice(){
     [/בריאות|גוף האדם/,'firstaid'],[/דרכים/,'trafficlight'],[/אמנות/,'flower']
   ];
   const campusProps=['backpack','compass','star','chest','book','spaceship','key','tent','radio','lamp','sailship','crown'];
-  function campusModel(mode,title,items,index){
-    if(mode==='grades')return campusProps[index];
-    const match=text=>campusThemes.find(([pattern])=>pattern.test(text))?.[1];
-    if(mode==='subjects'&&match(title))return match(title);
-    for(const c of items){
-      for(const item of c.world?.items||[]){
-        const name=String(item.model||'').split(':')[0];
-        if(Object.hasOwn(WGLB,name))return name;
-      }
+  // דגם שונה לכל תחנה בלובי (17.12, בקשת ברוך: "אין דגם מיוחד לכל אחד"): מדלגים על דגם שכבר מוצג באותו מסך
+  function campusModel(mode,title,items,index,used=new Set()){
+    const pick=n=>{used.add(n);return n};
+    if(mode==='grades')return pick(campusProps.find(n=>!used.has(n))||campusProps[index%campusProps.length]);
+    const match=text=>campusThemes.filter(([pattern])=>pattern.test(text||'')).map(t=>t[1]);
+    const cands=[...match(title)];
+    for(const c of items)for(const item of c.world?.items||[]){
+      const name=String(item.model||'').split(':')[0];
+      if(Object.hasOwn(WGLB,name))cands.push(name);
     }
-    return match(title)||(mode==='worlds'&&match(subjOf(items[0])))||campusProps[index];
+    if(mode==='worlds'||mode==='recent')cands.push(...match(subjOf(items[0])));
+    cands.push(campusProps[index%campusProps.length],...campusProps,...Object.keys(WGLB));
+    return pick(cands.find(n=>n&&!used.has(n))||cands[0]);
   }
   // One texture and one raycast target per card, including the title and badge.
   const beeLogo='games/bee787/logo.png';
@@ -7198,6 +7278,8 @@ async function startDevice(){
         }catch(e){console.error(e);leave();toast('טעינת המטע נכשלה',true)}
       }
       state.cleanup=()=>{el.querySelector('[data-campus-back]')?.remove()};
+      // החזקה של Y בשלט השמאלי בתוך עולם: חזרה ללובי
+      window.rkCampusHome=()=>{if(campus===state&&(P.current||opening))state.home()};
       state.home=()=>{
         if(mode==='room'){pending=null;back();return}
         opening=false;anchor=null;menu();
@@ -7440,7 +7522,7 @@ async function startDevice(){
           const bee=byGrade.find(c=>c.url===beeContent.url);
           if(bee && mode==='subjects' && !page)
             sign('🐝 בעקבות הדבורה · 787',0,2.78,2.9,.33,()=>openWorld(bee),'#965600');
-          const stations=rows.slice(page*capacity,(page+1)*capacity);
+          const stations=rows.slice(page*capacity,(page+1)*capacity), usedModels=new Set(['flower']);
           const ring=document.createElement('a-entity');
           gallery.append(ring);
           // Fill the horizon, keeping small groups together in front of the visitor.
@@ -7463,14 +7545,14 @@ async function startDevice(){
             const stand=document.createElement('a-entity');
             stand.setAttribute('position','0 0 -4.3');
             pivot.append(stand);
-            const model=items[0]?.url==='builtin:bee787'?'flower':campusModel(mode==='recent'?'worlds':mode,title,items,i);
+            const model=items[0]?.url==='builtin:bee787'?'flower':campusModel(mode==='recent'?'worlds':mode,title,items,i,usedModels);
             const tilt=['book','scroll','key'].includes(model)?55:0;
             const glow=['#45e5da','#ae99ff','#ffb24d','#70caff','#ff92c2','#a3e771'][i%6];
             stand.innerHTML=`
               <a-cylinder radius=".81" height=".19" position="0 1.31 0" color="#253457"></a-cylinder>
               <a-torus radius=".79" radius-tubular=".025" rotation="90 0 0" position="0 1.4 0" material="shader:flat;color:${glow}"></a-torus>
               <a-torus radius=".8" radius-tubular=".018" position="0 1.97 -.62" material="shader:flat;color:${glow}"></a-torus>
-              <a-entity position="0 ${tilt?1.83:1.42} 0" rotation="${tilt} -22 0">
+              <a-entity class="fxm" position="0 ${tilt?1.83:1.42} 0" rotation="${tilt} -22 0">
                 <a-entity rk-glb="src:assets/models/${model}.glb;fit:m;size:1.04;fb:star"></a-entity>
               </a-entity>`;
             // The full silhouette is selectable even before the GLB has finished loading.
@@ -7479,15 +7561,24 @@ async function startDevice(){
             hit.setAttribute('position','0 1.95 0');
             hit.setAttribute('material','transparent:true;opacity:0;depthWrite:false');
             const tile=document.createElement('a-entity');
-            tile.setAttribute('position','0 .79 .54');
-            tile.setAttribute('scale','.81 .81 .81');
+            // 17.12 (בקשת ברוך): הכרטיס קטן יותר ונמוך יותר, כדי שלא יסתיר את הבמה
+            tile.setAttribute('position','0 .68 .62');
+            tile.setAttribute('scale','.62 .62 .62');
             stand.append(hit,tile);
-            for(const target of [tile,hit]){
-              target.classList.add('clickable');
-              target.addEventListener('click',()=>{if(target.isConnected&&campus===state)action()});
-              target.addEventListener('mouseenter',()=>stand.object3D.scale.setScalar(1.035));
-              target.addEventListener('mouseleave',()=>stand.object3D.scale.setScalar(1));
-            }
+            // הדגם הוא לשחק: מחזיקים את ההדק ומזיזים כדי לסובב, לחיצה קצרה מסובבת אותו. הכניסה לעולם היא רק דרך הכרטיס
+            stand.setAttribute('rk-turn','');
+            hit.classList.add('clickable');
+            hit.addEventListener('click',()=>{
+              if(!hit.isConnected||campus!==state||stand.dataset.dragged)return;
+              const m=stand.querySelector('.fxm');if(!m)return;
+              m.setAttribute('animation__spin',`property:rotation;to:${tilt} ${(m.object3D.rotation.y*180/Math.PI|0)+338} 0;dur:900;easing:easeOutCubic`);
+              try{RKX.fx('select')}catch{}
+              if(!state.enterTip){state.enterTip=true;try{RKX.speak('כדי להיכנס לעולם, לוחצים על הכרטיס שמתחת לדגם')}catch{}}
+            });
+            tile.classList.add('clickable');
+            tile.addEventListener('click',()=>{if(tile.isConnected&&campus===state&&!stand.dataset.dragged)action()});
+            tile.addEventListener('mouseenter',()=>stand.object3D.scale.setScalar(1.035));
+            tile.addEventListener('mouseleave',()=>stand.object3D.scale.setScalar(1));
             const cover=items.find(imgOf)||items[0];
             const badge=mode==='recent'&&i===0?'נפתח לאחרונה':(mode==='worlds'||mode==='recent')&&cover.url===beeContent.url?'המובילים 787':(mode==='worlds'||mode==='recent')?(KIND[cover.type]||TYPES[cover.type]?.he||subjOf(cover)):items.length+(items.length===1?' עולם':' עולמות');
             drawCampusCard(tile,title,icon,badge,cover,i);
@@ -7510,6 +7601,9 @@ async function startDevice(){
         if(history.length||page)sign('חזרה',3.78,3.73,1.1,.41,back,'#264978');
         sign('מרכוז',3.78,3.19,1.1,.41,()=>{anchor=null;menu()},'#224064');
         if(ROOM_FLOW&&mode!=='room')sign('גבולות',-3.78,3.19,1.1,.41,()=>go('room'),'#224064');
+        // מצב משחק: ישיבה, עמידה או הליכה בחדר. לחיצה עוברת למצב הבא
+        if(!ROOM_FLOW)sign(PLAY_MODES[rkPlayMode()],-3.78,3.19,1.1,.41,()=>{const k=Object.keys(PLAY_MODES),m=k[(k.indexOf(rkPlayMode())+1)%k.length];rkSetPlayMode(m);
+          try{RKX.speak({seat:'מצב ישיבה: הג׳ויסטיק מזיז אתכם',stand:'מצב עמידה',room:'מצב הליכה: הולכים בחדר באמת'}[m])}catch{}menu()},'#224064');
         sign('יציאה',-3.78,3.73,1.1,.41,goHome,'#872e50');
         sc.querySelector('.rk-floor').classList.add('clickable');rig.components['rk-move']?.play();
         sc.querySelectorAll('[raycaster]').forEach(n=>n.components.raycaster?.refreshObjects?.());
