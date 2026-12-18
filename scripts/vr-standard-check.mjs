@@ -1,6 +1,6 @@
 // בדיקת תקן VRKeff (docs/VR_WORLD_STANDARD.md). מריצים לפני כל דחיפה: node scripts/vr-standard-check.mjs
 // כל בדיקה כאן היא דרישה שברוך ביקש במפורש. בדיקה שנכשלת = לא דוחפים.
-import {readFileSync} from 'node:fs';
+import {readFileSync, existsSync} from 'node:fs';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const wf = readFileSync(new URL('../.github/workflows/bump-version.yml', import.meta.url), 'utf8');
 const checks = [
@@ -46,9 +46,25 @@ const checks = [
   ['העברה מיד ליד (rkGrabNear עם holder)', html.includes('window.rkGrabNear = (p, max, holder)') && html.includes('if (!this.holder) this.parent = o.parent;')],
   ['חפץ לא נבלע בכף היד (rkKeepOutOfPalm)', html.includes('window.rkKeepOutOfPalm = ')],
   ['מטקה מגיעה ליד גם מרחוק', html.includes('if (c.data.bat) { holder.updateMatrixWorld(true);')],
-  ['זריקה חזקה (כדור ×1.6)', html.includes('v.multiplyScalar(1.6); rkHoopAssist')],
-  ['פסנתר: אצבע אחת = קליד אחד, לחיצה כלפי מטה', html.includes('if (py == null || !(py - PAD > p.y - PAD)) return;') && html.includes('const W = 0.068')],
-  ['פסנתר: שמות תווים גדולים בפס מעל הקלידים', html.includes('position="${x} 0.05 -0.1135"')],
+  ['זריקה: מהירות שיא של היד ב-0.2 שניות האחרונות (כדור ×1.35)', html.includes('window.rkThrowVel(this.hist, performance.now())') && html.includes('v.multiplyScalar(1.35); rkHoopAssist') && html.includes('performance.now() - this.hist[0].t > 260')],
+  ['זריקה: יד שמאטה לפני השחרור עדיין זורקת חזק (סימולציה)', (() => { try { const src = html.match(/window\.rkThrowVel = [\s\S]*?return v\.divideScalar\(n\); \};/)[0];
+      class V { constructor(x = 0, y = 0, z = 0) { this.x = x; this.y = y; this.z = z; } set(x, y, z) { this.x = x; this.y = y; this.z = z; return this; } add(o) { this.x += o.x; this.y += o.y; this.z += o.z; return this; }
+        subVectors(a, b) { this.x = a.x - b.x; this.y = a.y - b.y; this.z = a.z - b.z; return this; } divideScalar(k) { this.x /= k; this.y /= k; this.z /= k; return this; } lengthSq() { return this.x * this.x + this.y * this.y + this.z * this.z; } length() { return Math.sqrt(this.lengthSq()); } }
+      const w = {}; new Function('window', 'THREE', src)(w, {Vector3: V});
+      // תנועה של 4 מ/ש קדימה, ואז 80 מ"ש של האטה עד עצירה (פתיחת האצבעות). מצופה: לפחות 3 מ/ש
+      const h = []; let z = 0, t = 0; for (let i = 0; i < 18; i++) { const sp = i < 12 ? 4 : 4 * (1 - (i - 11) / 6); z -= sp * 0.0139; t += 13.9; h.push({p: new V(0, 1, z), t}); }
+      return w.rkThrowVel(h, t).length() >= 3; } catch (e) { return false; } })()],
+  ['אחיזה: כדור בכף היד, קטן בין האצבעות, מסנן One Euro נגד רעד', html.includes('window.rkHoldPose = ') && html.includes("anchor: 'palm', target: palm.clone().addScaledVector(palmN, r * 0.92 + 0.012)") && html.includes('const cut = 1.4 + 9 * h.spd')],
+  ['תפיסה מרחוק: חרוט סביב הקרן, קרן מהיד עצמה, כפתור מוסתר לא חוסם', html.includes('tol = Math.min(sp.radius, 0.2) + 0.04 + 0.105 * t') && html.includes('window.rkObjRay(h.ray.object3D)') && html.includes('window.rkUiHit = rc =>') && html.includes("window.rkRayGrab?.(rc?.raycaster?.ray, window.rkUiHit(rc)?.distance ?? Infinity)")],
+  ['שתי ידיים: תפריט כף היד לא חוסם תפיסה ביד שמאל כשיש חפץ באצבעות', html.includes("this.palmFacing && !window.rkGrabNear?.(this.pinchWorld(h, this.v[0]), RK_GRAB.pinch, h.proxy)") && !html.includes("!(h.side === 'left' && this.palmFacing) && this.curl(h)")],
+  ['שחרור מהיר בזריקה (יד מהירה לא מחכה להשהיה)', html.includes("(h.spd || 0) < 0.7 && this.tipGap(h) < RK_GRAB.letGo")],
+  ['עדכון גרסה בלי מסך שחור: יוצאים מ-VR, שלט מעדכן, כניסה חוזרת', html.includes("'*⬆ מעדכן לגרסה '") && html.includes("s.end().catch(fin)") && html.includes("sessionStorage.setItem('rk_reenter'") && html.includes("dispatchEvent(new Event('rk-granted'))")],
+  ['אותיות ABC תלת־ממדיות נפרדות (במקום קובייה)', html.includes("registerComponent('rk-letter3d'") && (html.match(/rk-grab="home:25;stay:true" rk-letter3d/g) || []).length === 3],
+  ['סל מאחור מימין, לא מסתיר שלטים, עם הידעת על קשת הזריקה', html.includes('rk-hoop position="2.55 0 -2.05" rotation="0 -51 0"') && html.includes('מסלול פרבולי')],
+  ['מיתוג: כותרת סגולה גדולה "VR כיף", בלי כיתובים קטנים', (html.match(/value:\*VR כיף; width:[^;]+; height:[^;]+; size:1[0-9]{2}; bg:#6d28d9/g) || []).length >= 4 && !html.includes('*VR כיף|עולמות למידה חדשנית')],
+  ['לוגו רובוכיף 2026 על הרצפה ובלובי (בלי טלפון)', html.includes("registerComponent('rk-floorlogo'") && html.includes('<a-entity rk-floorlogo') && (html.match(/assets\/robokeff-logo-2026\.png/g) || []).length >= 5 && existsSync(new URL('../assets/floor-logo.png', import.meta.url))],
+  ['פסנתר: אצבע אחת = קליד אחד, לחיצה כלפי מטה', html.includes('keyAt(p){') && html.includes('if (!this.arm.get(id) || y > k.top - 0.004') && html.includes('const W = 0.078')],
+  ['פסנתר: שמות תווים גדולים בפס מעל הקלידים', html.includes('position="${x} 0.075 -0.1135" rotation="-12 0 0"') && html.includes("this.hov.has(i) ? (k.black ? '#6d28d9' : '#fde68a')")],
   ['לחיצה ביד: שטח גדול, מסלול האצבע והדגשה', html.includes('pokeHover(h, tip)') && html.includes('box.expandByScalar(0.022)')],
   ['עדכון גרסה בתוך ה-VR (sessiongranted)', html.includes("addEventListener?.('sessiongranted'")],
   ['סל אמיתי עם רשת וכדורסל', html.includes("registerComponent('rk-net'") && (html.match(/rk-bball radius/g) || []).length >= 6],
