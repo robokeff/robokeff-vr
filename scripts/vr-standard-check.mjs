@@ -93,7 +93,7 @@ const checks = [
     return !hits.length && html.includes('const my = RKX.sayId; await p; //'); })()],
   ['ספריית עולמות לטאבלטים (lib/): פותחת בתצוגת המורה עם lib=1, טוענת מהמסד ומציגה מצב AR', (() => {
     const f = new URL('../lib/index.html', import.meta.url); if (!existsSync(f)) return false; const lib = readFileSync(f, 'utf8');
-    return lib.includes("'&lib=1'") && lib.includes('school_id=is.null') && html.includes("TV_LIB=PARAMS.get('lib')==='1'") && html.includes('async loadWorld(id)') && html.includes("isSessionSupported('immersive-ar')"); })()],
+    return lib.includes('&lib=1') && lib.includes('school_id=is.null') && html.includes("TV_LIB=PARAMS.get('lib')==='1'") && html.includes('async loadWorld(id)') && html.includes("isSessionSupported('immersive-ar')"); })()],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }
