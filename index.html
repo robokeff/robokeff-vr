@@ -453,15 +453,26 @@
 
 /* צפייה במסך המשקפת: חלון רגיל ומסך מלא שממלא את כל המסך */
 .cast-stage{position:relative;background:#000;border-radius:12px;min-height:260px;height:min(72vh,calc(100dvh - 230px));display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:zoom-in}
-.cast-stage img{width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+.cast-stage img{position:relative;z-index:1;width:100%;height:100%;max-width:100%;max-height:100%;object-fit:contain}
+/* 18.12 (ברוך: "מסך מלא אין אפשרות לתמונה מלאה"): התמונה מהמשקפת אנכית (500x800), אז מאחוריה אותה תמונה מטושטשת שממלאת את כל הרוחב */
+.cast-stage img.cast-bgimg{position:absolute;inset:-6%;z-index:0;width:112%;height:112%;max-width:none;max-height:none;object-fit:cover;filter:blur(26px) brightness(.5) saturate(1.2);pointer-events:none}
+.cast-stage.cast-fill img.cast-bgimg{display:none}
 /* מילוי: התמונה מכסה את כל המסך בלי עיוות (חותכים את מה שבולט), תמונה שלמה: רואים הכול עם פסים שחורים */
 .cast-stage.cast-fill img{object-fit:cover}
 .cast-tools{display:none;position:absolute;top:12px;left:12px;z-index:3;gap:8px}
 .cast-tools button{background:#000a;color:#fff;border:1px solid #fff5;border-radius:99px;padding:8px 16px;font-size:15px;cursor:pointer}
-.cast-stage:fullscreen,.cast-stage:-webkit-full-screen,.cast-stage.cast-max{width:100vw;height:100vh;max-width:none;border-radius:0;cursor:zoom-out}
+/* כל בורר בכלל נפרד: דפדפן שלא מכיר בורר אחד מדלג רק עליו */
+.cast-stage:fullscreen{width:100vw;height:100vh;max-width:none;max-height:none;min-height:0;margin:0;border-radius:0;cursor:zoom-out}
+.cast-stage:fullscreen img:not(.cast-bgimg){width:100vw;height:100vh;max-width:none;max-height:none}
+.cast-stage:fullscreen .cast-tools{display:flex}
+.cast-stage:-webkit-full-screen{width:100vw;height:100vh;max-width:none;max-height:none;min-height:0;margin:0;border-radius:0;cursor:zoom-out}
+.cast-stage:-webkit-full-screen img:not(.cast-bgimg){width:100vw;height:100vh;max-width:none;max-height:none}
+.cast-stage:-webkit-full-screen .cast-tools{display:flex}
+.cast-stage.cast-max{width:100vw;height:100vh;max-width:none;max-height:none;min-height:0;margin:0;border-radius:0;cursor:zoom-out}
+.cast-stage.cast-max img:not(.cast-bgimg){width:100vw;height:100vh;max-width:none;max-height:none}
+.cast-stage.cast-max .cast-tools{display:flex}
 .cast-stage.cast-max{position:fixed;inset:0;z-index:100000;height:100dvh}
-.cast-stage:fullscreen img,.cast-stage:-webkit-full-screen img,.cast-stage.cast-max img{width:100%;height:100%;max-width:none;max-height:none;object-fit:contain}
-.cast-stage:fullscreen .cast-tools,.cast-stage:-webkit-full-screen .cast-tools,.cast-stage.cast-max .cast-tools{display:flex}
+.cast-stage:fullscreen::backdrop{background:#000}
 body.cast-noscroll{overflow:hidden}
 
 /* מסך הבית במשקפת: כרטיסיות מעוצבות למקצועות ולכיתות */
@@ -7714,10 +7725,10 @@ async function teacherRemotes(){
 function castViewer(opts){
   const mm = modal({title: `📺 צפייה: ${opts.title}`, wide: true, noFoot: true, body: `
     <div class="cast-stage" data-stage title="לחיצה כפולה: מסך מלא">
-      <img data-img alt="מסך המשקפת" style="display:none">
+      <img data-bgimg class="cast-bgimg" alt="" aria-hidden="true" style="display:none"><img data-img alt="מסך המשקפת" style="display:none">
       <div class="cast-tools"><button type="button" data-fx>✕ יציאה ממסך מלא</button><button type="button" data-fit2></button></div>
       <div data-big style="color:#cbd5e1;font-size:44px">📺</div>
-      <div data-msg style="position:absolute;inset:auto 0 0 0;padding:10px 14px;background:#000b;color:#fff;font-size:15px;line-height:1.5;text-align:center"></div></div>
+      <div data-msg style="position:absolute;z-index:2;inset:auto 0 0 0;padding:10px 14px;background:#000b;color:#fff;font-size:15px;line-height:1.5;text-align:center"></div></div>
     <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
       <span class="muted" data-info style="flex:1;font-size:13px"></span>
       <button type="button" class="btn sm primary" data-full>⛶ מסך מלא</button>
@@ -7725,8 +7736,8 @@ function castViewer(opts){
       <button type="button" class="btn sm" data-again>↻ לבקש שוב</button>
       <button type="button" class="btn sm danger" data-stop>⏹ עצירה</button>
       <button type="button" class="btn sm" data-x>סגור</button></div>
-    <p class="muted" style="font-size:13px;margin:8px 0 0">מסך מלא: הכפתור, לחיצה כפולה על התמונה, ו-Esc ליציאה. "מילוי המסך" מגדיל את התמונה על כל המסך וחותך את השוליים, "תמונה שלמה" מראה הכול. בפעם הראשונה מופיע במשקפת חלון "שיתוף מסך" ומאשרים אותו. השידור נעצר כשסוגרים את החלון הזה, ולבד אחרי 20 דקות. צריך את VRKeff עם שידור מסך.</p>`});
-  const E = mm.el, img = E.querySelector('[data-img]'), big = E.querySelector('[data-big]'), msg = E.querySelector('[data-msg]'), info = E.querySelector('[data-info]');
+    <p class="muted" style="font-size:13px;margin:8px 0 0">מסך מלא: הכפתור, לחיצה כפולה על התמונה, ו-Esc ליציאה. "מילוי המסך" מגדיל את התמונה על כל המסך וחותך את השוליים, "תמונה שלמה" מראה הכול. בפעם הראשונה מופיע במשקפת חלון "שיתוף מסך" ומאשרים אותו. השידור נעצר כשסוגרים את החלון הזה, ולבד אחרי 20 דקות. צריך את VRKeff עם שידור מסך. 🔇 הצפייה מעבירה רק תמונה, בלי קול: המשקפת שולחת את המסך שלה כתמונה אנכית כ-3 פעמים בשנייה. במסך מלא התמונה כולה במרכז, והצדדים מתמלאים בגרסה מטושטשת שלה.</p>`});
+  const E = mm.el, img = E.querySelector('[data-img]'), bgImg = E.querySelector('[data-bgimg]'), big = E.querySelector('[data-big]'), msg = E.querySelector('[data-msg]'), info = E.querySelector('[data-info]');
   let since = Date.now(), lastAt = '', stopped = false, busy = false;
   const say = (t, bad = false) => { msg.textContent = t; msg.style.display = t ? '' : 'none'; msg.style.color = bad ? '#fca5a5' : '#fff'; };
   const ask = async () => { since = Date.now(); stopped = false; lastAt = ''; say('שולח בקשה למשקפת…');
@@ -7737,7 +7748,7 @@ function castViewer(opts){
     try {
       const c = await opts.get() || {};
       const age = c.updated_at ? (Date.now() - new Date(c.updated_at)) : Infinity;
-      if (c.frame && c.updated_at !== lastAt) { lastAt = c.updated_at; img.src = c.frame.startsWith('data:') ? c.frame : 'data:image/jpeg;base64,' + c.frame; img.style.display = ''; big.style.display = 'none'; }
+      if (c.frame && c.updated_at !== lastAt) { lastAt = c.updated_at; img.src = bgImg.src = c.frame.startsWith('data:') ? c.frame : 'data:image/jpeg;base64,' + c.frame; img.style.display = bgImg.style.display = ''; big.style.display = 'none'; }
       info.textContent = c.w ? `${c.w}×${c.h}${c.h > c.w ? ' (תמונה אנכית מהמשקפת)' : ''}${c.frames ? ' · ' + c.frames + ' תמונות' : ''}` : '';
       const waited = (Date.now() - since) / 1000;
       if (stopped) say('השידור נעצר. לוחצים "לבקש שוב" כדי לצפות שוב.');
