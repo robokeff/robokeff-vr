@@ -27,6 +27,15 @@ const checks = [
   ['פינת משחקים מוסתרת כברירת מחדל', html.includes('<a-entity class="rk-playcorner" visible="false">')],
   ['שמי כוכבים בלובי', html.includes("registerComponent('rk-starfield'")],
   ['לוגו המובילים רק בעולם הדבורה (לא בלובי)', !/lobbyEnv0[\s\S]{0,4000}787/.test(html.slice(html.indexOf('function lobbyEnv0'), html.indexOf('function lobbyEnv0') + 4000))],
+  ['סל לכל חפץ נזרק (לא רק כדור), עם בדיקה רציפה של הלוח', html.includes("if (!g || g.data?.bat || !e.object3D) continue;") && html.includes('pz >= -0.085 + r')],
+  ['צליל מיידי בסל', html.includes("< Math.max(0.08, 0.16 - (e._rkR || 0.09) * 0.4) && t - this.last > 1200) { try { RKX.fx('win'); } catch {}")],
+  ['אין מוזיקת רקע אוטומטית (רק כשהמשתמש מדליק 🎵)', html.includes('if (!opt?.user && !this.music)') && html.includes('this.music = p.m18 === true;')],
+  ['רדיו דיבור בלבד, בלי מוזיקה', !html.includes("RKX.__radio = 'space'; RKX.playMusic('space')")],
+  ['סגירת מדריך עוצרת את ההקראה', html.includes("if (k === 'close') { try { RKX.shutUp(); } catch {}")],
+  ['רק קולות Google, בלי קול הדפדפן הרובוטי', html.includes("if (cloudOnly || voice !== 'browser' || !window.speechSynthesis) return done();")],
+  ['לוגו VRKeff כתמונת PNG (לא SVG בתוך הסצנה)', !/<a-image src="assets\/logo\.svg"/.test(html) && (html.match(/<a-image src="assets\/icon-512\.png"/g) || []).length >= 6],
+  ['פסנתר גדול קרוב (2 אוקטבות)', html.includes('rk-piano="oct:2"')],
+  ['מעמד כדורים ליד המשתמש', (html.match(/rk-grab="home:6;ball:true"/g) || []).length >= 6],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }
