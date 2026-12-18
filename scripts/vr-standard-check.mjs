@@ -1,3 +1,4 @@
+import { readdirSync as rkReaddir } from 'node:fs';
 // בדיקת תקן VRKeff (docs/VR_WORLD_STANDARD.md). מריצים לפני כל דחיפה: node scripts/vr-standard-check.mjs
 // כל בדיקה כאן היא דרישה שברוך ביקש במפורש. בדיקה שנכשלת = לא דוחפים.
 import {readFileSync, existsSync} from 'node:fs';
@@ -99,6 +100,8 @@ const checks = [
   ['כוכבים מוכרים: מצביעים ביד או בבקר ומקבלים שם ועובדה, גם בעולמות חלל', (html.match(/^\s+\['[^']+', '[^']+\|[^']+', '#[0-9a-f]{6}', -?\d+, \d+, [\d.]+\]/gm) || []).length >= 8 && html.includes('window.rkPointRays = function()') && html.includes('t - this.hovT > 450') && html.includes("w.style === 'space' ? '<a-entity rk-starfield></a-entity>'") && !html.includes('Array.from({length: 140}')],
   ['רדיו מרחוק: לחיץ בהצבעה וצביטה, וגם ב-☰', html.includes("registerComponent('rk-radio', {init(){ this.el.classList.add('clickable')") && html.includes("window.__rkRadioOn?'⏹ עצירת הרדיו':'📻 רדיו'")],
   ['אין עולמות חוזרים: בדיקת האיכות של העורך מזהירה על אותה תבנית וסגנון, תבנית עמוסה, ואותה פעילות באותו מקצוע', html.includes('תבנית "${WLAYOUTS[L].name}" וסגנון זהים לעולם') && html.includes('(cnt[L] || 0) >= min + 3') && html.includes('כבר קיימת בעולם "${same.title}" באותו מקצוע') && Object.keys({arc:1,orbit:1,path:1,islands:1,gallery:1,bubbles:1,hub:1,stage:1,market:1,portals:1,spiral:1,timeline:1,map:1}).every(k => html.includes(`  ${k}:`))],
+  ['ספריית הבלוקים: לכל בלוק יש קובץ אייקון, והקובץ מקושר מ-AGENTS.md ומהתקן', (() => { try { const cat = readFileSync(new URL('../docs/VR_BLOCKS_CATALOG.md', import.meta.url), 'utf8'), ids = [...cat.matchAll(/\*\*מזהה:\*\* `([a-z0-9-]+)`/g)].map(m => m[1]), icons = new Set(rkReaddir(new URL('../docs/blocks-icons/', import.meta.url)));
+    return ids.length >= 40 && ids.every(i => icons.has(i + '.svg')) && readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8').includes('VR_BLOCKS_CATALOG.md') && readFileSync(new URL('../docs/VR_WORLD_STANDARD.md', import.meta.url), 'utf8').includes('VR_BLOCKS_CATALOG.md'); } catch { return false; } })()],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }
