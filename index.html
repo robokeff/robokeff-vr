@@ -293,6 +293,34 @@
   @media(max-width:520px){.lp-nav .nav-wa{padding:8px 10px;gap:6px}.lp-nav .nav-wa svg{width:20px;height:20px}.lp-nav .nav-login{display:none}}
   .btn.sm.wa svg{width:18px;height:18px}
   @media(max-width:600px){.cookie{right:84px}}
+  /* ---------- 18.12 חלון מעבר בין דפי הנחיתה: VR כיף ⇄ טאבלט כיף (ברוך: "כל אחד את הקישור של הדף נחיתה השני... עם חלון מעוצב") ---------- */
+  .sis-btn{display:inline-flex;align-items:center;gap:6px;border:1.5px solid #5ab9e9;background:rgba(90,185,233,.12);color:inherit;border-radius:999px;padding:7px 13px;font:inherit;font-weight:700;font-size:15px;cursor:pointer;white-space:nowrap}
+  .sis-btn:hover{background:rgba(90,185,233,.22)}
+  @media(max-width:520px){.sis-btn{padding:7px 10px;font-size:14px}.sis-btn .full{display:none}}
+  @media(min-width:521px){.sis-btn .short{display:none}}
+  .sis-bg{position:fixed;inset:0;z-index:200;background:rgba(8,12,24,.62);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;padding:16px;animation:sisIn .2s ease}
+  .sis{direction:rtl;width:min(440px,100%);max-height:calc(100vh - 32px);overflow:auto;background:#fff;color:#1e2b3e;border-radius:24px;box-shadow:0 24px 60px rgba(0,0,0,.35);position:relative;font-family:Rubik,system-ui,sans-serif;text-align:right}
+  .sis-top{background:linear-gradient(135deg,#eaf6fd,#fdf0f5 60%,#f1f8e8);padding:18px 20px 0;border-bottom:4px solid;border-image:linear-gradient(90deg,#5ab9e9,#d85984,#8eb946,#f2b945) 1}
+  .sis-top small{display:inline-block;background:#fff;color:#d85984;font-weight:700;font-size:13px;border-radius:999px;padding:4px 12px}
+  .sis-top h3{margin:10px 0 4px;font-size:23px;line-height:1.25}
+  .sis-top p{margin:0 0 14px;color:#4a596e;font-size:15px;line-height:1.5}
+  .sis-top img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;border-radius:14px 14px 0 0;background:#dfe8f2}
+  .sis ul{list-style:none;margin:0;padding:16px 20px 4px;display:grid;gap:8px}
+  .sis li{display:flex;gap:10px;align-items:flex-start;font-size:15px;line-height:1.45}
+  .sis li b{display:block}
+  .sis li span{font-size:20px;line-height:1.2}
+  .sis-act{display:flex;gap:8px;padding:12px 20px 20px;flex-wrap:wrap}
+  .sis-go{flex:1 1 200px;text-align:center;text-decoration:none;background:#d85984;color:#fff;font-weight:700;border-radius:14px;padding:13px 16px;font-size:16px}
+  .sis-go:hover{filter:brightness(1.06)}
+  .sis-stay{flex:0 0 auto;border:1.5px solid #e3eaf2;background:#fff;color:#1e2b3e;border-radius:14px;padding:12px 16px;font:inherit;font-weight:600;cursor:pointer}
+  .sis-x{position:absolute;top:10px;left:10px;width:36px;height:36px;border-radius:50%;border:0;background:#fff;color:#1e2b3e;font-size:18px;cursor:pointer;box-shadow:0 2px 8px rgba(0,0,0,.12);z-index:1}
+  .sis-card{display:flex;align-items:center;gap:16px;margin:26px 0;padding:16px;border-radius:20px;background:linear-gradient(135deg,#eaf6fd,#fdf0f5 60%,#f1f8e8);color:#1e2b3e;cursor:pointer;border:0;width:100%;text-align:right;font:inherit}
+  .sis-card img{width:140px;aspect-ratio:16/10;object-fit:cover;border-radius:12px;flex:none}
+  .sis-card b{display:block;font-size:19px}.sis-card small{display:block;color:#4a596e;font-size:14.5px;margin-top:2px}
+  .sis-card i{font-style:normal;margin-inline-start:auto;background:#d85984;color:#fff;border-radius:999px;padding:8px 14px;font-weight:700;white-space:nowrap;font-size:14px}
+  @media(max-width:520px){.sis-card{flex-wrap:wrap}.sis-card img{width:100%}.sis-card i{margin:0;width:100%;text-align:center}}
+  @keyframes sisIn{from{opacity:0}to{opacity:1}}
+  @media(prefers-reduced-motion:reduce){.sis-bg{animation:none}}
   /* ---------- מצב בהיר (דף הבית וטופס ההצטרפות) ---------- */
   .lp.light{--bg:#f5f7fc;--panel:#ffffff;--panel2:#eef1f8;--line:#d8deec;--text:#141a2e;--muted:#5a6684;
     background:radial-gradient(1200px 600px at 85% -10%,rgba(255,122,26,.16),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(77,163,255,.12),transparent 60%),#f5f7fc;color:#141a2e}
@@ -7056,6 +7084,7 @@ function lpNav(){
   return `<nav class="lp-nav"><a href="#" class="brand-logo" aria-label="VRKeff, דף הבית"><img src="assets/icon.svg" alt=""><span>VR<b>KEFF</b></span></a><img class="nav-rk" src="assets/robokeff-logo-2026-web.webp" alt="מבית רובוכיף" width="48" height="40">
     <a class="l" href="#" data-go="new">מה חדש</a><a class="l" href="#" data-go="worlds">העולמות</a><a class="l" href="#" data-go="create">יצירת עולמות</a><a class="l" href="#" data-go="school">בבית הספר</a><a class="l" href="#" data-go="faq">שאלות</a>
     <div style="flex:1"></div>${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
+    <button class="sis-btn" type="button" data-sis aria-haspopup="dialog">📱 <span class="full">גם טאבלט כיף</span><span class="short">טאבלט</span></button>
     <a class="btn wa nav-wa" href="${waShareHref()}" target="_blank" rel="noopener" aria-label="שתפו לחבר בוואטסאפ">${WA_ICON}<span class="full">שתפו לחבר בוואטסאפ</span><span class="short">שתפו</span></a>
     <button class="btn sm" id="pwa-install" hidden>📲 התקנה</button>
     <button class="thm" id="thm" title="מצב בהיר / כהה" aria-label="החלפת מצב בהיר או כהה">${lpTheme() === 'light' ? '🌙' : '☀️'}</button>
@@ -7166,6 +7195,7 @@ function renderLanding(){
         <div class="faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
       </section>
 
+      ${sisCard()}
       <div class="band"><h2>רוצים הדגמה של ${RK_BRAND} בבית הספר שלכם?</h2><a class="btn" href="#join" style="text-decoration:none">להגשת בקשה</a>
         <a class="btn" href="${waChatHref()}" target="_blank" rel="noopener" style="text-decoration:none;background:#25D366;color:#063b1c">${WA_ICON.replace('#fff', '#063b1c')} דברו איתנו</a>
         <a class="btn" href="${waShareHref()}" target="_blank" rel="noopener" style="text-decoration:none">שתפו עם חבר/ה לצוות</a>
@@ -7174,8 +7204,33 @@ function renderLanding(){
     </div></div>`;
   document.querySelectorAll('[data-primary]').forEach(b=>b.onclick=()=>{const w=primaryVR()[Number(b.dataset.primary)];const pm=modal({title:w.title,wide:true,body:'<div class="preview pstage"></div>'});renderContent({id:'primary'+b.dataset.primary,type:'world',title:w.title,world:w},$('.preview',pm.el),{admin:true});});
   document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.go)?.scrollIntoView({behavior: 'smooth'}); });
-  wireTourVideo(); wireTheme(); wirePwa();
+  wireTourVideo(); wireTheme(); wirePwa(); wireSister();
 }
+// 18.12 (ברוך: "כל אחד את הקישור של הדף נחיתה השני, כדי שנוכל לעבור מאחד לשני. עם חלון מעוצב"):
+// חלון מעבר לדף הנחיתה של טאבלט כיף. אותו עיצוב בדיוק יש בטאבלט כיף (panel/src/landing.jsx), עם קישור לכאן.
+const SIS_URL = 'https://robokeff.github.io/tabletkeff/';
+function sisCard(){
+  return `<button class="sis-card" type="button" data-sis><img src="https://robokeff.github.io/tabletkeff/media/promo.jpg" alt="" loading="lazy"><span><b>📱 גם טאבלט כיף מבית רובוכיף</b><small>פינת טאבלטים שמלמדת: כמעט 500 משחקים ושיעורים מגן ועד ט׳, בשליטת המורה.</small></span><i>לפרטים ←</i></button>`;
+}
+function openSister(){
+  if (document.querySelector('.sis-bg')) return;
+  const back = document.activeElement;
+  const bg = document.createElement('div'); bg.className = 'sis-bg';
+  bg.innerHTML = `<div class="sis" role="dialog" aria-modal="true" aria-labelledby="sisT"><button class="sis-x" type="button" aria-label="סגירה">✕</button>
+    <div class="sis-top"><small>עוד מבית רובוכיף</small><h3 id="sisT">טאבלט כיף: פינת טאבלטים שמלמדת</h3><p>אותם תכנים של רובוכיף, גם בטאבלטים של בית הספר.</p>
+      <img src="https://robokeff.github.io/tabletkeff/media/promo.jpg" alt="טאבלט כיף בכיתה"></div>
+    <ul><li><span>🎮</span><div><b>כמעט 500 משחקים ושיעורים</b>בכל המקצועות, מגן ועד ט׳</div></li>
+      <li><span>🔬</span><div><b>מעבדות הדמיה ותחרות שבועית</b>מדע באצבע, עם הסבר קולי</div></li>
+      <li><span>👩‍🏫</span><div><b>המורה שולט מהטלפון</b>טאבלט נעול ומסונן, בלי התקנה</div></li></ul>
+    <div class="sis-act"><a class="sis-go" href="${SIS_URL}" target="_blank" rel="noopener">לדף של טאבלט כיף ←</a><button class="sis-stay" type="button">להישאר כאן</button></div></div>`;
+  const close = () => { bg.remove(); document.removeEventListener('keydown', esc); back?.focus?.(); };
+  const esc = e => { if (e.key === 'Escape') close(); };
+  bg.onclick = e => { if (e.target === bg) close(); };
+  bg.querySelector('.sis-x').onclick = close; bg.querySelector('.sis-stay').onclick = close;
+  document.addEventListener('keydown', esc);
+  document.body.appendChild(bg); bg.querySelector('.sis-go').focus();
+}
+function wireSister(){ document.querySelectorAll('[data-sis]').forEach(b => b.onclick = openSister); }
 // 18.12 סרטון הסיור בראש דף הנחיתה: במחשב מתנגן לבד בלי קול (1080p), בנייד ובחיסכון בנתונים רק תמונה עם לחיצה לניגון (720p)
 function wireTourVideo(){
   const v = $('#tourVid'); if (!v) return;
