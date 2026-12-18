@@ -7210,7 +7210,7 @@ function renderLanding(){
 // חלון מעבר לדף הנחיתה של טאבלט כיף. אותו עיצוב בדיוק יש בטאבלט כיף (panel/src/landing.jsx), עם קישור לכאן.
 const SIS_URL = 'https://robokeff.github.io/tabletkeff/';
 function sisCard(){
-  return `<button class="sis-card" type="button" data-sis><img src="https://robokeff.github.io/tabletkeff/media/promo.jpg" alt="" loading="lazy"><span><b>📱 גם טאבלט כיף מבית רובוכיף</b><small>פינת טאבלטים שמלמדת: כמעט 500 משחקים ושיעורים מגן ועד ט׳, בשליטת המורה.</small></span><i>לפרטים ←</i></button>`;
+  return `<button class="sis-card" type="button" data-sis><img src="https://robokeff.github.io/tabletkeff/media/post-Main.jpg" alt="" style="object-position:center 80%" loading="lazy"><span><b>📱 גם טאבלט כיף מבית רובוכיף</b><small>פינת טאבלטים שמלמדת: כמעט 500 משחקים ושיעורים מגן ועד ט׳, בשליטת המורה.</small></span><i>לפרטים ←</i></button>`;
 }
 function openSister(){
   if (document.querySelector('.sis-bg')) return;
@@ -7218,7 +7218,7 @@ function openSister(){
   const bg = document.createElement('div'); bg.className = 'sis-bg';
   bg.innerHTML = `<div class="sis" role="dialog" aria-modal="true" aria-labelledby="sisT"><button class="sis-x" type="button" aria-label="סגירה">✕</button>
     <div class="sis-top"><small>עוד מבית רובוכיף</small><h3 id="sisT">טאבלט כיף: פינת טאבלטים שמלמדת</h3><p>אותם תכנים של רובוכיף, גם בטאבלטים של בית הספר.</p>
-      <img src="https://robokeff.github.io/tabletkeff/media/promo.jpg" alt="טאבלט כיף בכיתה"></div>
+      <img src="https://robokeff.github.io/tabletkeff/media/post-Main.jpg" alt="המורה שולט בטאבלטים של הכיתה מהטלפון" style="object-position:center 80%"></div>
     <ul><li><span>🎮</span><div><b>כמעט 500 משחקים ושיעורים</b>בכל המקצועות, מגן ועד ט׳</div></li>
       <li><span>🔬</span><div><b>מעבדות הדמיה ותחרות שבועית</b>מדע באצבע, עם הסבר קולי</div></li>
       <li><span>👩‍🏫</span><div><b>המורה שולט מהטלפון</b>טאבלט נעול ומסונן, בלי התקנה</div></li></ul>
