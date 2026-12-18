@@ -672,9 +672,9 @@ window.rkFrameCheck = (name, g) => { const f = g.frame, top = f.y + f.h / 2, bot
   if (bad.length) { console.warn('rkFrameCheck', name, bad); try { errLog?.('ui', 'כפתור יוצא מהמסגרת: ' + name, {n: bad.length, v: APP_NUM}); } catch {} } return !bad.length; };
 // 18.12 (ברוך: "זה מבית רובו כיף בעברית... נלחם להכניס את המיתוג של רובו כיף, בכל המקומות"): שם המותג בכל מסך, שלט ועולם
 const RK_BRAND = 'VR כיף · מבית רובוכיף';
-const APP_VERSION = '20261218101945'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261218102217'; // מתעדכן אוטומטית בכל העלאה לאתר
 // 18.12 (ברוך: "אל תסבך אותי, שים לי מספרים פשוטים"): מספר גרסה פשוט שעולה ב-0.01 בכל עדכון (הבוט מעלה אותו)
-const APP_NUM = 169; const VER_TXT = (APP_NUM / 100).toFixed(2);
+const APP_NUM = 170; const VER_TXT = (APP_NUM / 100).toFixed(2);
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
