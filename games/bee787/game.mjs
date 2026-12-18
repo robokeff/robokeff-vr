@@ -331,7 +331,7 @@ export function play({root,sc,rig,el,voice,leave}){
     if(!voice.init?.()||!voice.ctx)return null
     const c=voice.ctx
     voice.stopAmb?.()
-    const bus=c.createGain();bus.gain.value=0;bus.connect(voice.master);voice.amb=bus
+    const bus=c.createGain();bus.gain.value=0;bus.connect(voice.bus?.music||voice.master);voice.amb=bus // rk-audio-ok: through RKX (music bus); RKX moves the listener with the head every frame
     bus.gain.setTargetAtTime(1,c.currentTime,.8)
     const buffer=c.createBuffer(1,c.sampleRate*2,c.sampleRate),data=buffer.getChannelData(0)
     for(let i=0;i<data.length;i++)data[i]=Math.random()*2-1

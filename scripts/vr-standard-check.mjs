@@ -6,7 +6,7 @@ const wf = readFileSync(new URL('../.github/workflows/bump-version.yml', import.
 const checks = [
   ['מספר גרסה פשוט (APP_NUM/VER_TXT)', /const APP_NUM = \d+; const VER_TXT =/.test(html)],
   ['הבוט מעלה את APP_NUM וכותב n ל-version.json', /APP_NUM/.test(wf) && /"n":%s/.test(wf)],
-  ['שלט הלובי מציג גרסה פשוטה', html.includes("sign('VRKeff  ·  גרסה '+VER_TXT")],
+  ['שלט הלובי מציג גרסה פשוטה', html.includes("sign(RK_BRAND+'  ·  גרסה '+VER_TXT")],
   ['מספר אפליקציית המשקפת לא מוצג בכרטיס הגרסה', !/אפליקציית המשקפת ' \+ appV/.test(html)],
   ['הקראה דולקת בכל כניסה', html.includes("if (this.voice === 'off') this.voice = p.lastVoice || 'Kore';")],
   ['טעינה מראש של הקראת כפתורי המצב בכניסה ללובי', /RKX\.prewarm\(\['מצב ישיבה','מצב עמידה','מצב הליכה בחדר'/.test(html)],
@@ -61,6 +61,15 @@ const checks = [
     const o = {cols: 4, dx: .9, dy: .42, bw: .84, bh: .36, top: 2.62, pad: .1, head: .4};
     for (let n = 1; n <= 24; n++) { const g = f(n, o), F = g.frame, t = F.y + F.h / 2, b = F.y - F.h / 2;
       if (g.at.some(a => Math.abs(a.x) + a.w / 2 > F.w / 2 + 1e-6 || a.y + a.h / 2 > t - o.head + 1e-6 || a.y - a.h / 2 < b - 1e-6)) return false; } return true; } catch { return false; } })()],
+  ['צליל: מודול מרכזי עם ערוצים, מגביל, מאזין שזז עם הראש ובדיקת צליל', html.includes('AUDIO: {bus: {voice: 1, music: 0.8, fx: 0.9, ui: 0.6}') && html.includes('createDynamicsCompressor()') && html.includes("registerComponent('rk-listener'") && html.includes('RKX.hear(this.el.camera)') && html.includes("['🔊 בדיקת צליל',()=>RKX.test()]")],
+  ['צליל: אין צליל שנוצר מחוץ ל-RKX (חוץ משורה rk-audio-ok)', (() => { const a = html.indexOf('const RKX = {'), b = html.indexOf('window.RKX = RKX;'); if (a < 0 || b < a) return false;
+    const out = (html.slice(0, a) + html.slice(b)).split('\n').filter(l => /createOscillator|createBufferSource|new Audio\(|new \(window\.AudioContext|new AudioContext|RKX\.master|\.connect\(voice\.master\)/.test(l) && !l.includes('rk-audio-ok'));
+    const bee = readFileSync(new URL('../games/bee787/game.mjs', import.meta.url), 'utf8').split('\n').filter(l => /connect\(voice\.master\)|new AudioContext|new Audio\(/.test(l) && !l.includes('rk-audio-ok'));
+    if (out.length || bee.length) console.log('   צליל מחוץ למודול:', [...out, ...bee].map(l => l.trim().slice(0, 90)));
+    return !out.length && !bee.length; })()],
+  ['צליל: חפצים נשמעים מהמקום שלהם (פסנתר, סל, רדיו, תפיסה)', html.includes("out.connect(RKX.dest('fx', this.keyPos(k)))") && html.includes("RKX.fx('win', this.c.clone())") && html.includes("document.querySelector('[rk-radio]')?.object3D || null, {voice})") && html.includes("RKX.fx('select', this.el)")],
+  ['מיתוג "VR כיף · מבית רובוכיף" (RK_BRAND) בלובי, בתפריטים ובמסך הניהול', html.includes("const RK_BRAND = 'VR כיף · מבית רובוכיף';") && (html.match(/RK_BRAND/g) || []).length >= 8],
+  ['שלט לובי לא מקבל את הלחיצה שציירה אותו (0.35 שניות)', html.includes('performance.now()-born>350')],
   ['עדכון גרסה מתוך ☰ ובדיקת גרסה בפתיחה', html.includes("'⬆ עדכון לגרסה '") && html.includes('window.rkCheckVersion = checkVersion')],
 ];
 let bad = 0;
