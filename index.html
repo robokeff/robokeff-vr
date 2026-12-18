@@ -168,7 +168,7 @@
   .sec .more{text-align:center;margin-top:18px}.hero-vid.ctl .cap{display:none}.hero-vid{position:relative;border-radius:22px;overflow:hidden;border:1px solid #4c3a8f;box-shadow:0 30px 80px rgba(76,29,149,.45);background:#050922}
   .hero-vid video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#050922}
   .hero-vid .cap{position:absolute;inset:auto 12px 12px auto;background:rgba(10,8,40,.82);color:#fde047;border:1px solid rgba(253,224,71,.6);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:700;pointer-events:none}
-  .hero-vid .snd{position:absolute;top:12px;left:12px;border:0;border-radius:999px;background:rgba(10,8,40,.82);color:#fff;font:inherit;font-size:14px;padding:8px 14px;cursor:pointer}
+  .hero-vid .snd{position:absolute;top:12px;left:12px;border:0;border-radius:999px;background:rgba(10,8,40,.82);color:#fff;font:inherit;font-size:14px;padding:8px 14px;cursor:pointer}.hero-vid .snd.tsnd{left:auto;right:12px;background:#fde047;color:#1a1033;font-weight:800;font-size:16px;padding:10px 18px;box-shadow:0 6px 20px rgba(0,0,0,.45);animation:tsndp 1.6s ease-in-out 3}.hero-vid .snd.tsnd.on{background:rgba(10,8,40,.82);color:#fde047;box-shadow:none;animation:none}@keyframes tsndp{50%{transform:scale(1.08)}}
   .hero-rk{display:flex;align-items:center;gap:14px;margin:0 0 16px}.hero-rk img{width:min(210px,44vw);height:auto;display:block}
   .hero-rk span{font-size:15px;color:var(--muted);line-height:1.4}
   .nav-rk{height:40px;width:auto;margin-inline-start:4px}
@@ -6925,7 +6925,7 @@ function renderLanding(){
           <p class="lead">לא סרטון 360 שצופים בו: עולם שלם שהילדים הולכים בו, תופסים ביד, שומעים קריין בעברית ופותרים משימות. בוחרים רעיון, ה-AI בונה עולם תוכן שלם, וכל הכיתה נכנסת אליו בלחיצה, בשליטה מלאה ממסך אחד.</p>
           <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="${waChatHref()}" target="_blank" rel="noopener">לתיאום הדגמה</a><a class="btn" href="#login">כניסה למנהלים</a></div>
         </div>
-        <div class="hero-vid"><video id="tourVid" poster="assets/vrkeff-tour.jpg" muted loop playsinline preload="none" aria-label="סרטון סיור בלובי של משקפות VR כיף"></video><button class="snd" id="tourFull" type="button">⛶ מסך מלא</button><span class="cap">🎬 סיור אמיתי בלובי של המשקפת</span></div>
+        <div class="hero-vid"><video id="tourVid" poster="assets/vrkeff-tour.jpg" muted loop playsinline preload="none" aria-label="סרטון סיור בלובי של משקפות VR כיף"></video><button class="snd" id="tourFull" type="button">⛶ מסך מלא</button><button class="snd tsnd" id="tourSnd" type="button" aria-pressed="false">🔊 הפעלת קול</button><span class="cap">🎬 סיור אמיתי בלובי של המשקפת</span></div>
       </section>
       <div class="strip">
         <div><b>✨ עולם חדש עם AI</b><span>רעיון → עולם תוכן בדקות</span></div>
@@ -7001,7 +7001,80 @@ function wireTourVideo(){
   v.src = big ? 'assets/vrkeff-tour.mp4' : 'assets/vrkeff-tour-720.mp4';
   if (big && !still) { v.preload = 'auto'; v.autoplay = true; v.play().catch(() => { v.controls = true; v.parentElement.classList.add('ctl'); }); } else { v.controls = true; v.parentElement.classList.add('ctl'); }
   v.onerror = () => { v.closest('.hero-vid')?.querySelector('.cap')?.replaceChildren('הסרטון לא נטען. נסו לרענן את הדף'); v.controls = false; };
-  const fs = $('#tourFull'); if (fs) fs.onclick = () => { v.currentTime = 0; v.controls = true; v.parentElement.classList.add('ctl'); v.play().catch(() => {}); (v.requestFullscreen || v.webkitEnterFullscreen || (() => {})).call(v); };
+  const nar = tourNarrator(v), snd = $('#tourSnd');
+  const mark = () => { if (!snd) return; snd.classList.toggle('on', nar.on); snd.setAttribute('aria-pressed', String(nar.on)); snd.textContent = nar.on ? '🔇 בלי קול' : '🔊 הפעלת קול'; };
+  nar.onchange = mark;
+  if (snd) snd.onclick = () => { if (nar.on) { nar.stop(); v.muted = true; } else { v.currentTime = 0; nar.start(); v.play().catch(() => {}); } mark(); };
+  const fs = $('#tourFull'); if (fs) fs.onclick = () => { v.currentTime = 0; v.controls = true; v.parentElement.classList.add('ctl'); if (!nar.on) nar.start(); mark(); v.play().catch(() => {}); (v.requestFullscreen || v.webkitEnterFullscreen || (() => {})).call(v); };
+}
+// 18.12 קריינות לסרטון הסיור: לקובץ הווידאו אין פס קול, אז הקריין (Charon, טון בוגר) מושמע מעל הסרטון לפי הזמן שלו.
+// כל משפט נשמר פעם אחת בספריית הקריינות המשותפת (vr-tts) ומשם מתנגן לכל מבקר. [שנייה בסרטון, משפט]
+const TOUR_NARR = [
+  [0.3, 'VR כיף מבית רובוכיף. בואו נעשה סיור קצר בתוך המשקפת.'],
+  [4.2, 'זה הלובי. כל עולמות התוכן מחכים כאן, במקום אחד.'],
+  [11.2, 'התפריט כולו בעברית: לפי מקצוע, לפי כיתה, או בחיפוש.'],
+  [16.2, 'רוצים לדעת עוד? לוחצים על דגם, ושומעים עובדה מעניינת.'],
+  [24.2, 'על הפסנתר מנגנים, וכל קליד מראה את שם התו בעברית.'],
+  [32.2, 'את החפצים אפשר לתפוס ביד, לסובב ולזרוק.'],
+  [40.2, 'בפינת המשחק קולעים לסל וצוברים נקודות.'],
+  [48.2, 'ברדיו בוחרים ערוץ, ושומעים הסבר מדובר על הנושא.'],
+  [55.6, 'בעולם הדבורה מבקרים במטע ובכוורת.'],
+  [59.6, 'ברוכבים בטוח לומדים לרכוב בבטחה ברחוב.'],
+  [64.6, 'בזרם הדם רואים את הלב פועם ואת כלי הדם.'],
+  [70.2, 'ומערכת השמש מסתובבת סביב התלמידים.'],
+  [76.2, 'הכול בתוך משקפת אחת, בלי מחשב ליד.'],
+  [80.3, 'VR כיף מבית רובוכיף. נשמח להדגים אצלכם בבית הספר.'],
+];
+function tourNarrator(v){
+  const voice = 'Charon', style = 'teen', urls = new Map(), fails = new Set();
+  const aud = new Audio(); aud.preload = 'auto'; // rk-audio-ok: דף הנחיתה בלבד, נעצר כשעוזבים את הדף או כשהסרטון יוצא מהמסך
+  let last = -1, want = '', fetching = null;
+  const n = {on: false, onchange: null};
+  const cap = () => v.closest('.hero-vid')?.querySelector('.cap');
+  const hash = async t => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(voice + '|' + style + '|' + t)))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 32);
+  async function urlFor(t){
+    if (urls.has(t)) return urls.get(t);
+    const base = `${CFG.SUPABASE_URL}/storage/v1/object/public/vr-tts/${voice}/${await hash(t)}`;
+    for (const ext of ['wav', 'mp3']) { const r = await fetch(`${base}.${ext}`, {method: 'HEAD'}).catch(() => null); if (r?.ok) { urls.set(t, `${base}.${ext}`); return `${base}.${ext}`; } }
+    // משפט שעוד לא הוקלט: השרת מקליט אותו פעם אחת ושומר לכולם
+    const res = await fetch(CFG.SUPABASE_URL + '/functions/v1/vr-tts', {method: 'POST', headers: {'Content-Type': 'application/json', apikey: CFG.SUPABASE_ANON_KEY, Authorization: 'Bearer ' + CFG.SUPABASE_ANON_KEY}, body: JSON.stringify({text: t, voice, style})});
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.url) throw new Error(d.error || ('tts ' + res.status));
+    urls.set(t, d.url); return d.url;
+  }
+  // טוענים את כל המשפטים לפי הסדר, אחד אחרי השני (בלי להעמיס על שירות הקול)
+  function prefetch(){ if (fetching) return fetching; return fetching = (async () => { for (const [, t] of TOUR_NARR) { if (!n.on) break; try { await urlFor(t); } catch (e) { fails.add(t); } } fetching = null;
+    if (fails.size) { try { errLog?.('tts', 'קריינות סרטון הסיור: ' + fails.size + ' משפטים לא נטענו', {voice, style}); } catch {} }
+    if (fails.size === TOUR_NARR.length && n.on) { const c = cap(); if (c) { c.textContent = 'הקריינות לא נטענה כרגע. נסו שוב בעוד דקה'; v.parentElement.classList.remove('ctl'); } } })(); }
+  async function say(t){
+    want = t; aud.pause();
+    let u; try { u = await urlFor(t); } catch { return; }
+    if (!n.on || want !== t || v.paused) return;
+    aud.src = u; aud.volume = v.volume; aud.play().catch(() => {});
+  }
+  function tick(){
+    if (!n.on || v.paused) return;
+    const t = v.currentTime; let i = -1;
+    for (let k = 0; k < TOUR_NARR.length; k++) if (t >= TOUR_NARR[k][0]) i = k;
+    if (i === last) return; last = i;
+    if (i >= 0 && t - TOUR_NARR[i][0] < 1.5) say(TOUR_NARR[i][1]); else aud.pause();
+  }
+  n.start = () => {
+    n.on = true; last = -1; v.muted = false;
+    // שחרור הקול בדפדפן (בעיקר באייפון) בתוך הלחיצה עצמה: נגינה קצרה של שקט באותו נגן
+    const sr = 8000, pcm = 800, b = new DataView(new ArrayBuffer(44 + pcm * 2)), w = (o, s) => { for (let i = 0; i < s.length; i++) b.setUint8(o + i, s.charCodeAt(i)); };
+    w(0, 'RIFF'); b.setUint32(4, 36 + pcm * 2, true); w(8, 'WAVE'); w(12, 'fmt '); b.setUint32(16, 16, true); b.setUint16(20, 1, true); b.setUint16(22, 1, true); b.setUint32(24, sr, true); b.setUint32(28, sr * 2, true); b.setUint16(32, 2, true); b.setUint16(34, 16, true); w(36, 'data'); b.setUint32(40, pcm * 2, true);
+    aud.src = URL.createObjectURL(new Blob([b.buffer], {type: 'audio/wav'})); aud.play().catch(() => {});
+    prefetch(); n.onchange?.();
+  };
+  n.stop = () => { n.on = false; want = ''; aud.pause(); n.onchange?.(); };
+  v.addEventListener('timeupdate', tick);
+  const leave = () => { if (!v.isConnected) { n.stop(); removeEventListener('hashchange', leave); } }; addEventListener('hashchange', () => setTimeout(leave, 50)); document.addEventListener('visibilitychange', () => { if (document.hidden) aud.pause(); });
+  v.addEventListener('pause', () => aud.pause());
+  v.addEventListener('play', () => { if (n.on && aud.src && !aud.ended && want) aud.play().catch(() => {}); });
+  v.addEventListener('seeking', () => { last = -1; aud.pause(); });
+  v.addEventListener('volumechange', () => { aud.volume = v.volume; if (!v.muted && !n.on) n.start(); else if (v.muted && n.on) n.stop(); });
+  return n;
 }
 function renderJoin(){
   document.onkeydown = null;
