@@ -1,0 +1,31 @@
+// בדיקת תקן VRKeff (docs/VR_WORLD_STANDARD.md). מריצים לפני כל דחיפה: node scripts/vr-standard-check.mjs
+// כל בדיקה כאן היא דרישה שברוך ביקש במפורש. בדיקה שנכשלת = לא דוחפים.
+import {readFileSync} from 'node:fs';
+const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
+const wf = readFileSync(new URL('../.github/workflows/bump-version.yml', import.meta.url), 'utf8');
+const checks = [
+  ['מספר גרסה פשוט (APP_NUM/VER_TXT)', /const APP_NUM = \d+; const VER_TXT =/.test(html)],
+  ['הבוט מעלה את APP_NUM וכותב n ל-version.json', /APP_NUM/.test(wf) && /"n":%s/.test(wf)],
+  ['שלט הלובי מציג גרסה פשוטה', html.includes("sign('VRKeff  ·  גרסה '+VER_TXT")],
+  ['מספר אפליקציית המשקפת לא מוצג בכרטיס הגרסה', !/אפליקציית המשקפת ' \+ appV/.test(html)],
+  ['הקראה דולקת בכל כניסה', html.includes("if (this.voice === 'off') this.voice = p.lastVoice || 'Kore';")],
+  ['טעינה מראש של הקראת כפתורי המצב בכניסה ללובי', /RKX\.prewarm\(\['מצב ישיבה','מצב עמידה','מצב הליכה בחדר'/.test(html)],
+  ['תנועה בלובי (rk-move פעיל)', html.includes("if(mv&&!mv.isPlaying&&mode!=='room'&&mode!=='keys')mv.play();")],
+  ['כפתורי הגדרות המשקפת הוסרו', !/<[^>]*\b(data-msettings|data-gb|data-gs)\b[^>]*>/.test(html)],
+  ['תפיסה במגע: טווח הדוק בידיים (0.025)', html.includes("window.rkGrabNear?.(p, 0.025)")],
+  ['תפיסה מקופסה הדוקה ולא מכדור עוטף', html.includes('d = b.distanceToPoint(p)')],
+  ['חפץ נצמד לכף היד', html.includes('window.rkSnapHeld = ')],
+  ['תפיסה מרחוק בהצבעה', html.includes('window.rkRayGrab = ') && (html.match(/rkRayGrab\?\./g) || []).length >= 2],
+  ['חפץ שנפל חוזר למעמד (3 שניות)', html.includes('this.data.stay ? Math.min(this.data.home, 3)')],
+  ['סל: התנגשות בלוח ובטבעת', html.includes('// הלוח: חזית ב-z=-0.085') && html.includes('// הטבעת: מעגל ברדיוס 0.16')],
+  ['סל: לוח ניקוד ושיא', html.includes("rk_hoop_best")],
+  ['עזרת זריקה לסל', html.includes('window.rkHoopAssist = ')],
+  ['רדיו מדבר (RK_RADIO_SHOW)', html.includes('window.RK_RADIO_SHOW = [')],
+  ['פינת משחקים מוסתרת כברירת מחדל', html.includes('<a-entity class="rk-playcorner" visible="false">')],
+  ['שמי כוכבים בלובי', html.includes("registerComponent('rk-starfield'")],
+  ['לוגו המובילים רק בעולם הדבורה (לא בלובי)', !/lobbyEnv0[\s\S]{0,4000}787/.test(html.slice(html.indexOf('function lobbyEnv0'), html.indexOf('function lobbyEnv0') + 4000))],
+];
+let bad = 0;
+for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }
+console.log(bad ? `\n${bad} בדיקות נכשלו. לתקן לפני דחיפה (docs/VR_WORLD_STANDARD.md).` : `\nכל ${checks.length} הבדיקות עברו.`);
+process.exit(bad ? 1 : 0);

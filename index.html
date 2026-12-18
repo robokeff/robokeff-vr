@@ -4602,6 +4602,11 @@ function registerWorldMove(){
       if (d < bd) { bd = d; best = e; } } return best; };
   const V3 = () => (V3.a = V3.a || [new THREE.Vector3(), new THREE.Vector3()], V3.i = (V3.i + 1) % 2 || 0, V3.a[V3.i]);
   // 18.12 (ברוך: "אני מחזיק אותו לא ביד, הוא רחוק ממני 10 סנטים, באוויר"): חפץ קטן שנתפס נצמד ליד, בין האצבעות (או לראש השלט)
+  // 18.12 (ברוך: "אתה לא יכול לשחק בלי להגדיר באונדרי גדול... אתה לא מגיע לדברים"): מצביעים על חפץ (עד 5 מטר) וצובטים או לוחצים, והוא עף ליד
+  window.rkRayGrab = (ray, uiDist = Infinity) => { if (!ray || !window.__rkGrab) return null; let best = null, bt = Math.min(5, uiDist); const b = new THREE.Box3(), sp = new THREE.Sphere(), c = new THREE.Vector3();
+    for (const e of window.__rkGrab) { const g = e.components?.['rk-grab']; if (!g || g.holder || !e.object3D) continue; let o = e.object3D, vis = true; for (; o; o = o.parent) if (!o.visible) { vis = false; break; } if (!vis) continue;
+      b.setFromObject(e.object3D); if (b.isEmpty()) continue; b.getBoundingSphere(sp); const t = c.copy(sp.center).sub(ray.origin).dot(ray.direction); if (t < 0.05 || t > bt) continue;
+      const d = ray.at(t, c).distanceTo(sp.center); if (d < Math.min(sp.radius, 0.2) + 0.03 + 0.015 * t) { bt = t; best = e; } } return best; };
   window.rkSnapHeld = (el, holder, target) => { try { const c = el.components['rk-grab']; if (!c || c.data.bat) return; const o = el.object3D, b = new THREE.Box3().setFromObject(o); if (b.isEmpty()) return;
     const sz = b.getSize(new THREE.Vector3()); if (Math.max(sz.x, sz.y, sz.z) > 0.32) return;
     const ctr = b.getCenter(new THREE.Vector3()), wp = o.getWorldPosition(new THREE.Vector3()), off = wp.sub(ctr);
@@ -4738,6 +4743,10 @@ function registerWorldMove(){
       // צביטה ממש ליד דגם: תופסים אותו
       const it = xr?.near?.(p, 0.12);
       if (it && !xr.held) { xr.proxy.position.copy(p); xr.proxy.quaternion.copy(this.wristWorldQ(h)); xr.grab(h.hand, xr.proxy, it); h.mode = 'grab'; return; }
+      { const rc = h.ray.components.raycaster, rg = window.rkRayGrab?.(rc?.raycaster?.ray, rc?.intersections?.[0]?.distance ?? Infinity);
+        if (rg) { const px = h.proxy || (h.proxy = new THREE.Group()); this.el.sceneEl.object3D.add(px); px.position.copy(p); px.quaternion.copy(this.wristWorldQ(h)); px.updateMatrixWorld(true);
+          rg.components['rk-grab'].take(px, h.side); h.mode = 'hold'; h.held = rg; const bs = new THREE.Box3().setFromObject(rg.object3D).getBoundingSphere(new THREE.Sphere()), w = this.joint(h, 0, this.v[3]).applyMatrix4(this.el.object3D.matrixWorld);
+          window.rkSnapHeld(rg, px, p.clone().addScaledVector(p.clone().sub(w).normalize(), Math.min(bs.radius, 0.12) * 0.55)); try { RKX.fx('whoosh'); } catch {} return; } }
       h.mode = 'ray'; h.pose = {p: h.ray.object3D.position.clone(), q: h.ray.object3D.quaternion.clone()}; h.ray.emit('rk-hdown'); h.ray.emit('triggerdown');
       // 17.12: צביטה באוויר (לא על כפתור) = הדק של השלט באותו צד, כדי שעולמות שמקשיבים לשלט (סטודיו האמנות: ציור, הזזה, צביעה) יעבדו גם בידיים
       if (h.laser && !h.ray.components.cursor?.intersectedEl) { h.fwd = true; h.laser.emit('triggerdown'); }
@@ -4932,7 +4941,7 @@ function registerWorldMove(){
     // שלטים: grip או הדק ליד חפץ (עד 12 ס"מ מהשלט) תופסים, ושחרור הכפתור משחרר (וזורק)
     bindGrabCtrl(h){ const L = h.laser; if (!L || h.grabBound) return; h.grabBound = true;
       const down = () => { if (h.on || h.fwd || h.lHeld) return; const lc = L.components['tracked-controls']?.controller; if (!lc || lc.hand) return;
-        const g = window.rkGrabNear?.(L.object3D.getWorldPosition(this.v[7]), 0.06); if (!g) return; window.__rkUiAt = performance.now(); g.components['rk-grab'].take(L.object3D, h.side); h.lHeld = g;
+        const rc = L.components.raycaster, g = window.rkGrabNear?.(L.object3D.getWorldPosition(this.v[7]), 0.06) || window.rkRayGrab?.(rc?.raycaster?.ray, rc?.intersections?.[0]?.distance ?? Infinity); if (!g) return; window.__rkUiAt = performance.now(); g.components['rk-grab'].take(L.object3D, h.side); h.lHeld = g;
         { const bs = new THREE.Box3().setFromObject(g.object3D).getBoundingSphere(new THREE.Sphere()); window.rkSnapHeld(g, L.object3D, L.object3D.localToWorld(new THREE.Vector3(0, -0.01, -(Math.min(bs.radius, 0.12) * 0.7 + 0.03)))); } };
       const up = () => { const g = h.lHeld; if (!g) return; h.lHeld = null; window.__rkUiAt = performance.now(); g.components['rk-grab']?.drop(); };
       L.addEventListener('gripdown', down); L.addEventListener('triggerdown', down); L.addEventListener('gripup', up); L.addEventListener('triggerup', up); },
