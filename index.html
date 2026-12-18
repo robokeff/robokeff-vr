@@ -320,6 +320,7 @@
   .tv-box p{font-size:clamp(15px,1.3vw,20px);line-height:1.5;margin:10px 0}
   .tv-st{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.tv-st span{background:#ffffff1f;border:1px solid #ffffff33;border-radius:99px;padding:6px 14px;font-size:16px}
   .tv-how{color:#ffe27a}.tv-note{font-size:14px!important;opacity:.75}
+  .tv-ar{font-size:15px!important;background:#ffffff14;border:1px solid #ffffff33;border-radius:12px;padding:8px 12px}.tv-ar.ok{border-color:#4ade80;background:#16a34a33}
   .tv-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
   .rkx-hud{position:absolute;top:12px;left:12px;z-index:30;display:flex;gap:8px}
   .rkx-hud button{width:46px;height:46px;border-radius:50%;border:0;background:rgba(11,16,32,.75);color:#fff;font-size:22px;cursor:pointer}
@@ -493,6 +494,9 @@ const beePreview=PARAMS.get('bee')==='787';
 const TV_KEY='rk_teacher_view', TV_ID=PARAMS.get('view')||'';
 const tvContent=TV_ID?(()=>{try{return JSON.parse(localStorage.getItem(TV_KEY)||'{}')[TV_ID]?.c||null}catch{return null}})():null;
 const previewMode=beePreview||!!TV_ID;
+// ספריית VR כיף לטאבלטים (18.12, ברוך): lib/ פותח ?view=<id>&lib=1. עולם שלא נשמר בדפדפן נטען מהספרייה הכללית במסד (קריאה ציבורית),
+// ובדף הפתיחה יש "חזרה לספרייה" ומצב מציאות רבודה (AR) אמיתי של המכשיר
+const TV_LIB=PARAMS.get('lib')==='1', TV_OK=/^[0-9a-f-]{36}$/i.test(TV_ID);
 const beeContent={id:'78700000-0000-4000-8000-000000000787',type:'webxr',url:'builtin:bee787',category:'מדע',title:'בעקבות הדבורה',thumbnail:'games/bee787/cover.jpg',description:'נבחרת המובילים 787 · המנחיל, רמת גן'};
 // כיתות לעולמות המובנים (אין להם כיתות במסד): בלי זה הם נעלמים מהלובי אחרי שבוחרים כיתה
 const BUILTIN_GRADES={'builtin:solar':['ה','ו'],'builtin:heart':['ה','ו'],'builtin:digestion':['ה','ו'],'builtin:robot-parts':['ה','ו','ז','ח'],
@@ -8640,6 +8644,18 @@ async function startDevice(){
       const data=await res.json();
       if(!data.url)throw new Error(data.error||'tts');
       return data.url;
+    },
+    // עולם מהספרייה הכללית (school_id ריק) לתצוגה בלי כניסה: רק לפי מזהה תקין
+    async loadWorld(id){
+      if(!TV_OK)return null;
+      const res=await fetch(CFG.SUPABASE_URL+'/rest/v1/vr_content?select=*&school_id=is.null&id=eq.'+encodeURIComponent(id),{
+        headers:{apikey:CFG.SUPABASE_ANON_KEY,Authorization:'Bearer '+CFG.SUPABASE_ANON_KEY}});
+      if(!res.ok)throw new Error('vr_content '+res.status);
+      return (await res.json())[0]||null;
+    },
+    async logError(row){
+      await fetch(CFG.SUPABASE_URL+'/rest/v1/vr_error_log',{method:'POST',headers:{apikey:CFG.SUPABASE_ANON_KEY,Authorization:'Bearer '+CFG.SUPABASE_ANON_KEY,
+        'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)});
     }
   } : DEMO ? makeDemoApi() : await makeSupabaseApi();
   // משקפת דמה (נפתחת עם קוד בכתובת) שומרת את החיבור רק בלשונית שלה, כדי שכמה דמה יעבדו במקביל
@@ -8763,8 +8779,9 @@ async function startDevice(){
       <div class="tv-box"><b>${esc(meta)}</b><h1><span>${icon}</span> ${esc(c.title)}</h1>${q?`<p>${esc(q)}</p>`:''}
         ${n?`<div class="tv-st">${items.map(it=>`<span>${it.icon||'⭐'} ${esc(it.name||'')}</span>`).join('')}</div>
         <p class="tv-how">${bt?.how?esc(bt.how):hasTask?`🎯 משימה בכל תחנה, ⭐ כוכב על כל תשובה נכונה, ובסוף אתגר סיום`:'לוחצים על כל תחנה, שומעים הסבר, ובסוף חידון'}</p>`:''}
-        <p><button class="btn primary bigbtn" data-play>כניסה לעולם ←</button> <button class="btn bigbtn" data-campus>לובי VR</button></p>
-        <p class="tv-note">תצוגת מורה: כך התלמידים רואים את העולם. במחשב מסתכלים מסביב בגרירה, הולכים בחצים או WASD ולוחצים בעכבר.</p></div></div>`;
+        <p><button class="btn primary bigbtn" data-play>${TV_LIB?'🧊 צפייה בתלת מימד ←':'כניסה לעולם ←'}</button> ${TV_LIB?'<a class="btn bigbtn" href="lib/">→ חזרה לספרייה</a>':'<button class="btn bigbtn" data-campus>לובי VR</button>'}</p>
+        ${TV_LIB?'<p class="tv-ar" data-ar>📱 בודק אם יש מציאות רבודה (AR) במכשיר…</p>':''}
+        <p class="tv-note">${TV_LIB?'בטאבלט מסתכלים מסביב בגרירת אצבע, נוגעים ברצפה כדי לזוז ונוגעים בתחנות.':'תצוגת מורה: כך התלמידים רואים את העולם. במחשב מסתכלים מסביב בגרירה, הולכים בחצים או WASD ולוחצים בעכבר.'}</p></div></div>`;
   }
   const KIND = {world: '🥽 עולם VR', webxr: '🥽 עולם VR', image360: '🌄 תמונת 360', video360: '🎥 סרטון 360', video: '🎬 סרטון', web: '🌐 אתר', app: '📱 אפליקציה', lesson: '📖 שיעור'};
   // Only bundled model names can be interpolated into the scene.
@@ -9796,8 +9813,17 @@ const pcOn=()=>!!window.__rkPC;
       el.querySelector('[data-play]').onclick=()=>open(beeContent,true);
     }else if(previewMode){
       const c=P.content[0];
-      el.innerHTML=c?teacherIntro(c):`<div class="empty" style="margin:40px auto;max-width:680px;font-size:20px;line-height:1.6">לא מצאתי את העולם לתצוגת המורה.<br>פותחים אותה שוב מלוח הניהול: תצוגה מקדימה של העולם ← "🎬 פתיחה בתצוגת מורה".</div>`;
+      el.innerHTML=c?teacherIntro(c):`<div class="empty" style="margin:40px auto;max-width:680px;font-size:20px;line-height:1.6">${
+        P.tvErr==='net'?'לא הצלחתי לטעון את העולם. בדקו את החיבור לאינטרנט ונסו שוב.<br><button class="btn primary bigbtn" onclick="location.reload()">נסו שוב</button>'
+        :TV_LIB||P.tvErr?'העולם הזה כבר לא נמצא בספרייה, או שהוא שייך לבית ספר מסוים ואינו פתוח לצפייה כללית.'
+        :'לא מצאתי את העולם לתצוגת המורה.<br>פותחים אותה שוב מלוח הניהול: תצוגה מקדימה של העולם ← "🎬 פתיחה בתצוגת מורה".'}${
+        TV_LIB?' <a class="btn bigbtn" href="lib/">→ חזרה לספרייה</a>':''}</div>`;
       const play=el.querySelector('[data-play]');if(play)play.onclick=()=>open(c,true);
+      const arEl=el.querySelector('[data-ar]');
+      if(arEl&&c){(navigator.xr?.isSessionSupported?navigator.xr.isSessionSupported('immersive-ar'):Promise.resolve(false)).catch(()=>false).then(ok=>{
+        arEl.classList.toggle('ok',!!ok);
+        arEl.textContent=ok?'📱 מציאות רבודה (AR) זמינה במכשיר הזה: נכנסים לעולם ולוחצים על כפתור AR בפינת המסך. העולם יופיע בתוך החדר דרך המצלמה.'
+          :'📱 מציאות רבודה (AR) לא זמינה בדפדפן הזה. כאן צופים בעולם בתלת מימד. AR עובד בטלפון אנדרואיד עם Chrome ובמשקפת Quest.';});}
     }
     const gate=el.querySelector('[data-campus]'); if(gate)gate.onclick=()=>startCampus();
     const bounds=el.querySelector('[data-bounds]'); if(bounds)bounds.onclick=()=>headsetSettings('boundary');
@@ -10029,8 +10055,14 @@ const pcOn=()=>!!window.__rkPC;
   }
 
   if(previewMode){
-    P.token=null;P.welcomed=true;P.content=beePreview?[beeContent]:tvContent?[tvContent]:[];
-    P.school={name:beePreview?'המובילים 787 · בית הספר המנחיל, רמת גן':'תצוגת מורה · VRKeff'};
+    P.token=null;P.welcomed=true;P.tvErr='';
+    let tv=tvContent;
+    if(!beePreview&&!tv&&TV_ID&&!DEMO){
+      try{tv=await api.loadWorld(TV_ID);if(!tv)P.tvErr='missing';}
+      catch(e){P.tvErr='net';errLog('view','טעינת עולם לצפייה נכשלה: '+(e?.message||e),{id:TV_ID,lib:TV_LIB});}
+    }
+    P.content=beePreview?[beeContent]:tv?[tv]:[];
+    P.school={name:beePreview?'המובילים 787 · בית הספר המנחיל, רמת גן':TV_LIB?'ספריית העולמות · VR כיף':'תצוגת מורה · VRKeff'};
     shell();goHome();
     if(URL_OPEN==='bee787')await open(beeContent,true);
     return;

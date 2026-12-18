@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="he" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ספריית העולמות · VR כיף</title>
+<meta name="description" content="ספריית עולמות הלמידה של VR כיף: צפייה בכל עולם בתלת מימד ובמציאות רבודה">
+<meta name="theme-color" content="#0b1020">
+<link rel="icon" href="../assets/icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap" rel="stylesheet">
+<!-- ספריית VR כיף לטאבלטים (18.12, ברוך: "ספריית עולמות של vr keff עם אפשרות צפיה תופיע גם בטאבלטים").
+     קוראת את הספרייה הכללית (school_id ריק) מהמסד בקריאה ציבורית, ופותחת כל עולם בתצוגת המורה הקיימת: ../?view=<id>&lib=1
+     (אותו צופה של עורך העולמות: תלת מימד, ו-AR במכשיר שתומך). הקישור מופיע בטאבלטים רק בקבוצות ששויכו בפאנל טאבלט כיף. -->
+<script src="../config.js"></script>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Rubik,system-ui,Arial,sans-serif;background:#0b1020;color:#fff;min-height:100vh;
+    background-image:radial-gradient(circle at 85% -10%,#ff7a1a55,transparent 45%),radial-gradient(circle at 0% 20%,#6366f155,transparent 40%)}
+  header{padding:18px 4vw 8px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+  header img{width:56px;height:56px;border-radius:16px}
+  header h1{margin:0;font-size:clamp(24px,4vw,38px);color:#ffcf45;line-height:1.1}
+  header p{margin:2px 0 0;opacity:.8;font-size:15px}
+  .tools{padding:6px 4vw 4px;position:sticky;top:0;z-index:5;background:#0b1020ee;backdrop-filter:blur(6px)}
+  .search{width:100%;font:inherit;font-size:18px;padding:12px 16px;border-radius:14px;border:2px solid #ffffff33;background:#ffffff12;color:#fff;outline:none}
+  .search:focus{border-color:#ffcf45}
+  .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{flex:none;font:inherit;font-size:16px;padding:8px 14px;border-radius:99px;border:2px solid #ffffff2a;background:#ffffff10;color:#fff;cursor:pointer;white-space:nowrap}
+  .chip.on{background:var(--c,#ffcf45);border-color:var(--c,#ffcf45);color:#0b1020;font-weight:700}
+  .chip small{opacity:.75;margin-inline-start:4px}
+  .count{padding:6px 4vw 0;opacity:.75;font-size:14px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;padding:12px 4vw 40px}
+  .card{display:flex;flex-direction:column;text-decoration:none;color:#fff;background:#151c33;border-radius:18px;overflow:hidden;border:2px solid #ffffff14;
+    box-shadow:0 6px 20px #0006;transition:transform .15s,border-color .15s}
+  .card:active{transform:scale(.97)} .card:hover{border-color:var(--c)}
+  .ph{position:relative;aspect-ratio:16/10;background:linear-gradient(135deg,var(--c),#151c33);display:grid;place-items:center;font-size:56px}
+  .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .tag{position:absolute;top:8px;right:8px;background:#0b1020cc;border-radius:99px;padding:3px 10px;font-size:13px}
+  .in{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
+  .in h2{margin:0;font-size:19px;line-height:1.25}
+  .in p{margin:0;font-size:14px;opacity:.78;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .go{margin-top:auto;align-self:flex-start;background:var(--c);color:#0b1020;font-weight:700;border-radius:12px;padding:7px 14px;font-size:15px}
+  .msg{margin:40px auto;max-width:560px;text-align:center;font-size:19px;line-height:1.6;padding:0 20px}
+  .btn{font:inherit;font-size:17px;font-weight:700;padding:10px 20px;border-radius:12px;border:0;background:#ff7a1a;color:#1a0d00;cursor:pointer;margin:6px}
+  .btn.ghost{background:#ffffff1a;color:#fff}
+  .sk{aspect-ratio:16/13;border-radius:18px;background:linear-gradient(90deg,#151c33,#1f2847,#151c33);background-size:200% 100%;animation:sk 1.2s infinite}
+  @keyframes sk{to{background-position:-200% 0}}
+  footer{padding:0 4vw 24px;opacity:.6;font-size:13px}
+</style></head>
+<body>
+<header><img src="../assets/icon-192.png" alt="VR כיף" onerror="this.remove()">
+  <div><h1>ספריית העולמות · VR כיף</h1><p>בוחרים עולם וצופים בו בתלת מימד. במכשיר שתומך אפשר גם מציאות רבודה (AR).</p></div></header>
+<div class="tools">
+  <input class="search" id="q" type="search" placeholder="🔎 חיפוש עולם…" autocomplete="off">
+  <div class="chips" id="subj"></div>
+  <div class="chips" id="grades"></div>
+</div>
+<div class="count" id="count"></div>
+<main class="grid" id="grid"></main>
+<footer>VR כיף מבית רובוכיף</footer>
+<script>
+(function(){
+  var CFG = window.RK_CONFIG || {};
+  var SUBJ = {'מתמטיקה':['🔢','#f97316'],'מדע':['🔬','#22c55e'],'גאוגרפיה ומולדת':['🌍','#0ea5e9'],'היסטוריה':['🏛️','#eab308'],'תנ"ך ומורשת':['📜','#d97706'],
+    'אמנות':['🎨','#ec4899'],'מוזיקה':['🎵','#8b5cf6'],'אנגלית':['🔤','#3b82f6'],'עברית ולשון':['✍️','#14b8a6'],'ספרות':['📚','#818cf8'],'רובוטיקה':['🤖','#ff7a1a'],
+    'סיורים':['🧭','#10b981'],'זהירות בדרכים':['🚦','#22c55e'],'כללי':['✨','#94a3b8']};
+  var ALIAS = {'מדעים':'מדע','מדע וטכנולוגיה':'מדע','רובוטיקה ותכנות':'רובוטיקה','תכנות':'רובוטיקה','עברית':'עברית ולשון','לשון':'עברית ולשון','גאוגרפיה':'גאוגרפיה ומולדת',
+    'גיאוגרפיה':'גאוגרפיה ומולדת','מולדת':'גאוגרפיה ומולדת','מוסיקה':'מוזיקה','אומנות':'אמנות','חשבון':'מתמטיקה'};
+  // כמו BUILTIN_GRADES ב-index.html: לעולמות המובנים אין כיתות במסד
+  var BUILTIN = {'builtin:solar':['ה','ו'],'builtin:heart':['ה','ו'],'builtin:digestion':['ה','ו'],'builtin:robot-parts':['ה','ו','ז','ח'],
+    'builtin:geometry':['ו','ז','ח'],'builtin:art-studio':['א','ב','ג','ד','ה','ו'],'builtin:ride-safe':['ב','ג','ד','ה','ו']};
+  var GRADES = ['א','ב','ג','ד','ה','ו','ז','ח','ט'];
+  var $ = function(id){ return document.getElementById(id); };
+  var esc = function(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(m){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]; }); };
+  var canon = function(k){ var t = String(k || '').split(/[·|•]/)[0].replace(/\s+/g, ' ').trim(); return ALIAS[t] || t; };
+  var st = {}; try { st = JSON.parse(sessionStorage.getItem('rk_lib') || '{}'); } catch (e) {}
+  st.s = st.s || ''; st.g = st.g || ''; $('q').value = st.q || '';
+  var all = [];
+
+  function logErr(message, detail){
+    try { if (!CFG.SUPABASE_URL) return;
+      fetch(CFG.SUPABASE_URL + '/rest/v1/vr_error_log', {method:'POST', headers:{apikey:CFG.SUPABASE_ANON_KEY, Authorization:'Bearer ' + CFG.SUPABASE_ANON_KEY, 'Content-Type':'application/json', Prefer:'return=minimal'},
+        body: JSON.stringify({source:'lib', kind:'lib', message:String(message).slice(0, 900), detail:String(detail || '').slice(0, 3000), url:location.href.slice(0, 400), ua:navigator.userAgent.slice(0, 380)})}).catch(function(){});
+    } catch (e) {}
+  }
+  function img(c){
+    var u = c.thumbnail ? (c.thumb_sm && c.thumb_src === c.thumbnail ? c.thumb_sm : c.thumbnail) : '';
+    return u && !/^(https?:|data:)/.test(u) ? '../' + u.replace(/^\.?\//, '') : u;
+  }
+  function save(){ try { sessionStorage.setItem('rk_lib', JSON.stringify({s:st.s, g:st.g, q:$('q').value})); } catch (e) {} }
+  function match(c){
+    var q = $('q').value.trim();
+    if (st.s && c._s !== st.s) return false;
+    if (st.g && c._g.indexOf(st.g) < 0) return false;
+    if (q && (c.title + ' ' + (c.description || '') + ' ' + c._s).indexOf(q) < 0) return false;
+    return true;
+  }
+  function chips(){
+    var counts = {}; all.forEach(function(c){ counts[c._s] = (counts[c._s] || 0) + 1; });
+    var subs = Object.keys(counts).sort(function(a, b){ return counts[b] - counts[a]; });
+    $('subj').innerHTML = '<button class="chip' + (st.s ? '' : ' on') + '" data-s="">🌈 כל המקצועות<small>' + all.length + '</small></button>' +
+      subs.map(function(k){ var m = SUBJ[k] || ['✨', '#94a3b8'];
+        return '<button class="chip' + (st.s === k ? ' on' : '') + '" style="--c:' + m[1] + '" data-s="' + esc(k) + '">' + m[0] + ' ' + esc(k) + '<small>' + counts[k] + '</small></button>'; }).join('');
+    var gs = GRADES.filter(function(g){ return all.some(function(c){ return c._g.indexOf(g) >= 0; }); });
+    $('grades').innerHTML = '<button class="chip' + (st.g ? '' : ' on') + '" data-g="">🎒 כל הכיתות</button>' +
+      gs.map(function(g){ return '<button class="chip' + (st.g === g ? ' on' : '') + '" data-g="' + g + '">כיתה ' + g + '</button>'; }).join('');
+  }
+  function render(){
+    chips();
+    var list = all.filter(match);
+    $('count').textContent = list.length === all.length ? all.length + ' עולמות' : list.length + ' מתוך ' + all.length + ' עולמות';
+    if (!list.length) { $('grid').innerHTML = '<div class="msg" style="grid-column:1/-1">לא נמצאו עולמות שמתאימים לחיפוש.<br><button class="btn" id="clr">ניקוי החיפוש</button></div>';
+      $('clr').onclick = function(){ st.s = st.g = ''; $('q').value = ''; save(); render(); }; return; }
+    $('grid').innerHTML = list.map(function(c){
+      var m = SUBJ[c._s] || ['✨', '#94a3b8'], u = img(c), icon = (c.world && c.world.icon) || m[0];
+      return '<a class="card" style="--c:' + m[1] + '" href="../?view=' + encodeURIComponent(c.id) + '&lib=1">' +
+        '<div class="ph">' + esc(icon) + (u ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.remove()">' : '') +
+        '<span class="tag">' + m[0] + ' ' + esc(c._s) + '</span></div>' +
+        '<div class="in"><h2>' + esc(c.title) + '</h2>' + (c.description ? '<p>' + esc(c.description) + '</p>' : '') +
+        '<p>' + (c._g.length ? 'כיתות ' + c._g.join(', ') : '') + '</p><span class="go">🧊 צפייה ←</span></div></a>';
+    }).join('');
+  }
+  $('subj').onclick = function(e){ var b = e.target.closest('[data-s]'); if (!b) return; st.s = b.getAttribute('data-s'); save(); render(); };
+  $('grades').onclick = function(e){ var b = e.target.closest('[data-g]'); if (!b) return; st.g = b.getAttribute('data-g'); save(); render(); };
+  var t; $('q').oninput = function(){ clearTimeout(t); t = setTimeout(function(){ save(); render(); }, 200); };
+
+  function load(){
+    $('grid').innerHTML = new Array(9).join('<div class="sk"></div>');
+    if (!CFG.SUPABASE_URL) { $('grid').innerHTML = '<div class="msg" style="grid-column:1/-1">הספרייה לא מחוברת למסד הנתונים (חסר config.js).</div>'; return; }
+    var url = CFG.SUPABASE_URL + '/rest/v1/vr_content?select=id,type,url,title,description,category,thumbnail,thumb_sm,thumb_src,' +
+      'icon:world->>icon,grades:world->grades,subjects:world->subjects&school_id=is.null&type=in.(world,webxr)&order=title';
+    fetch(url, {headers:{apikey:CFG.SUPABASE_ANON_KEY, Authorization:'Bearer ' + CFG.SUPABASE_ANON_KEY}})
+      .then(function(r){ if (!r.ok) throw new Error('vr_content ' + r.status); return r.json(); })
+      .then(function(rows){
+        all = rows.map(function(c){
+          c.world = {icon: c.icon};
+          c._s = canon(c.category || (c.subjects || [])[0]) || 'כללי';
+          c._g = (c.grades && c.grades.length ? c.grades : (BUILTIN[c.url] || [])).map(String);
+          return c; });
+        all.sort(function(a, b){ return a._s === b._s ? a.title.localeCompare(b.title, 'he') : a._s.localeCompare(b._s, 'he'); });
+        if (st.s && !all.some(function(c){ return c._s === st.s; })) st.s = '';
+        if (!all.length) { $('grid').innerHTML = '<div class="msg" style="grid-column:1/-1">עוד אין עולמות בספרייה.</div>'; return; }
+        render();
+      })
+      .catch(function(e){
+        logErr('טעינת ספריית העולמות נכשלה: ' + (e && e.message || e), '');
+        $('count').textContent = '';
+        $('grid').innerHTML = '<div class="msg" style="grid-column:1/-1">לא הצלחתי לטעון את הספרייה. בדקו את החיבור לאינטרנט ונסו שוב.<br><button class="btn" id="retry">נסו שוב</button></div>';
+        $('retry').onclick = load;
+      });
+  }
+  load();
+})();
+</script>
+</body></html>
