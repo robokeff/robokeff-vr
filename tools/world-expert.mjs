@@ -88,7 +88,9 @@ export function checkWorld(W, {library} = {}){
 
   // מבנה
   if (!W.title) M('חסר שם לעולם')
-  if (items.length < 4 || items.length > 8) M(`צריך 4-8 תחנות (יש ${items.length})`)
+  // אולם תצוגה (showroom): כל עמדה עומדת בפני עצמה עם לוח מידע, ולכן עד 10 עמדות
+  const maxItems = W.layout === 'showroom' ? 10 : 8
+  if (items.length < 4 || items.length > maxItems) M(`צריך 4-${maxItems} תחנות (יש ${items.length})`)
   const ids = items.map(i => i.id)
   if (new Set(ids).size !== ids.length) M('יש מזהי תחנות כפולים')
   // 17.12: שאלה בכמה צורות: {q, answer: id של תחנה}, {type:'tf', q, answer: true/false}, {type:'mc', q, options:[2-3], answer: 0-2}

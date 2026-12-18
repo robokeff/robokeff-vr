@@ -5977,6 +5977,7 @@ const WLAYOUTS = {
   hub:     {name: 'מפת רעיונות', emoji: '🕸️', fx: 'ripple'},
   stage:   {name: 'במה מסתובבת', emoji: '🎪', fx: 'spin'},
   market:  {name: 'דוכנים בשוק', emoji: '⛺', fx: 'pop'},
+  showroom:{name: 'אולם תצוגה עם לוחות מידע', emoji: '🏢', fx: 'ripple'},
   portals: {name: 'שערים קסומים', emoji: '🌀', fx: 'spin'},
   spiral:  {name: 'מדרגות ספירלה עולות', emoji: '🌀', fx: 'beam'},
   timeline:{name: 'ציר זמן / רצף שלבים', emoji: '⏳', fx: 'ripple'},
@@ -6028,6 +6029,24 @@ function wPlace(L, i, n, S, it){
           <a-ring position="0 0.19 0" rotation="-90 0 0" radius-inner="0.5" radius-outer="0.6" segments-theta="6" material="color:${acc}; shader:flat"></a-ring>`}; }
     case 'stage': { const a = i / n * 6.283, r = 1.85;
       return {x: r * Math.sin(a), z: r * Math.cos(a), rot: a * 180 / Math.PI, h: 0.32, onStage: true, label: [0.42, 0.45], base: ''}; }
+    // 18.12 (ברוך: "זה לא אמור להיות כמו שוק... מקבלים מידע, איך הילדים לומדים בשיעור"): אולם תצוגה. כל עמדה היא קיר עם כותרת,
+    // תמונה אמיתית מהשיעור (it.img), לוח מידע (it.panel: מה הילדים עושים, מושגים, מה מתפתח) ודגם על כן. העמדות סביבכם, ולוח הפתיחה מלפנים
+    case 'showroom': { const span = Math.min(284, 36 * Math.max(1, n - 1)), a = (n < 2 ? 180 : 180 - span / 2 + i * span / (n - 1)) * Math.PI / 180, R = 3.6;
+      const x = R * Math.sin(a), z = -R * Math.cos(a), pil = it?.pillar ? WSHOW.pillar(it.pillar) : null, col = /^#[0-9a-f]{6}$/i.test(pil?.color || it?.color || '') ? (pil?.color || it.color) : acc;
+      const img = WSHOW.img(it?.img), name = WSHOW.t(it?.name, 40);
+      return {x, z, rot: wFace(x, z), h: 0.62, label: [0.3, 0.36], labelText: '👆 לחצו: הסבר ומשימה',
+        base: `<a-box position="0 0.015 -0.35" width="2.7" height="0.03" depth="1.5" material="color:${shade(fl, 1.12)}; roughness:0.9"></a-box>
+          <a-box position="0 0.035 0.38" width="2.7" height="0.02" depth="0.05" material="color:${col}; emissive:${col}; emissiveIntensity:0.5"></a-box>
+          <a-box position="0 1.4 -1.05" width="2.7" height="2.8" depth="0.08" material="color:#f8fafc; roughness:0.7"></a-box>
+          <a-box position="0 2.6 -0.99" width="2.7" height="0.4" depth="0.06" material="color:${col}; roughness:0.6"></a-box>
+          <a-entity position="0 2.6 -0.955" he-text="value:*${WSHOW.t(it?.icon, 4)} ${name}; width:2.5; height:0.34; size:120; bg:none"></a-entity>
+          ${pil ? `<a-entity position="0.75 2.94 -1.0" he-text="value:${WSHOW.t(pil.icon, 4)} ${WSHOW.t(pil.title, 30)}; width:1.1; height:0.18; size:80; bg:${shade(col, 0.6)}"></a-entity>` : ''}
+          <a-box position="-0.66 1.48 -1.0" width="1.36" height="1.17" depth="0.03" material="color:#1e293b"></a-box>
+          ${img ? `<a-image src="${img}" position="-0.66 1.48 -0.98" width="1.3" height="1.114"></a-image>`
+            : `<a-entity position="-0.66 1.48 -0.98" he-text="value:${WSHOW.t(it?.icon, 4) || '⭐'}; width:1.2; height:1.1; size:520; bg:${shade(col, 0.4)}"></a-entity>`}
+          <a-entity position="0.66 1.48 -0.98" he-text="value:${WSHOW.lines(it)}; width:1.22; height:1.17; size:60; bg:rgba(15,23,42,0.96); border:${col}"></a-entity>
+          <a-cylinder position="0 0.31 0" radius="0.3" height="0.62" material="color:#ffffff; roughness:0.4"></a-cylinder>
+          <a-ring position="0 0.625 0" rotation="-90 0 0" radius-inner="0.24" radius-outer="0.3" material="color:${col}; shader:flat"></a-ring>`}; }
     case 'market': { const p = wArc(i, n, 3.35, Math.min(165, 35 * (n - 1))), stripes = [acc, '#ffffff'];
       return {...p, h: 0.82, label: [0.5, 0.36],
         base: `<a-box position="0 0.4 0" width="1.15" height="0.8" depth="0.6" material="color:#a16207; roughness:0.9"></a-box>
@@ -6055,9 +6074,33 @@ function wPlace(L, i, n, S, it){
           <a-ring rotation="-90 0 0" radius-inner="0.3" radius-outer="0.36" position="0 0.86 0" color="${acc}" material="shader:flat"></a-ring>`}; }
   }
 }
+// 18.12 אולם תצוגה: כלים לעמדות ולוח הפתיחה (w.intro: {title, lead, pillars:[{id, icon, title, color, text:[שורה, שורה]}]})
+const WSHOW = {
+  t: (v, n = 60) => String(v || '').replace(/[;"<>|*\\]/g, '').trim().slice(0, n),
+  img: v => (WIMG.test(v || '') || /^assets\/[a-z0-9\/_-]+\.(jpe?g|png|webp)$/i.test(v || '')) && !/[\s"'<>]/.test(v) ? v : '',
+  cur: null, pillar: id => (WSHOW.cur?.intro?.pillars || []).find(p => p && p.id === id) || null,
+  lines(it){ const P = it?.panel || {}, T = v => WSHOW.t(v, 46), L = [];
+    const does = (Array.isArray(P.does) ? P.does : []).map(T).filter(Boolean).slice(0, 3);
+    L.push('*🎯 מה הילדים עושים בשיעור', ...(does.length ? does : (it?.facts || []).map(T).filter(Boolean).slice(0, 3)));
+    const c = (Array.isArray(P.concepts) ? P.concepts : []).map(v => WSHOW.t(v, 20)).filter(Boolean).slice(0, 5); if (c.length) L.push('*🧠 מושגים', c.join(' · '));
+    const g = (Array.isArray(P.gains) ? P.gains : []).map(v => WSHOW.t(v, 20)).filter(Boolean).slice(0, 4); if (g.length) L.push('*🌱 מה מתפתח', g.join(' · '));
+    return L.join('|'); },
+  intro(w, S){ const I = w.intro || {}, T = WSHOW.t, P = (Array.isArray(I.pillars) ? I.pillars : []).filter(Boolean).slice(0, 4), k = P.length, cw = k ? Math.min(0.78, 3.0 / k - 0.04) : 0;
+    return `<a-entity position="0 0 -5.0">
+      <a-box position="0 1.45 -0.05" width="3.3" height="2.05" depth="0.08" material="color:#0f172a; roughness:0.7"></a-box>
+      <a-box position="0 2.5 -0.02" width="3.3" height="0.05" depth="0.06" material="color:${S.accent}; emissive:${S.accent}; emissiveIntensity:0.6"></a-box>
+      <a-image src="assets/robokeff-logo-2026.png" position="1.3 2.12 0.01" width="0.5" height="0.414"></a-image>
+      <a-entity position="-0.3 2.14 0.01" he-text="value:*${T(I.title || w.title, 50)}; width:2.4; height:0.3; size:110; bg:none"></a-entity>
+      ${I.lead ? `<a-entity position="0 1.8 0.01" he-text="value:${T(I.lead, 90)}; width:3.0; height:0.2; size:70; bg:none; color:#cbd5e1"></a-entity>` : ''}
+      ${P.map((p, j) => { const c = /^#[0-9a-f]{6}$/i.test(p.color || '') ? p.color : S.accent, x = (k - 1) / 2 * (cw + 0.04) - j * (cw + 0.04);
+        return `<a-entity position="${f3(x)} 1.12 0.01" he-text="value:*${T(p.icon, 4)}|*${T(p.title, 24)}|${(Array.isArray(p.text) ? p.text : [p.text]).map(v => T(v, 30)).filter(Boolean).slice(0, 3).join('|')}; width:${f3(cw)}; height:0.72; size:64; bg:${shade(c, 0.55)}; border:${c}"></a-entity>`; }).join('')}
+      ${I.foot ? `<a-entity position="0 0.6 0.01" he-text="value:${T(I.foot, 90)}; width:3.0; height:0.18; size:66; bg:none; color:#fde68a"></a-entity>` : ''}
+    </a-entity>`; }
+};
 // מבנים כלליים לכל תבנית (קירות, במה, מרכז רעיונות)
 function wLayoutDecor(L, w, S, places){
   const acc = S.accent;
+  if (L === 'showroom') return WSHOW.intro(w, S);
   if (L === 'gallery') return `<a-plane position="0 2.4 -5" width="8" height="4.8" material="color:${S.floor}; roughness:1"></a-plane>
       <a-plane position="-3.95 2.4 -2" rotation="0 90 0" width="6.5" height="4.8" material="color:${shade(S.floor, 1.15)}; roughness:1"></a-plane>
       <a-plane position="3.95 2.4 -2" rotation="0 -90 0" width="6.5" height="4.8" material="color:${shade(S.floor, 1.15)}; roughness:1"></a-plane>
@@ -6345,7 +6388,7 @@ function registerWorld(key, w){
       ${['arc', 'market', 'portals', 'hub', 'islands', 'bubbles'].includes(WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc')) ? `<a-ring rotation="-90 0 0" radius-inner="3.0" radius-outer="3.2" position="0 0.01 0" color="${S.accent}" opacity="0.4"></a-ring>` : ''}
       </a-entity><a-entity light="type:hemisphere; color:#ffffff; groundColor:${S.floor}; intensity:0.45"></a-entity><a-entity light="type:directional; intensity:0.95" position="3 8 4"></a-entity>`,
     world: (() => { const L = WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc'), fx = WLAYOUTS[L].fx;
-      const places = w.items.map((it, i) => wPlace(L, i, n, S, it));
+      WSHOW.cur = w; const places = w.items.map((it, i) => wPlace(L, i, n, S, it)); WSHOW.cur = null;
       const items = w.items.map((it, i) => { const p = places[i], h = p.h;
         return `<a-entity position="${f3(p.x)} 0 ${f3(p.z)}" rotation="0 ${(+p.rot).toFixed(1)} 0" ${p.scale ? `scale="${p.scale} ${p.scale} ${p.scale}"` : ''} ${p.anim || ''}>
         ${p.base}
@@ -6354,7 +6397,7 @@ function registerWorld(key, w){
         <a-entity position="0 ${(h + 0.64).toFixed(2)} 0" class="clickable item" data-id="${it.id}" geometry="primitive: cylinder; radius: 0.58; height: 1.3" material="opacity: 0; transparent: true; depthWrite: false"
           rk-fx="type: ${fx}; color: ${S.accent}" rk-turn ${L === 'stage' || L === 'orbit' ? '' : `animation="property: rotation; from: 0 -25 0; to: 0 25 0; dir: alternate; loop: true; dur: ${5000 + i * 500}; easing: easeInOutSine"`} ${hoverAnim}>
           <a-entity class="fxm" position="0 -0.64 0">${wModelHtml(it, S)}</a-entity></a-entity>
-        <a-entity position="0 ${p.label[0]} ${p.label[1]}" he-text="value:*${it.name}; width:0.86; height:0.2; size:74; bg:rgba(10,15,30,0.78)"></a-entity>
+        <a-entity position="0 ${p.label[0]} ${p.label[1]}" he-text="value:*${p.labelText || it.name}; width:0.86; height:0.2; size:74; bg:rgba(10,15,30,0.78)"></a-entity>
       </a-entity>`; });
       const group = L === 'stage' ? `<a-entity position="0 0.12 -3.6" animation="property: rotation; to: 0 360 0; loop: true; dur: 90000; easing: linear">${items.join('')}</a-entity>`
         : L === 'orbit' ? `<a-entity animation="property: rotation; to: 0 360 0; loop: true; dur: 160000; easing: linear">${items.join('')}</a-entity>` : items.join('');
@@ -6410,7 +6453,7 @@ function worldQA(W){
   if (!W.title) err.push('חסר שם לעולם');
   if (items.length < 2) err.push('צריך לפחות שתי תחנות');
   quiz.forEach((q, i) => { if (!items.some(it => it.id === q.answer)) err.push(`שאלה ${i + 1}: התשובה לא מצביעה על תחנה קיימת`); });
-  if (items.length && (items.length < 4 || items.length > 8)) warn.push(`מומלץ 4-8 תחנות (יש ${items.length})`);
+  const maxN = W.layout === 'showroom' ? 10 : 8; if (items.length && (items.length < 4 || items.length > maxN)) warn.push(`מומלץ 4-${maxN} תחנות (יש ${items.length})`);
   if (quiz.length < 6) warn.push(`מומלץ לפחות 6 שאלות בחידון (יש ${quiz.length})`);
   const qs = quiz.map(q => q.q.trim()); if (new Set(qs).size < qs.length) warn.push('יש שאלות כפולות בחידון');
   items.forEach(it => {
