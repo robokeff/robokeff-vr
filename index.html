@@ -45,6 +45,21 @@
 </script>
 <!-- הגדרות החיבור נטענות מקובץ נפרד (config.js), אם הוא קיים. בלעדיו האתר עובד במצב הדגמה -->
 <script src="config.js"></script>
+<!-- 18.12 (ברוך: "צריך ניקוד לכל דבר של כיתות א' עד ג'"): ניקוד מלא לטקסט שעל המסך בעולמות של א׳–ג׳, ממילון אחד שנבדק מראש
+     (אותו nikud.js ו-nikud.json כמו ב-ImmersiveKeff ובמעבדות של TabletKeff). רק מה שמצויר על המסך משתנה: הנתונים והקריינות נשארים כמו שהם -->
+<script src="nikud.js" data-dict="nikud.json" data-dom="off"></script>
+<script>
+(function(){
+  const C = window.CanvasRenderingContext2D && CanvasRenderingContext2D.prototype, N = window.RKNikud; if (!C || !N) return;
+  let t = 0;
+  // הטקסט עם ניקוד כשהעולם הוא של א׳–ג׳ (או בלובי, כשנבחר "גן עד כיתה ג׳"); אחרת כמו שהוא
+  const nk = s => { if (typeof s !== 'string' || !/[\u05D0-\u05EA]/.test(s)) return s;
+    try { const now = Date.now(); if (now - t > 400) { t = now; N.refresh(); } return N.vocalize(s); } catch { return s; } };
+  window.rkNk = nk;
+  ['fillText', 'strokeText', 'measureText'].forEach(k => { const f = C[k]; if (f) C[k] = function(s, ...a){ return f.call(this, nk(s), ...a); }; });
+  try { N.ready(); } catch {}
+})();
+</script>
 <style>
   :root{
     --bg:#0f1526; --panel:#172038; --panel2:#1e2946; --line:#2b3860; --text:#eef2ff; --muted:#93a0c4; --well:#0c1220;
@@ -1210,7 +1225,7 @@ function registerHebrewText(){
       g.beginPath(); g.moveTo(r, 0); g.arcTo(W, 0, W, H, r); g.arcTo(W, H, 0, H, r); g.arcTo(0, H, 0, 0, r); g.arcTo(0, 0, W, 0, r); g.closePath();
       if (d.bg !== 'none') { g.fillStyle = d.bg; g.fill(); }
       if (d.border) { g.lineWidth = 6; g.strokeStyle = d.border; g.stroke(); } // 18.12 (ברוך: "המסגרת עבה מדי"): מסגרת דקה יותר
-      let lines = String(d.value).split('|');
+      let lines = String(d.value).split('|').map(ln => ln.startsWith('*') ? '*' + (window.rkNk ? rkNk(ln.slice(1)) : ln.slice(1)) : (window.rkNk ? rkNk(ln) : ln)); // ניקוד לכל שורה לפני החלוקה
       g.fillStyle = d.color; g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl';
       // 17.12 (בקשת ברוך: "צריך להתאים את הטקסט לחלון"): הגופן קטן עד שכל השורות נכנסות לרוחב ולגובה של החלון, בלי חיתוך ובלי מעיכה
       const font = (bold, sz) => `${bold ? 700 : 500} ${bold ? sz * 1.15 : sz}px Rubik, Arial, sans-serif`;
@@ -3283,7 +3298,7 @@ const RKX = {
   // נשמרת במפתח המשותף robokeff-voice-age (אותו מפתח של מעבדות הטאבלט באותה כתובת). הבחירה קובעת את הקול לפני סגנון העולם
   age: (() => { try { const a = localStorage.getItem('robokeff-voice-age'); return a === 'kids' || a === 'teen' ? a : null; } catch { return null; } })(),
   setAge(a){ this.age = a === 'kids' || a === 'teen' ? a : null; try { if (this.age) localStorage.setItem('robokeff-voice-age', this.age); } catch {}
-    this.warmId++; try { window.dispatchEvent(new Event('rk-voice')); } catch {} },
+    this.warmId++; try { window.dispatchEvent(new Event('rk-voice')); window.dispatchEvent(new Event('rk-listener-age')); } catch {} },
   // הקול בפועל: ד׳ ומעלה עם הקריינית הרגילה (Kore) עובר לקריין הבוגר (Charon), וגן–ג׳ עם Charon עובר ל-Kore. קול אחר שנבחר ב-🗣 נשאר
   vv(){ const v = this.voice; if (v === 'off' || v === 'browser') return v; if (this.age === 'teen' && v === 'Kore') return 'Charon'; if (this.age === 'kids' && v === 'Charon') return 'Kore'; return v; },
   // סגנון בפועל: ד׳ ומעלה טון בוגר ('teen'), גן–ג׳ קול רגיל, ובלי בחירה לפי העולם
@@ -3846,6 +3861,8 @@ function worldTexts(key){
 }
 // עוטף בנייה של עולם: פתיח → פסקול + חלקיקים + קריין
 async function playWorld(el, key, build){
+  // ניקוד: המילון נטען לפני שהשלטים של עולם א׳–ג׳ מצוירים (עד 2.5 שניות; בלי רשת העולם נפתח בלי ניקוד)
+  try { if (window.RKNikud) { RKNikud.refresh(); await Promise.race([RKNikud.ready(), new Promise(r => setTimeout(r, 2500))]); } } catch {}
   const x = WORLD_EXP[key];
   if (!x) return build();
   RKX.stop(); el.innerHTML = '';
@@ -8983,6 +9000,8 @@ async function startDevice(){
   if (URL_TOK&&!previewMode) { TS.set('rk_dev_token', URL_TOK); try { history.replaceState(null, '', location.pathname + '?mode=device'); } catch {} }
   const P = {token: TS.get('rk_dev_token'), current: null, content: [], device: null, school: null,
              locked: false, localUnlock: false, contentKey: '', taps: 0, tapT: 0, online: true};
+  // ניקוד: בעולם שכל הכיתות שלו א׳–ג׳ השלטים מנוקדים, בעולם של ד׳ ומעלה לא; בלובי ובעולם מעורב קובעת בחירת הגיל
+  try { window.RKNikud?.gradeOf(() => gradesOf(P.current)); } catch {}
   // 18.12: קריינות לצפייה מהמחשב. השרת שומר רק כשמורה צופה במשקפת הזו (want), אחרת לא קורה כלום
   window.rkCastSay = url => { if (!P.token || !url || api.demo) return; api.castSay(P.token, url).catch(() => {}); };
   /* ---- הגבלת זמן רצוף: סופרים זמן כשתוכן פתוח; בסוף הזמן הפסקה ---- */
@@ -9205,7 +9224,7 @@ async function startDevice(){
       ctx.font='bold 38px Arial';ctx.fillStyle='white';ctx.fillText(badge,613,59,228);
       ctx.fillStyle=accent;ctx.font='bold 72px Arial';ctx.fillText('←',68,360);
       ctx.textAlign='right';ctx.fillStyle='white';ctx.font='bold 60px Arial';
-      const words=String(title).split(/\s+/);
+      const words=String(window.rkNk?rkNk(title):title).split(/\s+/);
       if(ctx.measureText(title).width>610&&words.length>1){
         const mid=Math.ceil(words.length/2);
         ctx.font='bold 48px Arial';
