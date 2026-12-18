@@ -56,7 +56,7 @@ class NativeBridge(private val act: Activity) {
         if (act.packageManager.getLaunchIntentForPackage(browser) != null) i.setPackage(browser)
         act.runOnUiThread {
             try {
-                Kiosk.allowPackage(act, browser); act.startActivity(i)
+                Kiosk.allowPackage(act, browser); Guard.browserGrace(); act.startActivity(i)
                 // חלון אחד בלבד: החלון של התוכנה נסגר, והדפדפן ממשיך משם (גם רשימת התכנים וגם הפקודות מהמורה).
                 // התוכנה עצמה ממשיכה לרוץ ברקע (דיווח אפליקציה ועדכונים), ונפתחת שוב בהדלקה הבאה.
                 act.finishAndRemoveTask()
@@ -93,6 +93,14 @@ class NativeBridge(private val act: Activity) {
     }
 
     /** נעילת אפליקציות: on + רשימת החבילות המאושרות (JSON) */
+    /** 18.12.2026: שומר הדפדפן וקוד המורה של המשקפת. דף ישן שלא קורא לזה = שום שינוי */
+    @JavascriptInterface
+    fun setWebGuard(on: Boolean, pin: String): Boolean {
+        Guard.setWebGuard(act, on)
+        if (pin.isNotBlank()) Guard.setPin(act, pin)
+        return true
+    }
+
     @JavascriptInterface
     fun setGuard(on: Boolean, pkgsJson: String): Boolean {
         val arr = try { org.json.JSONArray(pkgsJson) } catch (e: Exception) { org.json.JSONArray() }

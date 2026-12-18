@@ -159,6 +159,18 @@ object FgReporter {
         return settingsAnswer
     }
 
+    /** האם דף VRKeff גלוי בדפדפן בשניות האחרונות. null = אין חיבור או שאין פונקציה בשרת (אז לא חוסמים). זיכרון של 5 שניות */
+    @Volatile private var aliveCheckedAt = 0L
+    @Volatile private var aliveAnswer: Boolean? = null
+    fun webAlive(): Boolean? {
+        if (token.isBlank()) return null
+        val now = System.currentTimeMillis()
+        if (now - aliveCheckedAt < 5_000L) return aliveAnswer
+        aliveAnswer = rpc("vr_web_alive_ok", JSONObject().put("p_token", token))?.trim()?.let { it == "true" }
+        aliveCheckedAt = now
+        return aliveAnswer
+    }
+
     private fun castWanted(): Boolean = rpc("vr_cast_wanted", JSONObject().put("p_token", token))?.trim() == "true"
 
     /** null = השליחה נכשלה; false = הצופה סגר את הצפייה */

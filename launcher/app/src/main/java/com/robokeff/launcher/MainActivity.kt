@@ -316,7 +316,7 @@ class MainActivity : Activity() {
             textSize = 40f
             gravity = Gravity.CENTER
             setTextColor(brand)
-            text = "○○○○"
+            text = "○".repeat(Guard.pin(this@MainActivity).length)
         }
         // מקלדת מספרים: 1 2 3 משמאל לימין, כמו בטלפון
         val pad = GridLayout(this).apply {
@@ -336,7 +336,8 @@ class MainActivity : Activity() {
             .setNegativeButton("ביטול", null)
             .create()
 
-        fun redraw() { dots.text = "●".repeat(entered.length) + "○".repeat(4 - entered.length) }
+        val need = Guard.pin(this).length
+        fun redraw() { dots.text = "●".repeat(entered.length) + "○".repeat((need - entered.length).coerceAtLeast(0)) }
 
         listOf("1", "2", "3", "4", "5", "6", "7", "8", "9", "", "0", "⌫").forEach { key ->
             val b = Button(this).apply {
@@ -346,10 +347,10 @@ class MainActivity : Activity() {
                 background = rounded(Color.parseColor("#22305A"))
                 setTextColor(textColor)
                 setOnClickListener {
-                    if (key == "⌫") entered = entered.dropLast(1) else if (entered.length < 4) entered += key
+                    if (key == "⌫") entered = entered.dropLast(1) else if (entered.length < need) entered += key
                     redraw()
-                    if (entered.length == 4) {
-                        if (entered == Config.UNLOCK_PIN) { dialog.dismiss(); showAdminMenu() }
+                    if (entered.length == need) {
+                        if (entered == Guard.pin(this@MainActivity)) { dialog.dismiss(); showAdminMenu() }
                         else { entered = ""; redraw(); Toast.makeText(this@MainActivity, "קוד שגוי", Toast.LENGTH_SHORT).show() }
                     }
                 }

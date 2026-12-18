@@ -1190,6 +1190,7 @@ async function makeSupabaseApi(){
     pair: code => q(sb.rpc('vr_device_pair', {p_code: code, p_user_agent: navigator.userAgent})),
     sync: (token, s) => q(sb.rpc('vr_device_sync', {p_token: token, p_battery: s.battery ?? null, p_content_id: s.content_id || null, p_title: s.title || null})),
     deviceApps: (token, apps) => q(sb.rpc('vr_device_apps', {p_token: token, p_apps: apps})),
+    webAlive: (token, hold = 0) => q(sb.rpc('vr_web_alive', {p_token: token, p_hold: hold})), // 18.12: שומר הדפדפן במשקפת (דף VRKeff גלוי בדפדפן)
     settingsOpen: (token, minutes = 10) => q(sb.rpc('vr_settings_open', {p_token: token, p_minutes: minutes})),
     ack: (token, ids) => q(sb.rpc('vr_device_ack', {p_token: token, p_ids: ids})),
     reportQuiz: (token, r) => q(sb.rpc('vr_device_report', {p_token: token, p_content_id: r.content_id || null, p_title: r.title || null, p_correct: r.correct, p_total: r.total})),
@@ -10312,7 +10313,9 @@ const pcOn=()=>!!window.__rkPC;
     clearTimeout(quizT); quizT = setTimeout(() => { if (api.reportQuiz) api.reportQuiz(P.token, r).catch(() => {}); }, 800);
   });
   function closeWin(){ try { if (P.win && !P.win.closed) P.win.close(); } catch {} P.win = null; }
-  function openWin(url){ closeWin(); try { P.win = window.open(url, '_blank'); } catch {} }
+  function openWin(url){ closeWin(); try { P.win = window.open(url, '_blank'); } catch {}
+    // 18.12 שומר הדפדפן: אתר שהמורה אישר נפתח בלשונית אחרת, ולכן הדפדפן פתוח עד 20 דקות בלי לחזור ל-VRKeff
+    if (!window.RoboKeffNative && P.token) try { api.webAlive?.(P.token, 1200)?.catch?.(() => {}); } catch {} }
   const IMMERSIVE = c => ['world', 'webxr', 'image360', 'video360'].includes(c.type);
   function finishContent(){if(campus?.home)campus.home();else goHome();}
   document.addEventListener('rk-exit', () => { if (P.current) finishContent(); });
@@ -10489,6 +10492,9 @@ const pcOn=()=>!!window.__rkPC;
         const gOn = !!r.device.app_guard && !(P.appsOpenUntil > Date.now()); // המורה יכול לפתוח זמנית
         const gk = JSON.stringify([gOn, pk]);
         if (gk !== P.guardKey) { P.guardKey = gk; try { window.RoboKeffNative.setGuard(gOn, JSON.stringify(pk)); } catch {} }
+        // 18.12: כשנעילת האפליקציות פועלת, גם הדפדפן של Meta פתוח רק לדפים של VRKeff, וקוד המורה של המשקפת מחליף את הקוד הקבוע בתוכנה
+        const wk = JSON.stringify([gOn, r.device.kiosk_pin || '']);
+        if (window.RoboKeffNative.setWebGuard && wk !== P.webGuardKey) { P.webGuardKey = wk; try { window.RoboKeffNative.setWebGuard(gOn, String(r.device.kiosk_pin || '')); } catch {} }
       }
       r.content=withSchoolBee(r.content,r.school);
       r.content = r.content.map(c => c.url !== beeContent.url ? c : {...c,
@@ -10552,6 +10558,12 @@ const pcOn=()=>!!window.__rkPC;
   if (P.token && URL_OPEN) {
     const c = P.content.find(x => x.id === URL_OPEN);
     if (c) open(c, false);   // נפתח מהתוכנה: הדפדפן דורש לחיצה אחת, ולכן כל המסך הופך לכפתור כניסה ל-VR
+  }
+  // 18.12 שומר הדפדפן: דף VRKeff שנפתח בדפדפן של המשקפת מדווח כל 8 שניות שהוא גלוי.
+  // תוכנת VRKeff (נעילת אפליקציות) מחזירה את התלמיד ל-VRKeff כשהדפדפן מקדימה בלי דיווח כזה (אתר אחר או לשונית אחרת).
+  if (!DEMO && P.token && !window.RoboKeffNative && /OculusBrowser|Quest/i.test(navigator.userAgent)) {
+    const alive = () => { if (document.visibilityState === 'visible') api.webAlive?.(P.token).catch?.(() => {}); };
+    alive(); setInterval(alive, 8000); document.addEventListener('visibilitychange', alive);
   }
   setInterval(tick, SYNC_MS);
   window.rkTick = () => tick(); // משגר 1.28: כשהוא מעיר את האפליקציה בגלל פקודה ממתינה, מבצעים אותה מיד
