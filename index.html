@@ -1309,7 +1309,7 @@ async function buildRideSafe(el, session){
         <a-sphere radius="0.05" position="0 1.66 0" material="color:#ff9800; emissive:#ff9800; emissiveIntensity:1" animation="property: material.emissiveIntensity; from: 0.1; to: 2; dir: alternate; loop: true; dur: 380"></a-sphere></a-entity></a-entity>
 `;
   const LEN = -END + 60, rsideA = (7 - XZ[1]), rsideB = XZ[0] - (END - 30);
-  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor" rk-xr
+  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor, bounded-floor" rk-xr
       rk-env="src: assets/env/park.png; intensity: 0.85" cursor="rayOrigin: mouse" raycaster="objects: .clickable"
       renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.1" fog="type: linear; color: #cfe8ff; near: 35; far: 110" rk-shadows rk-polish rk-fn>
     <a-sky id="rsSky" radius="420" color="#9ed4ff" material="fog:false" rk-sky="top: #3d8fe0; mid: #b9defc; bottom: #dfeefa"></a-sky>
@@ -1766,7 +1766,7 @@ async function buildCodeWorld(el, w, session){
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   const LV = (w.levels || []).filter(l => l?.map?.length), btn = (id, label, x, y, wd = 0.62, bg = '#1e40af') => `<a-entity class="clickable cw-b" data-b="${id}" position="${x} ${y} 0.01" he-text="value:${label}; width:${wd}; height:0.12; size:58; bg:${bg}; color:#fff"
     animation__e="property: scale; to: 1.07 1.07 1; startEvents: mouseenter; dur: 100" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 100"></a-entity>`;
-  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor"
+  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor, bounded-floor"
       cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" rk-polish rk-fn>
     <a-sky radius="300" material="fog:false" rk-sky="top: #0b1a3a; mid: #1d3f7a; bottom: #102552"></a-sky>
     <a-entity light="type:hemisphere; color:#e6f0ff; groundColor:#1e293b; intensity:0.85"></a-entity>
@@ -1931,7 +1931,7 @@ async function buildArtStudio(el, session){
   const TOOLS = [['draw', '✏️ ציור באוויר'], ['shape', '🧱 צורות'], ['move', '✋ הזזה והגדלה'], ['paint', '🎨 צביעה'], ['erase', '🧽 מחיקה']];
   const btn = (id, label, x, y, w = 0.5, bg = '#1e40af') => `<a-entity class="clickable ui" data-b="${id}" position="${x} ${y} 0.01" he-text="value:${label}; width:${w}; height:0.12; size:60; bg:${bg}; color:#fff"
     animation__e="property: scale; to: 1.06 1.06 1; startEvents: mouseenter; dur: 100" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 100"></a-entity>`;
-  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor"
+  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor, bounded-floor"
       cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" rk-polish>
     <a-sky color="#2a1f4d" material="fog:false" rk-sky="top: #1b1440; mid: #4b3a8c; bottom: #2c2358"></a-sky>
     <a-entity light="type:hemisphere; color:#fff6ee; groundColor:#3b2f6b; intensity:0.9"></a-entity>
@@ -2209,7 +2209,7 @@ async function buildShowcase(el, cfg, key, session){
   try { await document.fonts?.load('700 40px Rubik'); } catch {}
   // השחקן נמצא בתוך "rig" שזז: לחיצה על הרצפה מעבירה לשם, ג'ויסטיק שמאלי הולך, ימני מסתובב בקפיצות, ובמחשב WASD/חצים.
   // לוח ההסבר וכפתור החידון זזים יחד עם השחקן, כדי שיהיו תמיד מולו.
-  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: hand-tracking, local-floor" rk-xr ${cfg.envmap ? `rk-env="src: ${cfg.envmap}; intensity: ${cfg.envInt || 0.9}"` : ''} cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows rk-polish
+  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: hand-tracking, local-floor, bounded-floor" rk-xr ${cfg.envmap ? `rk-env="src: ${cfg.envmap}; intensity: ${cfg.envInt || 0.9}"` : ''} cursor="rayOrigin: mouse" raycaster="objects: .clickable" rk-shadows rk-polish
       renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" ${cfg.fog ? `fog="type: exponential; color: ${cfg.fog}; density: 0.028"` : ''}>
     ${cfg.env}
     <a-plane class="clickable rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
@@ -3316,7 +3316,7 @@ const RKX = {
       if (this.canTts(voice)) {
         try {
           const buf = await this.ttsBuffer(t, voice, style, id); if (id !== this.sayId) return done();
-          const src = this.ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = 1.12; // 17.12 (ברוך): קריינות מהירה וזריזה
+          const src = this.ctx.createBufferSource(); src.buffer = buf; src.playbackRate.value = 1.22; // 18.12 (ברוך: "דיבור יותר מהיר, אנשים אין להם סבלנות"), היה 1.12
           const lead = this.lead(buf);
           if (at && this.ctx.createPanner) { const pn = this.ctx.createPanner(); pn.panningModel = 'HRTF'; pn.distanceModel = 'inverse'; pn.refDistance = 2.5; pn.rolloffFactor = 0.5;
             try { if (pn.positionX) { pn.positionX.value = at.x; pn.positionY.value = at.y; pn.positionZ.value = at.z; } else pn.setPosition(at.x, at.y, at.z); } catch {}
@@ -3329,7 +3329,7 @@ const RKX = {
       }
       if (cloudOnly || !window.speechSynthesis) return done();
       const v = speechSynthesis.getVoices().find(x => /^he|^iw/i.test(x.lang)); if (!v) return done();
-      const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = 1.2; u.onend = u.onerror = () => done(); speechSynthesis.speak(u);
+      const u = new SpeechSynthesisUtterance(t); u.voice = v; u.lang = v.lang; u.rate = 1.35; u.onend = u.onerror = () => done(); speechSynthesis.speak(u);
     });
   },
   // מכין מראש את כל משפטי העולם (בזה אחר זה), כדי שכל לחיצה תושמע מיד
@@ -4732,7 +4732,7 @@ function registerWorldMove(){
       h.down = true; h.t0 = performance.now();
       const xr = this.el.sceneEl.components['rk-xr'], p = this.pinchWorld(h, this.v[0]);
       // חפץ שאפשר לתפוס (rk-grab) ממש ליד האצבעות: תופסים ומחזיקים עד שפותחים את הצביטה
-      const gb = window.rkGrabNear?.(p, 0.025); if (gb) { const px = h.proxy || (h.proxy = new THREE.Group()); this.el.sceneEl.object3D.add(px); px.position.copy(p); px.quaternion.copy(this.wristWorldQ(h)); px.updateMatrixWorld(true);
+      const gb = window.rkGrabNear?.(p, 0.045); if (gb) { const px = h.proxy || (h.proxy = new THREE.Group()); this.el.sceneEl.object3D.add(px); px.position.copy(p); px.quaternion.copy(this.wristWorldQ(h)); px.updateMatrixWorld(true);
         gb.components['rk-grab'].take(px, h.side); h.mode = 'hold'; h.held = gb;
         { const bs = new THREE.Box3().setFromObject(gb.object3D).getBoundingSphere(new THREE.Sphere()), w = this.joint(h, 0, this.v[3]).applyMatrix4(this.el.object3D.matrixWorld), dir = p.clone().sub(w).normalize();
           window.rkSnapHeld(gb, px, p.clone().addScaledVector(dir, Math.min(bs.radius, 0.12) * 0.55)); } return; }
@@ -4932,16 +4932,16 @@ function registerWorldMove(){
       const near = new Set();
       for (const h of Object.values(this.H)) {
         if (h.on && h.mode === 'hold' && h.proxy) { this.pinchWorld(h, h.proxy.position); h.proxy.quaternion.copy(this.wristWorldQ(h)); }
-        else if (h.on && !h.down) { const g = window.rkGrabNear?.(this.pinchWorld(h, this.v[6]), 0.025); if (g) near.add(g); }
+        else if (h.on && !h.down) { const g = window.rkGrabNear?.(this.pinchWorld(h, this.v[6]), 0.045); if (g) near.add(g); }
         const lc = h.laser?.components['tracked-controls']?.controller;
-        if (lc && !lc.hand && !h.lHeld) { const g = window.rkGrabNear?.(h.laser.object3D.getWorldPosition(this.v[7]), 0.06); if (g) near.add(g); }
+        if (lc && !lc.hand && !h.lHeld) { const g = window.rkGrabNear?.(h.laser.object3D.getWorldPosition(this.v[7]), 0.09); if (g) near.add(g); }
       }
       for (const e of window.__rkGrab || []) e.components?.['rk-grab']?.hl(near.has(e));
     },
     // שלטים: grip או הדק ליד חפץ (עד 12 ס"מ מהשלט) תופסים, ושחרור הכפתור משחרר (וזורק)
     bindGrabCtrl(h){ const L = h.laser; if (!L || h.grabBound) return; h.grabBound = true;
       const down = () => { if (h.on || h.fwd || h.lHeld) return; const lc = L.components['tracked-controls']?.controller; if (!lc || lc.hand) return;
-        const rc = L.components.raycaster, g = window.rkGrabNear?.(L.object3D.getWorldPosition(this.v[7]), 0.06) || window.rkRayGrab?.(rc?.raycaster?.ray, rc?.intersections?.[0]?.distance ?? Infinity); if (!g) return; window.__rkUiAt = performance.now(); g.components['rk-grab'].take(L.object3D, h.side); h.lHeld = g;
+        const rc = L.components.raycaster, g = window.rkGrabNear?.(L.object3D.getWorldPosition(this.v[7]), 0.09) || window.rkRayGrab?.(rc?.raycaster?.ray, rc?.intersections?.[0]?.distance ?? Infinity); if (!g) return; window.__rkUiAt = performance.now(); g.components['rk-grab'].take(L.object3D, h.side); h.lHeld = g;
         { const bs = new THREE.Box3().setFromObject(g.object3D).getBoundingSphere(new THREE.Sphere()); window.rkSnapHeld(g, L.object3D, L.object3D.localToWorld(new THREE.Vector3(0, -0.01, -(Math.min(bs.radius, 0.12) * 0.7 + 0.03)))); } };
       const up = () => { const g = h.lHeld; if (!g) return; h.lHeld = null; window.__rkUiAt = performance.now(); g.components['rk-grab']?.drop(); };
       L.addEventListener('gripdown', down); L.addEventListener('triggerdown', down); L.addEventListener('gripup', up); L.addEventListener('triggerup', up); },
@@ -8778,7 +8778,7 @@ async function startDevice(){
       try { RKX.init() } catch {}
       await loadAframe(); if(campus!==state) return;
       registerHebrewText(); registerXR(); registerWorldMove(); registerGfx(); registerGlb();
-      el.innerHTML=`<a-scene embedded loading-screen="enabled:false" xr-mode-ui="enabled:false" device-orientation-permission-ui="enabled:false" webxr="optionalFeatures: hand-tracking, local-floor" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic" rk-xr>
+      el.innerHTML=`<a-scene embedded loading-screen="enabled:false" xr-mode-ui="enabled:false" device-orientation-permission-ui="enabled:false" webxr="optionalFeatures: hand-tracking, local-floor, bounded-floor" cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic" rk-xr>
       <a-entity id="campusSet"></a-entity>
       <a-plane class="rk-floor" rotation="-90 0 0" width="19" height="19" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
       <a-ring id="rkReticle" rotation="-90 0 0" radius-inner=".18" radius-outer=".26" visible="false"></a-ring>
@@ -9405,10 +9405,11 @@ async function startDevice(){
           try{RKX.fx('select')}catch{}menu();try{RKX.speak({seat:'מצב ישיבה',stand:'מצב עמידה',room:'מצב הליכה בחדר'}[m])}catch{}},'#224064');
         sign('יציאה',-2.9,3.72,1.1,.37,goHome,'#872e50');
         // 18.12 (בקשת ברוך): "מצב משחק" מציג או מסתיר את כל פינת המשחקים (שני השולחנות העגולים, שולחן ההשחלה והסל). בהתחלה מוסתרת
-        {const pcOn=()=>{try{return localStorage.getItem('rk_playcorner')==='1'}catch{return false}};
+        {// 18.12 (ברוך: "בהתחלה מופיע הסתרת המשחקים במקום מצב משחק"): בכל כניסה הפינה סגורה והכפתור "מצב משחק"; לא נשמר בין כניסות
+const pcOn=()=>!!window.__rkPC;
           const pcApply=()=>document.querySelectorAll('.rk-playcorner').forEach(n=>{n.object3D.visible=pcOn();n.querySelectorAll('[rk-grab],.clickable').forEach(c=>{if(pcOn())c.classList.add('clickable');})});
           pcApply();
-          sign(pcOn()?'🎮 הסתרת המשחקים':'🎮 מצב משחק',2.9,2.16,1.1,.37,()=>{try{localStorage.setItem('rk_playcorner',pcOn()?'0':'1')}catch{}pcApply();try{RKX.fx('select')}catch{}try{RKX.speak(pcOn()?'פינת המשחקים פתוחה':'פינת המשחקים מוסתרת')}catch{}menu()},'#0f766e');
+          sign(pcOn()?'🎮 הסתרת המשחקים':'🎮 מצב משחק',2.9,2.16,1.1,.37,()=>{window.__rkPC=!pcOn();pcApply();try{RKX.fx('select')}catch{}try{RKX.speak(pcOn()?'פינת המשחקים פתוחה':'פינת המשחקים מוסתרת')}catch{}menu()},'#0f766e');
           if(!state.pcWarm){state.pcWarm=1;setTimeout(()=>{try{RKX.prewarm(['מצב ישיבה','מצב עמידה','מצב הליכה בחדר','אתם במרכז החדר','פינת המשחקים פתוחה','פינת המשחקים מוסתרת','סל! כל הכבוד'])}catch{}},1500)}}
         // מדריך מאויר לידיים (17.12, בקשת ברוך): לוח בצד ימין שלא מסתיר את הכרטיסים, עם יד מונפשת לכל שלב ו"הבא"/"הקודם" למורה.
         // נסגר ב-✖ (נשמר במשקפת) ונפתח שוב ב"📖 מדריך ידיים", בתפריט או בתפריט כף היד. בבדיקת הגבולות הוא נפתח בשלב הגבולות
