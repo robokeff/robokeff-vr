@@ -4,6 +4,7 @@ import {readFileSync, existsSync} from 'node:fs';
 const html = readFileSync(new URL('../index.html', import.meta.url), 'utf8');
 const wf = readFileSync(new URL('../.github/workflows/bump-version.yml', import.meta.url), 'utf8');
 const checks = [
+  ['בחירת כיתה לקול בכניסה ללובי (robokeff-voice-age), עם החלפה ב-☰', html.includes("localStorage.getItem('robokeff-voice-age')") && html.includes("sign('באיזו כיתה אתם?|כדי שהקול יתאים לכם'") && html.includes("()=>{state.agePick=1}") && html.includes('voice=this.vv(),style=this.ss()')],
   ['מספר גרסה פשוט (APP_NUM/VER_TXT)', /const APP_NUM = \d+; const VER_TXT =/.test(html)],
   ['הבוט מעלה את APP_NUM וכותב n ל-version.json', /APP_NUM/.test(wf) && /"n":%s/.test(wf)],
   ['שלט הלובי מציג גרסה פשוטה', html.includes("sign(RK_BRAND+'  ·  גרסה '+VER_TXT")],

@@ -3195,6 +3195,15 @@ const FEMALE_VOICES = new Set(['Kore', 'Leda', 'Aoede']);
 const voiceHello = v => FEMALE_VOICES.has(v) ? 'שלום! אני הקריינית שתלווה אתכם בעולם הזה.' : 'שלום! אני הקריין שילווה אתכם בעולם הזה.';
 const RKX = {
   ctx: null, master: null, amb: null, timers: [], on: true, music: true, voice: 'Kore', watch: null, el: null, mus: null, vo: null, sayId: 0,
+  // 18.12 (ברוך: "בתחילת כל המשחק הוא שואל לאיזה כיתה א' עד ג'... התאמה קולית"): הכיתה שהילד בחר ('kids' גן–ג׳, 'teen' ד׳ ומעלה).
+  // נשמרת במפתח המשותף robokeff-voice-age (אותו מפתח של מעבדות הטאבלט באותה כתובת). הבחירה קובעת את הקול לפני סגנון העולם
+  age: (() => { try { const a = localStorage.getItem('robokeff-voice-age'); return a === 'kids' || a === 'teen' ? a : null; } catch { return null; } })(),
+  setAge(a){ this.age = a === 'kids' || a === 'teen' ? a : null; try { if (this.age) localStorage.setItem('robokeff-voice-age', this.age); } catch {}
+    this.warmId++; try { window.dispatchEvent(new Event('rk-voice')); } catch {} },
+  // הקול בפועל: ד׳ ומעלה עם הקריינית הרגילה (Kore) עובר לקריין הבוגר (Charon), וגן–ג׳ עם Charon עובר ל-Kore. קול אחר שנבחר ב-🗣 נשאר
+  vv(){ const v = this.voice; if (v === 'off' || v === 'browser') return v; if (this.age === 'teen' && v === 'Kore') return 'Charon'; if (this.age === 'kids' && v === 'Charon') return 'Kore'; return v; },
+  // סגנון בפועל: ד׳ ומעלה טון בוגר ('teen'), גן–ג׳ קול רגיל, ובלי בחירה לפי העולם
+  ss(){ return this.age === 'teen' ? 'teen' : this.age === 'kids' ? '' : (this.style || ''); },
   prefs(){ try { const p = JSON.parse(localStorage.getItem(LS_SND) || '{}'); this.on = p.on !== false; this.music = p.m18 === true; // 18.12: מוזיקת רקע כבויה כברירת מחדל, נדלקת רק כשהמשתמש לוחץ 🎵
     this.voice = typeof p.voice === 'string' ? p.voice : (p.voice === false ? 'off' : 'Kore');
     // 18.12 (ברוך: "ההקראה הייתה כבויה בהתחלה, צריכה להיות דולקת"): כל פתיחה מתחילה עם הקראה. אפשר לכבות בכל רגע, עד הטעינה הבאה
@@ -3389,7 +3398,7 @@ const RKX = {
     for (const v of this.lvBuf) { const d = (v - 128) / 128; s += d * d; } return Math.min(1, Math.sqrt(s / this.lvBuf.length) * 4.5); },
   shutUp(){ this.sayId++; try { speechSynthesis?.cancel(); } catch {} if (this.vo) { try { this.vo.stop(); } catch {} this.vo = null; } this.fadeMusic(400); },
   // at (לא חובה): נקודה בעולם, והקול יישמע ממנה (קול מרחבי במשקפת)
-  speak(text, at, {cloudOnly=false,voice=this.voice,style=this.style}={}){
+  speak(text, at, {cloudOnly=false,voice=this.vv(),style=this.ss()}={}){
     if (this.voice === 'off' || !this.on) return Promise.resolve();
     const t = this.norm(text); if (!t) return Promise.resolve();
     this.shutUp(); const id = this.sayId;
@@ -3414,8 +3423,8 @@ const RKX = {
   },
   // מכין מראש את כל משפטי העולם (בזה אחר זה), כדי שכל לחיצה תושמע מיד
   async prewarm(texts){
-    if (!this.canTts()) return; const voice = this.voice, run = ++this.warmId;
-    for (const t of texts) { if (run !== this.warmId || voice !== this.voice) return; try { await this.ttsBuffer(t, voice); } catch (e) { if (/no_key|503|quota/.test(String(e?.message))) return; } }
+    if (!this.canTts()) return; const voice = this.vv(), style = this.ss(), run = ++this.warmId;
+    for (const t of texts) { if (run !== this.warmId || voice !== this.vv()) return; try { await this.ttsBuffer(t, voice, style); } catch (e) { if (/no_key|503|quota/.test(String(e?.message))) return; } }
   },
   warmId: 0,
   stop(){ this.style = ''; this.warmId++; this.stopAmb(); this.stopMusic(); this.shutUp(); clearInterval(this.watch); this.watch = null; this.el = null; },
@@ -9654,6 +9663,8 @@ async function startDevice(){
               // 18.12 (ברוך: "למה הרדיו לא עובד מרחוק?"): רדיו גם בתפריט ☰, ובדיקת צליל משמאל ומימין
               [window.__rkRadioOn?'⏹ עצירת הרדיו':'📻 רדיו',()=>{window.__rkRadioOn?window.rkRadioStop?.():window.rkRadioToggle?.(document.querySelector('[rk-radio]'))}],
               ['🔊 בדיקת צליל',()=>RKX.test()],
+              // 18.12: החלפת הכיתה של הקול (גן–ג׳ קול ילדי, ד׳ ומעלה קול בוגר). פותח שוב את חלון הבחירה
+              [RKX.age==='teen'?'🧑 קול: ד׳ ומעלה':RKX.age==='kids'?'🧒 קול: גן–ג׳':'🧒 בחירת כיתה לקול',()=>{state.agePick=1}],
               // 17.12 (ברוך: "הגבולות לא נפתחים"): נעילת האפליקציות חוסמת את הגדרות Meta. הכפתור פותח את מסך הגבולות ומאשר את ההגדרות ל-10 דקות
               ['🧭 גבולות המשקפת',()=>headsetSettings('boundary')],
           [rkGravityOn()?'🪐 כוח משיכה: פועל':'🪐 כוח משיכה: כבוי',()=>{rkSetGravity(!rkGravityOn());try{RKX.speak(rkGravityOn()?'כוח המשיכה פועל':'כוח המשיכה כבוי. החפצים מרחפים')}catch{}}],
@@ -9669,6 +9680,22 @@ async function startDevice(){
             acts.forEach(([t,fn],i)=>sign(t,cells.at[i].x,cells.at[i].y,MG.bw,MG.bh,()=>{pick(fn)();if(campus===state&&!P.current&&!opening&&mode!=='keys')menu()},t.startsWith('⏏')?'#872e50':'#0c4953',-2.98));
             window.rkFrameCheck('☰ תפריט לובי',cells);
           }
+        }
+        // 18.12 (ברוך: "בתחילת כל המשחק הוא בעצם שואל לאיזה כיתה א' עד ג' או זה התאמה קולית"): בכניסה ללובי, כל עוד לא נבחרה כיתה במכשיר,
+        // עולה חלון "באיזו כיתה אתם?". הבחירה נשמרת ומשנה את קול הקריין בכל העולמות; "אחר כך" סוגר עד הכניסה הבאה. אפשר לשנות בתפריט ☰
+        if(mode!=='room'&&mode!=='keys'&&!state.menuOpen&&((!RKX.age&&!state.ageLater)||state.agePick)){
+          const AG={cols:1,dx:0,dy:.5,bw:2.3,bh:.42,top:2.78,pad:.12,head:.62};
+          const ages=[['🧒 גן עד כיתה ג׳','kids'],['🧑 כיתה ד׳ ומעלה','teen'],['אחר כך','']];
+          const g=window.rkMenuGrid(ages.length,AG);
+          const shade=document.createElement('a-plane');
+          shade.setAttribute('material','shader:flat;color:#081a2e;opacity:.94;transparent:true');
+          shade.setAttribute('rk-ontop','49');shade.classList.add('clickable');gallery.append(shade);
+          shade.setAttribute('width',g.frame.w);shade.setAttribute('height',g.frame.h);shade.setAttribute('position',`0 ${g.frame.y.toFixed(3)} -3.02`);
+          sign('באיזו כיתה אתם?|כדי שהקול יתאים לכם',0,g.head.y,g.head.w/.86,AG.head*.8/.86,null,'#0a2c46',-3);
+          ages.forEach(([t,a],i)=>sign(t,g.at[i].x,g.at[i].y,AG.bw,AG.bh,()=>{state.agePick=0;try{RKX.fx('select')}catch{}
+            if(a){RKX.setAge(a);try{RKX.speak(a==='teen'?'מעולה. מעכשיו ההסברים בקול בוגר':'מעולה. מעכשיו ההסברים בקול של ילדים')}catch{}}else state.ageLater=1;
+            if(campus===state&&!P.current&&!opening&&mode!=='keys')menu()},a?'#0c4953':'#264978',-2.98));
+          window.rkFrameCheck('בחירת כיתה בלובי',g);
         }
         // Side rails remain visible without covering the cards or paging controls.
         if(history.length||page)sign('חזרה',2.9,3.72,1.1,.37,back,'#264978');
