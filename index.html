@@ -577,6 +577,45 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
+// 18.12 (ברוך: "לפעמים נעלם לי הכל ואני מקבל מסך ריק לגמרי", "יומן קריסות מהטאבלט, שאוטומטית יגיע למערכת"):
+// שומרי קריסה לכל עולם ולובי, בכל מכשיר. כל אחד נרשם ביומן התקלות (vr_error_log) ומציג הודעה ברורה במקום מסך ריק:
+// WebGL שאבד (המכשיר שחרר זיכרון גרפי) עם החזרה אוטומטית או טעינה מחדש, רינדור שנעצר, מכשיר בלי WebGL, ודגם או תמונה שלא נטענו
+function rkCrashBox(title, why, auto){
+  let o = document.getElementById('rkCrash'); if (o) return o;
+  o = document.createElement('div'); o.id = 'rkCrash'; o.className = 'pover'; o.style.zIndex = 10000;
+  o.innerHTML = `<div class="pbox" style="max-width:640px"><div style="font-size:54px">🛠️</div><div style="font-size:26px;font-weight:700;margin:6px 0">${title}</div>
+    <p style="font-size:19px;line-height:1.5">${why}</p><button class="btn primary bigbtn" data-r>🔄 טעינה מחדש</button> <button class="btn bigbtn" data-c>סגירה</button>
+    ${auto ? '<p class="muted" style="font-size:15px">טוען מחדש לבד בעוד כמה שניות…</p>' : ''}</div>`;
+  document.body.append(o); o.querySelector('[data-r]').onclick = () => location.reload(); o.querySelector('[data-c]').onclick = () => o.remove();
+  if (auto) o._t = setTimeout(() => o.isConnected && location.reload(), auto); return o;
+}
+function rkGuards(){
+  if (window.__rkGuards) return; window.__rkGuards = true;
+  const scTitle = () => { try { return (typeof P !== 'undefined' && P?.current?.title) || document.querySelector('#stage a-scene') && document.title || ''; } catch { return ''; } };
+  try { const cv = document.createElement('canvas'); if (!(cv.getContext('webgl2') || cv.getContext('webgl'))) {
+    errLog('gl', 'אין WebGL במכשיר או בדפדפן: עולמות תלת־ממד לא יכולים להיפתח', {});
+    setTimeout(() => rkCrashBox('אי אפשר להציג כאן תלת־ממד', 'הדפדפן או המכשיר הזה לא תומכים בגרפיקה תלת־ממדית (WebGL), ולכן העולם יופיע ריק. נסו בדפדפן Chrome מעודכן או במכשיר אחר. התקלה נרשמה ביומן.'), 300); } } catch {}
+  document.addEventListener('webglcontextlost', e => { if (!(e.target instanceof HTMLCanvasElement) || !e.target.closest('a-scene')) return; e.preventDefault();
+    errLog('gl', 'התצוגה נעלמה: המכשיר שחרר את הזיכרון הגרפי (WebGL context lost)', {world: scTitle(), mem: navigator.deviceMemory || null, vr: !!document.querySelector('a-scene')?.is?.('vr-mode')});
+    window.__rkLostT = setTimeout(() => rkCrashBox('התצוגה נעלמה לרגע', 'המכשיר שחרר זיכרון גרפי (קורה במכשירים חלשים או כשפתוחות הרבה אפליקציות). מחזירים את העולם.', 4000), 1500); }, true);
+  document.addEventListener('webglcontextrestored', e => { if (!(e.target instanceof HTMLCanvasElement)) return; clearTimeout(window.__rkLostT); const o = document.getElementById('rkCrash'); if (o) { clearTimeout(o._t); o.remove(); }
+    errLog('gl', 'התצוגה חזרה לבד אחרי שנעלמה (WebGL restored)', {world: scTitle()}); }, true);
+  document.addEventListener('model-error', e => errLog('content', 'דגם תלת־ממד לא נטען', {src: String(e.detail?.src || e.target?.getAttribute?.('gltf-model') || '').slice(0, 300), world: scTitle()}), true);
+  document.addEventListener('rk-img-error', e => errLog('content', 'תמונה בעולם לא נטענה', {src: String(e.target?.getAttribute?.('rk-img')?.src || e.target?.getAttribute?.('src') || '').slice(0, 300), world: scTitle()}), true);
+  // רינדור שנעצר: הסצנה רצה, הדף גלוי, והשעון של הסצנה לא זז 8 שניות = מסך קפוא או ריק
+  let lastT = -1, same = 0, told = false;
+  setInterval(() => { const sc = document.querySelector('a-scene'); if (!sc?.hasLoaded || !sc.isPlaying || document.hidden || !sc.renderer) { same = 0; lastT = -1; return; }
+    const cv = sc.canvas; if (cv && (!cv.width || !cv.height) && !told) { told = true; errLog('gl', 'התצוגה בגודל אפס (מסך ריק)', {world: scTitle(), w: innerWidth, h: innerHeight}); }
+    if (sc.time === lastT) { if (++same >= 4 && !told) { told = true; errLog('gl', 'הרינדור נעצר: מסך קפוא או ריק', {world: scTitle(), vr: !!sc.is('vr-mode'), lost: !!sc.renderer.getContext()?.isContextLost?.()});
+      if (!sc.is('vr-mode')) rkCrashBox('העולם נתקע', 'התצוגה הפסיקה להתעדכן. לחיצה על "טעינה מחדש" פותחת את העולם שוב. התקלה נרשמה ביומן ונטפל בה.'); } }
+    else { same = 0; lastT = sc.time; } }, 2000);
+}
+// טאבלט אנדרואיד (גם בתוך אפליקציית TabletKeff) מקבל את חוויית הטלפון: מסתכלים מסביב גם בתנועה של המכשיר ולא רק בגרירה.
+// A-Frame מזהה "טלפון" רק לפי המילה Mobile בדפדפן, ובטאבלטים היא חסרה (ברוך 18.12: "ככה זה ייפתח גם בטאבלטים")
+function rkTabletAsPhone(){
+  try { const D = AFRAME.utils.device, ua = navigator.userAgent;
+    if (!D.isMobile() && /Android/i.test(ua) && navigator.maxTouchPoints > 0 && !/Quest|OculusBrowser|Pico/i.test(ua)) { D.isMobile = () => true; window.__rkTablet = true; } } catch {}
+}
 // 18.12 (ברוך: "הם יוצאים החוצה"): רשת כפתורים בתוך מסגרת. המסגרת נבנית מהכפתורים, ובדיקה בזמן ריצה רושמת ליומן אם משהו חורג.
 // כל תפריט עם מסגרת (☰ בלובי ובעולמות, לוחות) משתמש ב-rkMenuGrid ו-rkFrameCheck. ראו docs/VR_WORLD_STANDARD.md, "תפריט בתוך מסגרת"
 window.rkMenuGrid = (n, o) => {
@@ -887,6 +926,7 @@ function makeDemoApi(){
     async deleteAlert(id){ S().alerts = (S().alerts || []).filter(x => x.id !== id); db.save(); },
     async usage(){ return {db_mb: 16, db_limit: 8192, storage_mb: 258, storage_limit: 102400, tts_mb: 180}; },
     async clearErrors(){ S().errors = []; db.save(); },
+    async deleteErrors(ids){ const k = new Set(ids); S().errors = (S().errors || []).filter(r => !k.has(r.id)); db.save(); },
     async saveContent(c){
       if (!isSuper()) { if (!c.school_id || c.school_id !== me().school_id) throw new Error('מנהל בית ספר יכול לערוך רק תכנים של בית הספר שלו'); }
       let id = c.id;
@@ -1132,6 +1172,7 @@ async function makeSupabaseApi(){
     deleteAlert: id => q(sb.from('vr_alerts').delete().eq('id', id)),
     usage: () => q(sb.rpc('vr_usage_check')),
     async clearErrors(){ return q(sb.from('vr_error_log').delete().gt('id', 0)); },
+    async deleteErrors(ids){ for (let i = 0; i < ids.length; i += 200) await q(sb.from('vr_error_log').delete().in('id', ids.slice(i, i + 200))); },
     async tts(text, voice, style){ const {data, error} = await sb.functions.invoke('vr-tts', {body: style ? {text, voice, style} : {text, voice}}); if (error || !data?.url) throw new Error(data?.error || error?.message || 'tts'); return data.url; }
   };
 }
@@ -1144,7 +1185,7 @@ function loadAframe(){
   if (window.AFRAME) return Promise.resolve();
   if (!aframePromise) aframePromise = new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/aframe@1.6.0/dist/aframe-v1.6.0.min.js';
-    s.onload = res; s.onerror = () => rej(new Error('טעינת מנוע ה-VR נכשלה')); document.head.append(s);
+    s.onload = () => { rkTabletAsPhone(); rkGuards(); res(); }; s.onerror = () => { errLog('gl', 'טעינת מנוע ה-VR (A-Frame) נכשלה', {}); rej(new Error('טעינת מנוע ה-VR נכשלה')); }; document.head.append(s);
   });
   return aframePromise;
 }
@@ -7455,21 +7496,39 @@ async function renderErrors(m){
   if (!isSuper()) { m.innerHTML = ''; return; }
   m.innerHTML = '<div class="empty">טוען…</div>';
   let rows = []; try { rows = await api.errors(); } catch (e) { m.innerHTML = `<div class="empty">לא ניתן לטעון: ${esc(e.message)}</div>`; return; }
-  const KIND = {ai: '✨ AI', tts: '🗣 קריינות', js: '💥 קוד', promise: '💥 קוד', content: '📦 תוכן', api: '🌐 שרת'};
+  // 18.12 (ברוך: "יומן קריסות מהטאבלט, שאוטומטית יגיע למערכת ונטפל בזה"): תקלות זהות מקובצות לשורה אחת עם מונה,
+  // לכל שורה סוג מכשיר (משקפת, טאבלט, טלפון, מחשב) ועולם, סינון לפי סוג ומכשיר, ו"✓ טופל" שמוחק את כל המופעים של התקלה
+  const KIND = {ai: '✨ AI', tts: '🗣 קריינות', js: '💥 קוד', promise: '💥 קוד', content: '📦 תוכן', api: '🌐 שרת', gl: '🖥 מסך ריק / קריסה', vr: '🥽 VR'};
   const SRC = {admin: 'לוח ניהול', player: 'משקפת', 'vr-world-ai': 'שרת: יצירת עולמות', 'vr-tts': 'שרת: קריינות'};
-  const f = st.errKind || '', list = rows.filter(r => !f || (KIND[r.kind] || r.kind) === f);
+  const devOf = ua => !ua ? '🖧 שרת' : /Quest|OculusBrowser|Pico/i.test(ua) ? '🥽 משקפת' : /Android/i.test(ua) && !/Mobile/i.test(ua) ? '📲 טאבלט' : /iPad/i.test(ua) ? '📲 טאבלט' : /Mobile|iPhone|Android/i.test(ua) ? '📱 טלפון' : '💻 מחשב';
+  const inApp = ua => /; wv\)/.test(ua || '') ? ' (בתוך אפליקציה)' : '';
+  const worldOf = r => { let d = {}; try { d = JSON.parse(r.detail || '{}') || {}; } catch {} const w = d.world || d.title || ''; if (w) return w;
+    try { const v = new URL(r.url).searchParams.get('view'); const c = v && (st.data?.content || []).find(x => x.id === v); return c ? c.title : v ? 'עולם ' + v.slice(0, 8) : ''; } catch { return ''; } };
+  const fk = st.errKind || '', fd = st.errDev || '';
+  const list = rows.filter(r => (!fk || (KIND[r.kind] || r.kind) === fk) && (!fd || devOf(r.ua) === fd));
+  const groups = new Map(); for (const r of list) { const k = (r.kind || '') + '|' + (r.message || '').slice(0, 200); let g = groups.get(k);
+    if (!g) groups.set(k, g = {r, ids: [], devs: new Set(), worlds: new Set(), first: r.created_at}); g.ids.push(r.id); g.devs.add(devOf(r.ua) + inApp(r.ua)); const w = worldOf(r); if (w) g.worlds.add(w); g.first = r.created_at; }
   const day = Date.now() - 864e5, last24 = rows.filter(r => new Date(r.created_at) > day).length;
-  m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">כל תקלה במערכת, במשקפות ובשרת נרשמת כאן אוטומטית. ${rows.length} רשומות, ${last24} ב-24 השעות האחרונות.</span>
-      <select id="ekind" style="width:auto"><option value="">כל הסוגים</option>${[...new Set(Object.values(KIND))].map(k => `<option ${k === f ? 'selected' : ''}>${k}</option>`).join('')}</select>
-      <button class="btn" id="erefresh">↻ רענון</button><button class="btn danger" id="eclear">ניקוי היומן</button></div>
-    ${list.length ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>מתי</th><th>סוג</th><th>מקור</th><th>הודעה</th><th>פרטים</th></tr></thead><tbody>
-      ${list.map(r => `<tr><td style="white-space:nowrap">${new Date(r.created_at).toLocaleString('he-IL', {dateStyle: 'short', timeStyle: 'medium'})}</td>
-        <td>${esc(KIND[r.kind] || r.kind || '')}</td><td>${esc(SRC[r.source] || r.source || '')}</td><td style="min-width:240px">${esc(r.message)}</td>
-        <td>${r.detail || r.url ? `<details><summary class="muted">הצג</summary><pre dir="ltr" style="white-space:pre-wrap;max-width:520px;font-size:11px">${esc(r.detail || '')}${r.version ? '\nversion: ' + esc(r.version) : ''}${r.url ? '\n' + esc(r.url) : ''}${r.ua ? '\n' + esc(r.ua) : ''}</pre></details>` : ''}</td></tr>`).join('')}
-    </tbody></table></div>` : '<div class="empty">אין שגיאות רשומות 🎉</div>'}`;
+  const t = d => new Date(d).toLocaleString('he-IL', {dateStyle: 'short', timeStyle: 'short'});
+  m.innerHTML = `<div class="bar"><span class="muted" style="flex:1">כל תקלה במערכת, במשקפות, בטאבלטים ובטלפונים נרשמת כאן לבד, כולל מסך ריק, תצוגה שנעלמה ודגם שלא נטען. ${rows.length} רשומות, ${last24} ב-24 השעות האחרונות, ${groups.size} תקלות שונות.</span>
+      <select id="ekind" style="width:auto"><option value="">כל הסוגים</option>${[...new Set(Object.values(KIND))].map(k => `<option ${k === fk ? 'selected' : ''}>${k}</option>`).join('')}</select>
+      <select id="edev" style="width:auto"><option value="">כל המכשירים</option>${['🥽 משקפת', '📲 טאבלט', '📱 טלפון', '💻 מחשב', '🖧 שרת'].map(k => `<option ${k === fd ? 'selected' : ''}>${k}</option>`).join('')}</select>
+      <button class="btn" id="erefresh">↻ רענון</button><button class="btn danger" id="eclear">ניקוי כל היומן</button></div>
+    ${groups.size ? `<div class="card" style="padding:0;overflow:auto"><table class="tbl"><thead><tr><th>אחרונה</th><th>כמה</th><th>סוג</th><th>מכשיר</th><th>עולם</th><th>הודעה</th><th>פרטים</th><th></th></tr></thead><tbody>
+      ${[...groups.values()].map((g, i) => { const r = g.r; return `<tr><td style="white-space:nowrap">${t(r.created_at)}${g.ids.length > 1 ? `<div class="muted" style="font-size:12px">מאז ${t(g.first)}</div>` : ''}</td>
+        <td><b>${g.ids.length}</b></td><td>${esc(KIND[r.kind] || r.kind || '')}<div class="muted" style="font-size:12px">${esc(SRC[r.source] || r.source || '')}</div></td>
+        <td style="white-space:nowrap">${[...g.devs].map(esc).join('<br>')}</td><td>${[...g.worlds].slice(0, 3).map(esc).join('<br>')}</td><td style="min-width:220px">${esc(r.message)}</td>
+        <td>${r.detail || r.url ? `<details><summary class="muted">הצג</summary><pre dir="ltr" style="white-space:pre-wrap;max-width:480px;font-size:11px">${esc(r.detail || '')}${r.version ? '\nversion: ' + esc(r.version) : ''}${r.url ? '\n' + esc(r.url) : ''}${r.ua ? '\n' + esc(r.ua) : ''}</pre></details>` : ''}</td>
+        <td style="white-space:nowrap"><button class="btn sm primary" data-ok="${i}" title="מוחק את כל ${g.ids.length} המופעים של התקלה הזו">✓ טופל</button></td></tr>`; }).join('')}
+    </tbody></table></div>` : '<div class="empty">אין תקלות רשומות 🎉</div>'}`;
+  const G = [...groups.values()];
   $('#ekind').onchange = e => { st.errKind = e.target.value; renderErrors(m); };
+  $('#edev').onchange = e => { st.errDev = e.target.value; renderErrors(m); };
   $('#erefresh').onclick = () => renderErrors(m);
-  $('#eclear').onclick = async () => { if (await confirmBox('למחוק את כל הרשומות ביומן השגיאות?')) { await api.clearErrors(); renderErrors(m); } };
+  m.querySelectorAll('[data-ok]').forEach(b => b.onclick = async () => { const g = G[+b.dataset.ok]; if (!g) return;
+    if (!await confirmBox(`לסמן כטופלה ולמחוק ${g.ids.length} מופעים של התקלה "${g.r.message.slice(0, 60)}"? אם היא תחזור, היא תירשם שוב.`)) return;
+    try { b.disabled = true; await api.deleteErrors(g.ids); toast('סומן כטופל'); renderErrors(m); } catch (e) { b.disabled = false; toast('לא הצלחתי למחוק: ' + (e.message || e), true); } });
+  $('#eclear').onclick = async () => { if (!await confirmBox('למחוק את כל הרשומות ביומן התקלות?')) return; try { await api.clearErrors(); renderErrors(m); } catch (e) { toast('לא הצלחתי לנקות: ' + (e.message || e), true); } };
 }
 
 function renderRequests(m){
@@ -7567,7 +7626,7 @@ function renderShell(){
   if (isSuper()) tabs.push(['profiles', '🎒 פרופילים']);
   if (!isTeacher()) tabs.push(['lessons', '🧑‍🏫 שיעורים'], ['perm', '✅ תכנים לבית ספר'], ['reports', '📊 דוחות']);
   const pendingReq = (st.data.requests || []).filter(r => r.status === 'pending').length;
-  if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`], ['errors', '🐞 יומן שגיאות']);
+  if (isSuper()) tabs.push(['schools', '🏫 בתי ספר'], ['users', '👤 משתמשים'], ['requests', `📥 בקשות הצטרפות${pendingReq ? ` <span class="chip brand">${pendingReq}</span>` : ''}`], ['errors', '🐞 יומן תקלות']);
   const openAlerts = (st.data.alerts || []).filter(a => !a.resolved_at && !isAlertNote(a));
   if (isSuper()) tabs.push(['alerts', `🔔 התראות ותשלומים${openAlerts.length ? ` <span class="chip" style="background:#ef4444;color:#fff">${openAlerts.length}</span>` : ''}`]);
   // a tab the user may not see (for example after a role change) goes back to the live control; checked after every tab is listed

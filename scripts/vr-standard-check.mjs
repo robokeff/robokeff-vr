@@ -37,6 +37,7 @@ const checks = [
   ['לוגו VRKeff כתמונת PNG (לא SVG בתוך הסצנה)', !/<a-image src="assets\/logo\.svg"/.test(html) && /icon-512\.png/.test(html)],
   ['פסנתר גדול קרוב (2 אוקטבות)', html.includes('rk-piano="oct:2"')],
   ['טאבלט וטלפון בלי VR: העולם פתוח במסך עם פס עזרה קטן, בלי חלון "אין VR" שמכסה (ברוך 18.12)', html.includes('function flatOrNotice(c)') && !/return noVRNotice\(c\);\n\s+const go =/.test(html) && html.includes('if (!vrOk) return flatOrNotice(c);')],
+  ['יומן קריסות: WebGL שאבד, רינדור שנעצר, דגם שלא נטען, וטאבלט כמו טלפון (ברוך 18.12)', html.includes('function rkGuards()') && html.includes("'webglcontextlost'") && html.includes('הרינדור נעצר') && html.includes("'model-error'") && html.includes('rkTabletAsPhone(); rkGuards();') && html.includes('async deleteErrors(ids)')],
   ['פסנתר: גלריית שירים עם קליד מודגש (ברוך 18.12)', html.includes('mkSongs(w)') && html.includes("try { this.hit(i); } catch {}") && html.includes('base(i){')],
   ['מעמד כדורים ליד המשתמש', (html.match(/rk-grab="home:6;ball:true"/g) || []).length >= 6],
   ['בתקן יש בדיקת מומחה לפני בנייה', readFileSync(new URL('../docs/VR_WORLD_STANDARD.md', import.meta.url), 'utf8').includes('## 0. בדיקת מומחה לפני בנייה')],
