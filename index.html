@@ -542,9 +542,9 @@ window.rkMenuGrid = (n, o) => {
 };
 window.rkFrameCheck = (name, g) => { const f = g.frame, top = f.y + f.h / 2, bot = f.y - f.h / 2, bad = g.at.filter(b => Math.abs(b.x) + b.w / 2 > f.w / 2 + 1e-3 || b.y + b.h / 2 > top + 1e-3 || b.y - b.h / 2 < bot - 1e-3);
   if (bad.length) { console.warn('rkFrameCheck', name, bad); try { errLog?.('ui', 'כפתור יוצא מהמסגרת: ' + name, {n: bad.length, v: APP_NUM}); } catch {} } return !bad.length; };
-const APP_VERSION = '20261218002736'; // מתעדכן אוטומטית בכל העלאה לאתר
+const APP_VERSION = '20261218003340'; // מתעדכן אוטומטית בכל העלאה לאתר
 // 18.12 (ברוך: "אל תסבך אותי, שים לי מספרים פשוטים"): מספר גרסה פשוט שעולה ב-0.01 בכל עדכון (הבוט מעלה אותו)
-const APP_NUM = 138; const VER_TXT = (APP_NUM / 100).toFixed(2);
+const APP_NUM = 139; const VER_TXT = (APP_NUM / 100).toFixed(2);
 const ONLINE_MS = 12000;      // מכשיר נחשב מחובר אם דיווח ב-12 השניות האחרונות
 const SYNC_MS = 3000;         // תדירות דופק מהמשקפת
 
