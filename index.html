@@ -8755,6 +8755,15 @@ function userForm(u, preset){
    ===================================================================== */
 const GUARD_HELP = `<p class="muted" style="font-size:14px;line-height:1.6">במשקפות עם התוכנה של רובוכיף (גרסה 1.13 ומעלה): רק התכנים והאפליקציות שאישרת לבית הספר יכולים לרוץ. כל אפליקציה אחרת נסגרת תוך 2-3 שניות, התלמיד חוזר ל-VRKeff, והניסיון מופיע בבקרה החיה. קוד המנהל במשקפת משחרר את הנעילה ל-30 דקות.</p>`;
 async function startDevice(){
+  // 18.12 (ברוך: "עברתי אינטרנט, אז הוא ביקש ממני צימוד מחדש"): במעבר בין רשתות קובץ ההגדרות (config.js) לפעמים לא נטען,
+  // הדף עבר למצב הדגמה, מצב ההדגמה לא הכיר את המשקפת ומחק את הצימוד. משקפת מצומדת לא עוברת למצב הדגמה: מחכים לרשת ומנסים שוב
+  if (DEMO && !previewMode && !AUTO_PAIR && LS.get('rk_dev_token')) {
+    let n = 0; const app = $('#app');
+    const wait = () => { n++; app.innerHTML = `<div class="pl" style="overflow:auto"><div class="pair"><div style="font-size:54px">📡</div>
+      <p style="font-size:24px">מתחברים לשרת אחרי החלפת רשת…</p><p class="muted">המשקפת נשארת מצומדת. בודקים שה-Wi-Fi מחובר${n > 1 ? ` (ניסיון ${n})` : ''}</p>
+      <button class="btn primary bigbtn" id="rt">נסו שוב עכשיו</button></div></div>`; $('#rt').onclick = () => location.reload(); };
+    wait(); setInterval(() => { if (navigator.onLine !== false) location.reload(); else wait(); }, 8000); return;
+  }
   api = previewMode ? {
     // Public preview needs narration only, without a school login or device session.
     async tts(text,voice,style){
@@ -10191,7 +10200,8 @@ const pcOn=()=>!!window.__rkPC;
       if (reload) return location.reload();
       if(campus && isLocked())goHome(); else if(campus && !P.current && contentChanged)campus.refresh?.(); else       if (!P.current && (contentChanged || wasLocked !== isLocked())) goHome(); else header();
     } catch (e) {
-      if (/unpaired/.test(e.message)) { TS.del('rk_dev_token'); P.token = null; pairScreen(); }
+      // רק השרת האמיתי מנתק צימוד (כשהמנהל מחק את המשקפת או לחץ "צימוד מחדש"). שגיאת רשת או מצב הדגמה לא מוחקים את הצימוד
+      if (/unpaired/.test(e.message) && !api.demo) { TS.del('rk_dev_token'); P.token = null; pairScreen(); }
       else { P.online = false; header(); }
     } finally { busy = false; }
   }

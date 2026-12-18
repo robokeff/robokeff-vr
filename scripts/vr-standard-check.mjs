@@ -102,6 +102,8 @@ const checks = [
   ['אין עולמות חוזרים: בדיקת האיכות של העורך מזהירה על אותה תבנית וסגנון, תבנית עמוסה, ואותה פעילות באותו מקצוע', html.includes('תבנית "${WLAYOUTS[L].name}" וסגנון זהים לעולם') && html.includes('(cnt[L] || 0) >= min + 3') && html.includes('כבר קיימת בעולם "${same.title}" באותו מקצוע') && Object.keys({arc:1,orbit:1,path:1,islands:1,gallery:1,bubbles:1,hub:1,stage:1,market:1,portals:1,spiral:1,timeline:1,map:1}).every(k => html.includes(`  ${k}:`))],
   ['ספריית הבלוקים: לכל בלוק יש קובץ אייקון, והקובץ מקושר מ-AGENTS.md ומהתקן', (() => { try { const cat = readFileSync(new URL('../docs/VR_BLOCKS_CATALOG.md', import.meta.url), 'utf8'), ids = [...cat.matchAll(/\*\*מזהה:\*\* `([a-z0-9-]+)`/g)].map(m => m[1]), icons = new Set(rkReaddir(new URL('../docs/blocks-icons/', import.meta.url)));
     return ids.length >= 40 && ids.every(i => icons.has(i + '.svg')) && readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8').includes('VR_BLOCKS_CATALOG.md') && readFileSync(new URL('../docs/VR_WORLD_STANDARD.md', import.meta.url), 'utf8').includes('VR_BLOCKS_CATALOG.md'); } catch { return false; } })()],
+  ['צימוד נשאר בהחלפת רשת: config.js במטמון, משקפת מצומדת לא עוברת למצב הדגמה, ורק השרת האמיתי מנתק', (() => { const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
+    return sw.includes("'./config.js'") && !sw.includes("|| url.pathname.endsWith('config.js') ||") && html.includes("if (DEMO && !previewMode && !AUTO_PAIR && LS.get('rk_dev_token'))") && html.includes("/unpaired/.test(e.message) && !api.demo") && !/unpaired\/\.test\(e\.message\)\) \{ TS\.del/.test(html); })()],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }
