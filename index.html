@@ -5368,7 +5368,7 @@ function registerWorldMove(){
     else { window.__rkRadioI = i; const [n, lines] = show[i]; label = '📻 ערוץ ' + (i + 1) + ': ' + n + '|לחיצה נוספת: הערוץ הבא';
       try { RKX.init(); } catch {} // 18.12: רדיו של דיבור בלבד, בלי מוזיקה מתחת
       const voice = RKX.canTts?.('Charon') ? 'Charon' : RKX.voice;
-      (async () => { for (const line of lines) { if (window.__rkRadioRun !== run) return; const p = RKX.speak(line, document.querySelector('[rk-radio]')?.object3D || null, {voice}); // 18.12: הרדיו נשמע מהמקום שלו בחדר const my = RKX.sayId; await p;
+      (async () => { for (const line of lines) { if (window.__rkRadioRun !== run) return; const p = RKX.speak(line, document.querySelector('[rk-radio]')?.object3D || null, {voice}); const my = RKX.sayId; await p; // 18.12: הרדיו נשמע מהמקום שלו בחדר
           if (window.__rkRadioRun !== run || RKX.sayId !== my) return; await new Promise(r => setTimeout(r, 350)); }
         if (window.__rkRadioRun === run) { stop(); window.__rkRadioI = i; } })(); }
     if (!el) return; el.querySelector?.('.rk-radio-tip')?.remove();
