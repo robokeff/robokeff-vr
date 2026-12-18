@@ -145,7 +145,7 @@
   /* ---------- דף נחיתה ---------- */
   .lp{min-height:100vh;background:radial-gradient(1200px 600px at 85% -10%,rgba(255,122,26,.18),transparent 60%),radial-gradient(900px 500px at -10% 30%,rgba(77,163,255,.12),transparent 60%),var(--bg)}
   .lp-nav{display:flex;align-items:center;gap:18px;padding:16px max(5vw,16px);position:sticky;top:0;background:rgba(15,21,38,.85);backdrop-filter:blur(8px);z-index:10;border-bottom:1px solid rgba(43,56,96,.6)}
-  .lp-nav a.l{color:var(--muted);text-decoration:none}.lp-nav a.l:hover{color:var(--text)}
+  .lp-nav a.l{color:var(--muted);text-decoration:none;white-space:nowrap}@media(max-width:1500px){.lp-nav a.l2{display:none}}.lp-nav a.l:hover{color:var(--text)}
   .lp-wrap{max-width:1200px;margin:0 auto;padding:0 max(5vw,16px)}
   .hero{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:48px;align-items:center;padding:64px 0 56px}
   .hero h1{font-size:clamp(32px,4.6vw,52px);line-height:1.08;margin:0 0 18px;text-wrap:balance}
@@ -164,6 +164,25 @@
   .strip{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;padding-bottom:56px}
   .strip div{background:rgba(23,32,56,.7);border:1px solid var(--line);border-radius:16px;padding:16px}
   .strip b{display:block;font-size:17px;margin-bottom:4px}.strip span{color:var(--muted);font-size:14px}
+  /* 18.12 דף נחיתה: סרטון סיור בראש הדף, "מה חדש בלובי", בית ספר, לוגו רובוכיף 2026 */
+  .hero-vid.ctl .cap{display:none}.hero-vid{position:relative;border-radius:22px;overflow:hidden;border:1px solid #4c3a8f;box-shadow:0 30px 80px rgba(76,29,149,.45);background:#050922}
+  .hero-vid video{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#050922}
+  .hero-vid .cap{position:absolute;inset:auto 12px 12px auto;background:rgba(10,8,40,.82);color:#fde047;border:1px solid rgba(253,224,71,.6);border-radius:999px;padding:6px 14px;font-size:14px;font-weight:700;pointer-events:none}
+  .hero-vid .snd{position:absolute;top:12px;left:12px;border:0;border-radius:999px;background:rgba(10,8,40,.82);color:#fff;font:inherit;font-size:14px;padding:8px 14px;cursor:pointer}
+  .hero-rk{display:flex;align-items:center;gap:14px;margin:0 0 16px}.hero-rk img{width:min(210px,44vw);height:auto;display:block}
+  .hero-rk span{font-size:15px;color:var(--muted);line-height:1.4}
+  .nav-rk{height:40px;width:auto;margin-inline-start:4px}
+  .newg{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:16px}
+  .newg figure{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+  .newg img{display:block;width:100%;aspect-ratio:16/9;object-fit:cover;background:#050922}
+  .newg figcaption{padding:14px 16px 16px}.newg b{display:block;font-size:17px;margin-bottom:4px}.newg span{color:#b8c2e0;font-size:14.5px;line-height:1.5}
+  .steps.s4{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .vid2{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px;align-items:center}.vid2 .vid{margin:0;max-width:none}
+  .lp-foot .rk{height:28px;vertical-align:middle;margin-inline-end:6px}
+  .lp.light .newg figure{background:#fff;box-shadow:0 2px 12px rgba(20,26,46,.06)}.lp.light .newg span{color:#4a5577}
+  @media(max-width:1100px){.newg{grid-template-columns:repeat(2,minmax(0,1fr))}.steps.s4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(max-width:860px){.vid2{grid-template-columns:minmax(0,1fr)}.nav-rk{display:none}}
+  @media(max-width:520px){.newg,.steps.s4{grid-template-columns:minmax(0,1fr)}.hero-rk span{display:none}}
   .vid{max-width:960px;margin:0 auto;border-radius:20px;overflow:hidden;border:1px solid var(--line);box-shadow:0 24px 60px rgba(0,0,0,.35);background:#000}.vid video{display:block;width:100%;aspect-ratio:16/9}
   .sec{padding:56px 0;border-top:1px solid rgba(43,56,96,.6)}
   .sec h2{font-size:clamp(26px,3vw,36px);margin:0 0 8px}.sec p.sub{color:var(--muted);margin:0 0 28px;font-size:17px}
@@ -6636,7 +6655,7 @@ function waFloat(){
 }
 
 function lpFoot(){
-  return `<div class="lp-foot">© רובוכיף · VRKeff · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 ·
+  return `<div class="lp-foot"><img class="rk" src="assets/robokeff-logo-2026-web.webp" alt="" loading="lazy" width="34" height="28">© רובוכיף · ${RK_BRAND} · חינוך לרובוטיקה, תכנות וטכנולוגיה מאז 2007 ·
     <a href="#terms">תקנון ופרטיות</a> · <a href="#accessibility">הצהרת נגישות</a> · <a href="https://robokeff.co.il" target="_blank" rel="noopener">robokeff.co.il</a> · <span dir="rtl">גרסה ${VER_TXT}</span></div>`;
 }
 const DOCS = {
@@ -6751,9 +6770,9 @@ function wireTheme(){
   if (b) { b.textContent = lpTheme() === 'light' ? '🌙' : '☀️'; b.onclick = () => toggleSiteTheme(); }
 }
 function lpNav(){
-  return `<nav class="lp-nav"><a href="#" class="brand-logo" aria-label="VRKeff, דף הבית"><img src="assets/icon.svg" alt=""><span>VR<b>KEFF</b></span></a>
-    <a class="l" href="#" data-go="worlds">עולמות AI</a><a class="l" href="#" data-go="headset">חוויית המשקפת</a><a class="l" href="#" data-go="compare">השוואה</a><a class="l" href="#" data-go="features">יכולות</a>
-    <a class="l" href="#" data-go="lessons">מערכי שיעור</a><a class="l" href="#" data-go="how">איך מתחילים</a><a class="l" href="#" data-go="faq">שאלות</a>
+  return `<nav class="lp-nav"><a href="#" class="brand-logo" aria-label="VRKeff, דף הבית"><img src="assets/icon.svg" alt=""><span>VR<b>KEFF</b></span></a><img class="nav-rk" src="assets/robokeff-logo-2026-web.webp" alt="מבית רובוכיף" width="48" height="40">
+    <a class="l" href="#" data-go="new">מה חדש</a><a class="l" href="#" data-go="school">בבית הספר</a><a class="l" href="#" data-go="worlds">עולמות AI</a><a class="l" href="#" data-go="headset">חוויית המשקפת</a><a class="l l2" href="#" data-go="compare">השוואה</a><a class="l l2" href="#" data-go="features">יכולות</a>
+    <a class="l l2" href="#" data-go="lessons">מערכי שיעור</a><a class="l l2" href="#" data-go="how">איך מתחילים</a><a class="l" href="#" data-go="faq">שאלות</a>
     <div style="flex:1"></div>${api.demo ? '<span class="demo-badge">מצב הדגמה</span>' : ''}
     <button class="btn sm" id="pwa-install" hidden>📲 התקנה</button>
     <button class="thm" id="thm" title="מצב בהיר / כהה" aria-label="החלפת מצב בהיר או כהה">${lpTheme() === 'light' ? '🌙' : '☀️'}</button>
@@ -6802,18 +6821,13 @@ function renderLanding(){
     <div class="lp-wrap">
       <section class="hero">
         <div>
-          <img class="hero-logo" src="assets/logo.svg" alt="VRKeff מבית רובוכיף">
-          <span class="chip brand" style="margin-bottom:16px">VRKeff מבית רובוכיף · חינוך טכנולוגי מאז 2007</span>
+          <div class="hero-rk"><img src="assets/robokeff-logo-2026-web.webp" alt="רובוכיף, חדשנות ומצוינות טכנולוגית" width="420" height="349"><span>VR כיף<br>מבית רובוכיף</span></div>
+          <span class="chip brand" style="margin-bottom:16px">${RK_BRAND} · חינוך טכנולוגי מאז 2007</span>
           <h1>עולמות לימוד תלת-ממדיים בעברית, <em>שהמורה יוצר עם AI בדקות</em></h1>
           <p class="lead">לא סרטון 360 שצופים בו: עולם שלם שהילדים הולכים בו, תופסים ביד, שומעים קריין בעברית ופותרים משימות. המורה בוחר נושא, ה-AI בונה את העולם לפי תוכנית הלימודים, וכל הכיתה נכנסת אליו בלחיצה, בשליטה מלאה ממסך אחד.</p>
-          <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="#login">כניסה למנהלים</a>${waShareBtn()}</div>
+          <div class="cta"><a class="btn primary" href="#join">הצטרפות לבית הספר שלי</a><a class="btn" href="${waChatHref()}" target="_blank" rel="noopener">לתיאום הדגמה</a><a class="btn" href="#login">כניסה למנהלים</a></div>
         </div>
-        <div class="mock" aria-hidden="true">
-          <div class="mh"><span class="dot on"></span>כיתה ה׳1 · שיעור גופים הנדסיים</div>
-          <div class="lsn"><b>🧑‍🏫 שלב 2/3</b><span class="pb"><i style="width:66%"></i></span><span class="nx">הבא ▶</span></div>
-          <div class="mg">${tiles.map(([n, t, on, q]) => `<div class="mc" style="${on ? '' : 'opacity:.5'}"><b>${n}</b><div class="np">${on ? '▶ ' : ''}${t}</div><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : '—'}${q ? ` <span class="qz">${q}</span>` : ''}</div>`).join('')}</div>
-          <div class="bar2"><span>▶ שלח תוכן</span><span>🔒 נעל</span><span>⌂ בית</span><span>🔔 זהה</span></div>
-        </div>
+        <div class="hero-vid"><video id="tourVid" poster="assets/vrkeff-tour.jpg" muted loop playsinline preload="none" aria-label="סרטון סיור בלובי של משקפות VR כיף"></video><button class="snd" id="tourFull" type="button">⛶ מסך מלא</button><span class="cap">🎬 סיור אמיתי בלובי של המשקפת</span></div>
       </section>
       <div class="strip">
         <div><b>✨ עולם חדש עם AI</b><span>נושא → עולם שלם בדקות</span></div>
@@ -6822,9 +6836,38 @@ function renderLanding(){
         <div><b>🛡 רק מה שאישרתם</b><span>שליטה מלאה של המורה</span></div>
       </div>
 
+      <section class="sec" id="new">
+        <h2>מה חדש בלובי של המשקפת</h2><p class="sub">כל מה שרואים בסרטון צולם מתוך הלובי עצמו. התלמידים נכנסים, בוחרים עולם, ובזמן ההמתנה לומדים ומשחקים.</p>
+        <div class="newg">${[
+          ['overview', '🌌 לובי אחד לכל העולמות', 'עולמות הלימוד מסודרים סביב התלמיד לפי מקצוע, עם הלוגו של רובוכיף על הרצפה.'],
+          ['menu', '☰ תפריט בעברית', 'בוחרים לפי מקצוע או לפי כיתה, או מחפשים במקלדת עברית בתוך המשקפת.'],
+          ['fact', '💡 הידעת?', 'לוחצים על הדגם של עולם ושומעים עובדה מפתיעה מתוכו, בהקראה בעברית.'],
+          ['piano', '🎹 פסנתר באצבעות', 'פסנתר שמנגנים עליו באצבעות, עם שמות התווים בעברית על כל קליד.'],
+          ['toys', '✋ תופסים וזורקים', 'תופסים חפצים ביד או בשלט, מסובבים, מניחים וזורקים. אפשר למשוך חפץ גם מרחוק.'],
+          ['hoop', '🏀 סל כדורסל עם ניקוד', 'זורקים כדור לסל, שומעים "סל! כל הכבוד", ולוח הניקוד שומר את השיא.'],
+          ['radio', '📻 רדיו מדבר', 'ערוצים של הסברים מוקלטים בעברית, שנשמעים מהמקום של הרדיו בחדר.'],
+          ['update', '🔄 מתעדכן לבד', 'כשיוצאת גרסה חדשה, המשקפת מציגה שלט עדכון בתוך הלובי, בלי לצאת ממנו.']
+        ].map(([k, t, d]) => `<figure><img src="assets/tour/${k}.webp" alt="${t.replace(/^\S+ /, '')}" loading="lazy" width="480" height="270"><figcaption><b>${t}</b><span>${d}</span></figcaption></figure>`).join('')}</div>
+      </section>
+
+      <section class="sec" id="school">
+        <h2>איך זה עובד בבית הספר</h2><p class="sub">שיעור VR מתנהל ממסך אחד של המורה, והמשקפות עושות את השאר.</p>
+        <div class="steps s4">
+          <div><h3>המורה בוחר שיעור</h3><p>במחשב או בטלפון בוחרים עולם או מערך שיעור מוכן, לפי מקצוע וכיתה.</p></div>
+          <div><h3>שולחים לכל המשקפות</h3><p>בלחיצה אחת כל המשקפות בכיתה נפתחות על אותו עולם. אפשר גם לנעול, להחזיר הביתה ולזהות משקפת.</p></div>
+          <div><h3>התלמידים לומדים בתוך העולם</h3><p>הולכים, תופסים ביד, שומעים קריין בעברית ופותרים משימות וחידון.</p></div>
+          <div><h3>המורה רואה מה קורה</h3><p>מי מחובר, מה פתוח בכל משקפת, ותוצאות החידון בכל משקפת.</p></div>
+        </div>
+      </section>
+
       <section class="sec" id="video">
-        <h2>VRKeff בפעולה</h2><p class="sub">40 שניות: איך מורה מנהלת כיתה שלמה במציאות מדומה.</p>
-        <div class="vid"><video src="assets/vrkeff-promo.mp4" poster="assets/vrkeff-promo.jpg" controls playsinline preload="none"></video></div>
+        <h2>המורה מנהל את כל הכיתה</h2><p class="sub">40 שניות: איך מורה מנהלת כיתה שלמה במציאות מדומה.</p>
+        <div class="vid2"><div class="vid"><video src="assets/vrkeff-promo.mp4" poster="assets/vrkeff-promo.jpg" controls playsinline preload="none"></video></div><div class="mock" aria-hidden="true">
+          <div class="mh"><span class="dot on"></span>כיתה ה׳1 · שיעור גופים הנדסיים</div>
+          <div class="lsn"><b>🧑‍🏫 שלב 2/3</b><span class="pb"><i style="width:66%"></i></span><span class="nx">הבא ▶</span></div>
+          <div class="mg">${tiles.map(([n, t, on, q]) => `<div class="mc" style="${on ? '' : 'opacity:.5'}"><b>${n}</b><div class="np">${on ? '▶ ' : ''}${t}</div><span class="dot ${on ? 'on' : ''}"></span>${on ? 'מחוברת' : '—'}${q ? ` <span class="qz">${q}</span>` : ''}</div>`).join('')}</div>
+          <div class="bar2"><span>▶ שלח תוכן</span><span>🔒 נעל</span><span>⌂ בית</span><span>🔔 זהה</span></div>
+        </div></div>
       </section>
 
       <section class="sec" id="worlds">
@@ -6945,14 +6988,24 @@ function renderLanding(){
         <div class="faq">${faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div>
       </section>
 
-      <div class="band"><h2>רוצים את המערכת בבית הספר שלכם?</h2><a class="btn" href="#join" style="text-decoration:none">להגשת בקשה</a>
+      <div class="band"><h2>רוצים הדגמה של ${RK_BRAND} בבית הספר שלכם?</h2><a class="btn" href="#join" style="text-decoration:none">להגשת בקשה</a>
         <a class="btn" href="${waChatHref()}" target="_blank" rel="noopener" style="text-decoration:none;background:#25D366;color:#063b1c">${WA_ICON.replace('#fff', '#063b1c')} דברו איתנו</a>
-        <a class="btn" href="${waShareHref()}" target="_blank" rel="noopener" style="text-decoration:none">שתפו עם חבר/ה לצוות</a></div>
+        <a class="btn" href="${waShareHref()}" target="_blank" rel="noopener" style="text-decoration:none">שתפו עם חבר/ה לצוות</a>
+        <a class="btn" href="tel:+${WA_PHONE}" style="text-decoration:none" dir="ltr">📞 054-9985605</a></div>
       ${lpFoot()}
     </div></div>`;
   document.querySelectorAll('[data-primary]').forEach(b=>b.onclick=()=>{const w=primaryVR()[Number(b.dataset.primary)];const pm=modal({title:w.title,wide:true,body:'<div class="preview pstage"></div>'});renderContent({id:'primary'+b.dataset.primary,type:'world',title:w.title,world:w},$('.preview',pm.el),{admin:true});});
   document.querySelectorAll('[data-go]').forEach(a => a.onclick = e => { e.preventDefault(); document.getElementById(a.dataset.go)?.scrollIntoView({behavior: 'smooth'}); });
-  wireTheme(); wirePwa();
+  wireTourVideo(); wireTheme(); wirePwa();
+}
+// 18.12 סרטון הסיור בראש דף הנחיתה: במחשב מתנגן לבד בלי קול (1080p), בנייד ובחיסכון בנתונים רק תמונה עם לחיצה לניגון (720p)
+function wireTourVideo(){
+  const v = $('#tourVid'); if (!v) return;
+  const big = matchMedia('(min-width:861px)').matches, still = matchMedia('(prefers-reduced-motion: reduce)').matches || navigator.connection?.saveData;
+  v.src = big ? 'assets/vrkeff-tour.mp4' : 'assets/vrkeff-tour-720.mp4';
+  if (big && !still) { v.preload = 'auto'; v.autoplay = true; v.play().catch(() => { v.controls = true; v.parentElement.classList.add('ctl'); }); } else { v.controls = true; v.parentElement.classList.add('ctl'); }
+  v.onerror = () => { v.closest('.hero-vid')?.querySelector('.cap')?.replaceChildren('הסרטון לא נטען. נסו לרענן את הדף'); v.controls = false; };
+  const fs = $('#tourFull'); if (fs) fs.onclick = () => { v.currentTime = 0; v.controls = true; v.parentElement.classList.add('ctl'); v.play().catch(() => {}); (v.requestFullscreen || v.webkitEnterFullscreen || (() => {})).call(v); };
 }
 function renderJoin(){
   document.onkeydown = null;
