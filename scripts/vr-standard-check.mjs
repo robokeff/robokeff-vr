@@ -94,6 +94,9 @@ const checks = [
   ['ספריית עולמות לטאבלטים (lib/): פותחת בתצוגת המורה עם lib=1, טוענת מהמסד ומציגה מצב AR', (() => {
     const f = new URL('../lib/index.html', import.meta.url); if (!existsSync(f)) return false; const lib = readFileSync(f, 'utf8');
     return lib.includes('&lib=1') && lib.includes('school_id=is.null') && html.includes("TV_LIB=PARAMS.get('lib')==='1'") && html.includes('async loadWorld(id)') && html.includes("isSessionSupported('immersive-ar')"); })()],
+  ['מידע על חפץ: במבט ממושך (1.5 שניות, עד 2.2 מ׳) או בהחזקה קרובה ושקטה (עד 45 ס"מ), עם כיבוי ב-☰', html.includes("AFRAME.registerComponent('rk-infoeye'") && html.includes('window.rkInfoFor = function(el)') && html.includes('d < 0.45 && a < 0.35 && sp < 0.35') && html.includes('(held ? 700 : 1500)') && html.includes("localStorage.setItem('rk_info'") && html.includes("sc.querySelector('[rk-infoeye]')")],
+  ['כוכבים מוכרים: מצביעים ביד או בבקר ומקבלים שם ועובדה, גם בעולמות חלל', (html.match(/^\s+\['[^']+', '[^']+\|[^']+', '#[0-9a-f]{6}', -?\d+, \d+, [\d.]+\]/gm) || []).length >= 8 && html.includes('window.rkPointRays = function()') && html.includes('t - this.hovT > 450') && html.includes("w.style === 'space' ? '<a-entity rk-starfield></a-entity>'") && !html.includes('Array.from({length: 140}')],
+  ['רדיו מרחוק: לחיץ בהצבעה וצביטה, וגם ב-☰', html.includes("registerComponent('rk-radio', {init(){ this.el.classList.add('clickable')") && html.includes("window.__rkRadioOn?'⏹ עצירת הרדיו':'📻 רדיו'")],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }

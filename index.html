@@ -4736,7 +4736,8 @@ function registerWorldMove(){
     let n = 0; for (let i = Math.max(0, k - 1); i <= Math.min(vs.length - 1, k + 1); i++) { v.add(vs[i]); n++; } return v.divideScalar(n); };
   AFRAME.registerComponent('rk-grab', {
     schema: {home: {default: 0}, floor: {default: 0}, throw: {default: true}, stay: {default: false}, ring: {default: false}, bat: {default: false}, ball: {default: false}},
-    init(){ window.__rkGrab.add(this.el); this.vel = null; this.hist = []; this.P = new THREE.Vector3(); this.el.classList.add('rk-grabbable'); },
+    init(){ window.__rkGrab.add(this.el); this.vel = null; this.hist = []; this.P = new THREE.Vector3(); this.el.classList.add('rk-grabbable');
+      const sc = this.el.sceneEl; if (sc && !sc.querySelector('[rk-infoeye]')) { const e = document.createElement('a-entity'); e.setAttribute('rk-infoeye', ''); sc.append(e); } },
     remove(){ window.__rkGrab.delete(this.el); },
     // הדגשה כשהיד קרובה: החפץ גדל קצת ומאיר
     hl(on){ if (this.hlOn === on) return; this.hlOn = on; const o = this.el.object3D;
@@ -5417,6 +5418,10 @@ function registerWorldMove(){
       const cv = document.createElement('canvas'); cv.width = cv.height = 128; const x = cv.getContext('2d'), gr = x.createRadialGradient(64, 64, 0, 64, 64, 64);
       gr.addColorStop(0, 'rgba(255,255,255,.9)'); gr.addColorStop(.35, 'rgba(255,255,255,.35)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
       const tex = new THREE.CanvasTexture(cv);
+      // 18.12 (ברוך: "אם אני מצביע על כוכבים, תן לי לקבל מידע עליהם"): כוכבים מוכרים בהירים. מצביעים עליהם ביד או בבקר, הכוכב גדל, ואחרי חצי שנייה מופיע כרטיס ומוקרא
+      this.named = (window.RK_STARS || []).map(([n, f, c, az, elv, sz]) => { const a = az * Math.PI / 180, e = elv * Math.PI / 180, r = R * 0.9;
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, color: c, transparent: true, opacity: 1, depthWrite: false, blending: THREE.AdditiveBlending, fog: false}));
+        sp.position.set(Math.sin(a) * Math.cos(e) * r, Math.sin(e) * r, -Math.cos(a) * Math.cos(e) * r); sp.userData.s0 = sz || 1.7; sp.scale.set(sp.userData.s0, sp.userData.s0, 1); sp.renderOrder = -8; g.add(sp); return {n, f, sp}; });
       [['#7c3aed', 0.6, 14, 30], ['#0ea5e9', 2.3, 10, 26], ['#ec4899', 3.6, 18, 22], ['#22d3ee', 4.8, 6, 28], ['#6366f1', 5.7, 22, 34]].forEach(([c, a, y, sz]) => {
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({map: tex, color: c, transparent: true, opacity: 0.22, depthWrite: false, blending: THREE.AdditiveBlending, fog: false}));
         sp.position.set(Math.sin(a) * R * 0.92, y, -Math.cos(a) * R * 0.92); sp.scale.set(sz, sz * 0.6, 1); sp.renderOrder = -9; g.add(sp); });
@@ -5425,13 +5430,86 @@ function registerWorldMove(){
       this.shoot = new THREE.Line(sg, new THREE.LineBasicMaterial({color: '#ffffff', transparent: true, opacity: 0, depthWrite: false, fog: false})); g.add(this.shoot); this.next = 4000;
       this.el.setObject3D('stars', g); },
     tick(t, dt){ if (!this.g) return; this.g.rotation.y += (dt || 16) * 0.0000025;
+      if (this.named?.length && t - (this.lastP || 0) > 60) { this.lastP = t; try { this.point(t); } catch {} }
       const tw = 0.75 + Math.sin(t * 0.0013) * 0.12; this.m2.opacity = tw;
       const s = this.shoot; if (t > this.next && !this.sh) { const a = Math.random() * Math.PI * 2, y = 12 + Math.random() * 14, R = this.data.r * 0.8;
         this.sh = {t0: t, p: new THREE.Vector3(Math.sin(a) * R, y, -Math.cos(a) * R), d: new THREE.Vector3(Math.cos(a), -0.45, Math.sin(a)).normalize()}; }
       if (this.sh) { const k = (t - this.sh.t0) / 900; if (k > 1) { this.sh = null; s.material.opacity = 0; this.next = t + 5000 + Math.random() * 7000; return; }
         const head = this.sh.p.clone().addScaledVector(this.sh.d, k * 14), tail = head.clone().addScaledVector(this.sh.d, -3.5);
         const a = s.geometry.attributes.position; a.setXYZ(0, head.x, head.y, head.z); a.setXYZ(1, tail.x, tail.y, tail.z); a.needsUpdate = true; s.material.opacity = Math.sin(k * Math.PI) * 0.9; } },
-    remove(){ this.el.removeObject3D('stars'); }});
+    point(t){ const rays = window.rkPointRays(), W = this.W || (this.W = new THREE.Vector3()), D = this.D || (this.D = new THREE.Vector3()); let best = null, bd = 0.055; // בערך 3 מעלות
+      if (rays.length) for (const s of this.named) { s.sp.getWorldPosition(W); for (const r of rays) { D.subVectors(W, r.ray.origin).normalize(); const a = D.angleTo(r.ray.direction); if (a < bd) { bd = a; best = {s, r}; } } }
+      for (const s of this.named) { const k = s.sp.userData.s0 * (best?.s === s ? 2 + Math.sin(t * 0.012) * 0.3 : 1); s.sp.scale.set(k, k, 1); }
+      if ((best?.s || null) !== this.hov) { this.hov = best?.s || null; this.hovT = t; if (this.hov) try { RKX.haptic?.('hover', best.r.side); } catch {} }
+      if (best && t - this.hovT > 450 && this.shown !== best.s) this.show(best, t);
+      if (this.card) { if (best?.s === this.shown) this.seen = t; if (t - this.seen > 1600 || t - this.shownAt > 9000) this.hideCard(); } },
+    show({s, r}, t){ this.hideCard(); const c = this.card = document.createElement('a-entity'), p = r.ray.origin.clone().addScaledVector(r.ray.direction, 2.2); p.y = Math.max(p.y, 1.1);
+      c.setAttribute('position', `${p.x} ${p.y} ${p.z}`); c.setAttribute('rk-face', ''); c.setAttribute('rk-ontop', '62');
+      c.setAttribute('he-text', {value: '*⭐ ' + s.n + '|' + s.f, width: .95, height: .26, size: 56, bg: 'rgba(30,27,75,.95)', color: '#ffffff', border: '#fde047'});
+      this.el.sceneEl.append(c); this.shown = s; this.shownAt = this.seen = t; try { RKX.fx('select'); } catch {}
+      const said = this.said || (this.said = new Map()); if (t > (said.get(s) || 0)) { said.set(s, t + 20000); try { RKX.speak(s.n + '. ' + s.f.replace(/\|/g, ' ')); } catch {} } },
+    hideCard(){ this.card?.remove(); this.card = null; this.shown = null; },
+    remove(){ this.el.removeObject3D('stars'); this.hideCard(); }});
+  // שם, עובדה (| = שורה חדשה), צבע, כיוון במעלות (0 = קדימה), גובה במעלות, גודל
+  window.RK_STARS = [
+    ['סיריוס', 'הכוכב הבהיר ביותר בשמי הלילה|רחוק מאיתנו בערך 8.6 שנות אור', '#e0f2ff', 18, 28, 2.1],
+    ['כוכב הצפון (פולריס)', 'כמעט לא זז בשמיים|ולכן עוזר למצוא את כיוון הצפון', '#fff7d6', 0, 52, 1.8],
+    ['בטלג׳וז', 'ענק אדום בקבוצת אוריון|גדול מהשמש פי כמה מאות', '#ff8a5c', -32, 36, 1.9],
+    ['ריגל', 'כוכב כחול־לבן בהיר בקבוצת אוריון|חם הרבה יותר מהשמש', '#9cc8ff', -46, 22, 1.8],
+    ['וגה', 'אחד הכוכבים הבהירים בקיץ|רחוק מאיתנו בערך 25 שנות אור', '#dbeafe', 62, 46, 1.8],
+    ['ארקטורוס', 'כוכב כתום, הבהיר ביותר|בחצי הצפוני של השמיים', '#ffb070', 96, 30, 1.8],
+    ['אנטארס', 'הלב של קבוצת העקרב|ענק אדום וגדול מאוד', '#ff6a4d', 140, 24, 1.8],
+    ['אלדבראן', 'העין של קבוצת השור|כוכב בצבע כתום', '#ffa060', -90, 34, 1.8],
+    ['כימה (הפליאדות)', 'קבוצה של כוכבים צעירים|בעין רואים בערך 6 או 7 מהם', '#c7d2fe', -128, 40, 2.2],
+    ['מאדים', 'כוכב לכת ולא כוכב|הוא אדום בגלל חלודה באדמה שלו', '#ff5533', 170, 20, 1.9],
+    ['שבתאי', 'כוכב לכת עם טבעות|הטבעות עשויות מקרח ואבק', '#ffe3a3', -160, 26, 1.9]];
+  // קרני הצבעה של עכשיו: ידיים פעילות (קרן היד) ובקרים מחוברים
+  window.rkPointRays = function(){ const out = [], hc = document.querySelector('[rk-hands]')?.components?.['rk-hands'];
+    if (hc) for (const h of Object.values(hc.H || {})) if (h.on && h.ray?.object3D) out.push({side: h.side, ray: window.rkObjRay(h.ray.object3D)});
+    document.querySelectorAll('[laser-controls]').forEach(c => { if (!c.object3D?.visible || !c.components?.['tracked-controls']?.controller) return; out.push({side: c.getAttribute('laser-controls')?.hand, ray: window.rkObjRay(c.object3D)}); });
+    return out; };
+  // 18.12 (ברוך: מידע קצר על כל חפץ, כדור, צורות, אותיות, "כשמסתכלים עליו מקרוב או מחזיקים", לא בטעות):
+  // מחזיקים קרוב לפנים (עד 50 ס"מ) 0.7 שנייה: כרטיס והקראה. מסתכלים ישר על חפץ (עד 2.2 מ') 1.5 שניות: כרטיס בלי הקראה. אפשר לכבות ב-☰
+  window.rkInfoOn = () => localStorage.getItem('rk_info') !== '0';
+  window.rkInfoFor = function(el){ const d = el.dataset?.info; if (d) { const [t, ...f] = d.split('|'); return {t, f: f.join('|')}; }
+    const L = el.getAttribute?.('rk-letter3d'); if (L) { const ch = String(L.t || '').trim().toUpperCase(), n = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.indexOf(ch);
+      const say = {A: 'אֵיי', B: 'בִּי', C: 'סִי'}[ch]; return n < 0 ? null : {t: 'האות ' + ch, f: 'האות ה־' + (n + 1) + ' באלף־בית האנגלי' + (say ? '|קוראים לה: ' + say : '')}; }
+    const g = el.getAttribute?.('rk-grab') || {}, tag = el.tagName?.toLowerCase();
+    if (g.bat) return {t: 'מטקה', f: 'משחק חוף אהוב בישראל|מכה מהירה יותר מעיפה את הכדור מהר יותר'};
+    if (g.ring) return {t: 'טבעת', f: 'השחילו אותה על אחד המוטות|שעל השולחן'};
+    if (el.hasAttribute?.('rk-bball')) return {t: 'כדורסל', f: 'המשחק הומצא בשנת 1891|זורקים בקשת למעלה, והכדור נופל לסל'};
+    if (g.ball) return {t: 'כדור מטקות', f: 'קטן וקל|ולכן עף רחוק גם ממכה קטנה'};
+    if (tag === 'a-box') { const w = +el.getAttribute('width'), h = +el.getAttribute('height'), dd = +el.getAttribute('depth');
+      return w === h && h === dd ? {t: 'קובייה', f: 'יש לה 6 פאות, 12 צלעות|ו־8 קודקודים'} : {t: 'תיבה', f: 'יש לה 6 פאות מלבניות'}; }
+    if (tag === 'a-cylinder') return {t: 'גליל', f: 'יש לו שני בסיסים עגולים|כמו פחית שתייה'};
+    if (tag === 'a-sphere') return {t: 'כדור', f: 'כל נקודה על הכדור|במרחק שווה מהמרכז'};
+    if (tag === 'a-torus') return {t: 'טורוס', f: 'צורה עגולה עם חור באמצע|כמו גלגל ים או דונאט'};
+    return null; };
+  AFRAME.registerComponent('rk-infoeye', {
+    init(){ this.P = new THREE.Vector3(); this.C = new THREE.Vector3(); this.F = new THREE.Vector3(); this.D = new THREE.Vector3(); this.cand = null; this.since = 0; this.cool = new Map(); this.said = new Map(); },
+    remove(){ this.hide(); },
+    vis(o){ for (; o; o = o.parent) if (!o.visible) return false; return true; },
+    tick(){ const now = performance.now(); if (now - (this.last || 0) < 80) return; this.last = now; const cam = this.el.sceneEl.camera;
+      if (!cam || !window.__rkGrab || !window.rkInfoOn()) { this.hide(); return; }
+      cam.getWorldPosition(this.C); cam.getWorldDirection(this.F); let best = null, bs = Infinity, held = false;
+      for (const el of window.__rkGrab) { if (!el.isConnected || !this.vis(el.object3D)) continue; const g = el.components?.['rk-grab'];
+        el.object3D.getWorldPosition(this.P); this.D.subVectors(this.P, this.C); const d = this.D.length(); if (d < 0.05) continue; const a = this.D.multiplyScalar(1 / d).angleTo(this.F);
+        // מחזיקים: רק כשמסתכלים על החפץ עצמו, קרוב (עד 45 ס"מ) והיד כמעט עומדת, כדי שלא יקפוץ בזמן כיוון לזריקה
+        if (g?.holder) { const hs = g.hist, sp = hs?.length > 1 ? hs[hs.length - 1].p.distanceTo(hs[0].p) / Math.max(0.05, (hs[hs.length - 1].t - hs[0].t) / 1000) : 0;
+          if (d < 0.45 && a < 0.35 && sp < 0.35) { best = el; held = true; break; } continue; }
+        if (d < 2.2 && a < Math.max(0.09, 0.12 / d) && a + d * 0.02 < bs) { bs = a + d * 0.02; best = el; } }
+      if (best !== this.cand || held !== this.heldC) { this.cand = best; this.heldC = held; this.since = now; }
+      if (best && best !== this.shownEl && now - this.since > (held ? 700 : 1500) && now > (this.cool.get(best) || 0)) this.show(best, held, now);
+      if (this.card) { if (this.shownEl === best) this.seen = now; if (now - this.seen > 900) this.hide(4000); else if (now - this.shownAt > 7000) this.hide(20000); else this.place(); } },
+    show(el, held, now){ const I = window.rkInfoFor(el); if (!I) { this.cool.set(el, now + 60000); return; } this.hide();
+      const c = this.card = document.createElement('a-entity'); c.setAttribute('rk-face', ''); c.setAttribute('rk-ontop', '60');
+      c.setAttribute('he-text', {value: '*💡 ' + I.t + '|' + I.f, width: .46, height: .15, size: 56, bg: 'rgba(109,40,217,.95)', color: '#ffffff', border: '#fde047'});
+      this.el.sceneEl.append(c); this.shownEl = el; this.shownAt = this.seen = now; if (!el.__rkR) { const b = new THREE.Box3().setFromObject(el.object3D), v = new THREE.Vector3(); b.getSize(v); el.__rkR = Math.min(0.3, Math.max(v.x, v.y, v.z) / 2 || 0.06); }
+      this.place(); try { RKX.fx('select', el); } catch {}
+      if (held && now > (this.said.get(el) || 0)) { this.said.set(el, now + 25000); try { RKX.speak(I.t + '. ' + I.f.replace(/\|/g, ' '), el.object3D); } catch {} } },
+    place(){ const el = this.shownEl; if (!el?.isConnected) return this.hide(); el.object3D.getWorldPosition(this.P); const d = this.P.distanceTo(this.C), o = this.card.object3D;
+      o.position.copy(this.P); o.position.y += (el.__rkR || 0.06) + 0.07 + d * 0.04; const k = Math.min(1.8, Math.max(0.7, d * 0.9)); o.scale.set(k, k, k); },
+    hide(cool){ if (!this.card) return; this.card.remove(); this.card = null; if (this.shownEl && cool) this.cool.set(this.shownEl, performance.now() + cool); this.shownEl = null; }});
   // 18.12 (בקשת ברוך: "משחק עם האצבעות של הידיים... פסנתר לנגן", בפינת המשחקים): 8 קלידים לבנים ו־5 שחורים.
   // בידיים: כל אחת מעשר האצבעות לוחצת קליד שהיא יורדת עליו. בבקרים: מכוונים וזוללים בהדק. הצליל נוצר בדפדפן (בלי קבצים ובלי עלות)
   // 18.12 (ברוך: "תשכפל אותו שיהיה פסנתר גדול", "שיעבוד כמו פסנתר אמיתי, שיופיע עליו התווים"):
@@ -6103,8 +6181,8 @@ const quizOf = w => (w.quiz?.length ? w.quiz : w.items.map(i => ({q: `מצאו �
   .map(q => q.type === 'tf' ? {type: 'tf', q: qclean(q.q), answer: q.answer, why: q.why ? tclean(q.why) : ''} : q.type === 'mc' ? {type: 'mc', q: qclean(q.q), options: q.options.filter(Boolean).slice(0, 3).map(tclean), answer: Math.min(+q.answer || 0, 2), why: q.why ? tclean(q.why) : ''} : [q.q, q.answer]);
 function registerWorld(key, w){
   const S = WSTYLES[w.style] || WSTYLES.lab, n = w.items.length;
-  const stars = w.style === 'space' ? Array.from({length: 140}, () => { const a = Math.random() * 6.283, e = Math.random() * 1.2 - .1, r = 40;
-    return `<a-sphere radius="0.08" color="#fff" material="shader:flat" position="${(r * Math.cos(e) * Math.sin(a)).toFixed(1)} ${(r * Math.sin(e)).toFixed(1)} ${(r * Math.cos(e) * Math.cos(a)).toFixed(1)}"></a-sphere>`; }).join('') : '';
+  // 18.12: בעולמות חלל שמי כוכבים אמיתיים (שתי קריאות ציור במקום 140 כדורים), עם כוכבים מוכרים שמצביעים עליהם ומקבלים מידע
+  const stars = w.style === 'space' ? '<a-entity rk-starfield></a-entity>' : '';
   WORLD_EXP[key] = {theme: S.amb, music: S.mus || w.style, cine: S.cine || 'generic', icon: w.icon || S.emoji, color: S.accent, title: w.title,
     lines: w.lines?.length ? w.lines : [w.title, w.subtitle || 'בואו נצא לדרך'], welcome: w.welcome || w.subtitle || '', badge: w.badge || 'אלופי העולם', particles: S.particles, w};
   WORLD_CFG[key] = {
@@ -9672,6 +9750,8 @@ async function startDevice(){
           [rkGravityOn()?'🪐 כוח משיכה: פועל':'🪐 כוח משיכה: כבוי',()=>{rkSetGravity(!rkGravityOn());try{RKX.speak(rkGravityOn()?'כוח המשיכה פועל':'כוח המשיכה כבוי. החפצים מרחפים')}catch{}}],
               [window.rkJumpOn?.()?'🦘 קפיצה: פעילה':'🦘 קפיצה: כבויה',()=>window.rkSetJump?.(!window.rkJumpOn?.())],
               [RKX.hapticOn()?'📳 רטט: פועל':'📳 רטט: כבוי',()=>RKX.setHaptic(!RKX.hapticOn())],
+              // 18.12 (ברוך: מידע על חפצים כשמסתכלים או מחזיקים קרוב): אפשר לכבות
+              [rkInfoOn()?'💡 מידע על חפצים: פועל':'💡 מידע על חפצים: כבוי',()=>{localStorage.setItem('rk_info',rkInfoOn()?'0':'1');try{RKX.speak(rkInfoOn()?'מידע על חפצים פועל':'מידע על חפצים כבוי')}catch{}}],
               ['🎓 עולם התרגול',startTraining],
               ['⏏ יציאה',goHome]];
             const cells=window.rkMenuGrid(acts.length,MG);
