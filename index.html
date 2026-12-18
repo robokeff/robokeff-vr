@@ -10150,12 +10150,12 @@ const pcOn=()=>!!window.__rkPC;
     if (window.RoboKeffNative?.openBrowser) return;   // תוכנת RoboKeff מעבירה עולמות לדפדפן של Meta Quest
     const sc = document.querySelector('#stage a-scene'); if (!sc) return;
     // בלי WebXR (למשל אפליקציה שמציגה את האתר בתוך WebView): אי אפשר להיכנס ל-VR. מסבירים במקום להציג רק מסך שטוח בשקט
-    if (!navigator.xr) return noVRNotice(c);
+    if (!navigator.xr) return flatOrNotice(c);
     const go = async () => { if (!sc.isConnected||P.current!==c)throw new Error('התוכן כבר נסגר');if (!sc.hasLoaded) await new Promise((r,j)=>{const t=setTimeout(()=>j(new Error('הסצנה עדיין נטענת')),12000);sc.addEventListener('loaded',()=>{clearTimeout(t);r()},{once:true})}); if(!sc.isConnected||P.current!==c)throw new Error('התוכן כבר נסגר');await sc.enterVR();if(!sc.is('vr-mode'))throw new Error('לא התקבל אישור כניסה ל-VR'); };
     // אחרי לחיצה: נכנסים ל-VR מיד (בלי בדיקה לפני, כדי לא לאבד את הלחיצה)
     if (gesture) { try { await Promise.race([go(), new Promise((_, no) => setTimeout(() => no(new Error('t')), 4500))]); if (sc.is('vr-mode')) return; } catch {} }
     let vrOk = true; try { vrOk = await navigator.xr.isSessionSupported('immersive-vr'); } catch { vrOk = false; }
-    if (!vrOk) return noVRNotice(c);
+    if (!vrOk) return flatOrNotice(c);
     $('#rkEnterVR')?.remove();
     const b = document.createElement('button'); b.id = 'rkEnterVR';
     b.innerHTML = `<span style="font-size:48px">🥽</span><b style="font-size:28px">${esc(c.title)}</b><span style="font-size:18px;background:#ffc53d;color:#1a0d00;padding:12px 24px;border-radius:12px;font-weight:800">כניסה ל-VR מלא</span>`;
@@ -10163,6 +10163,22 @@ const pcOn=()=>!!window.__rkPC;
     b.onclick = async () => { if(b.disabled)return;b.disabled=true;try { RKX.init(); } catch {} try { await go(); b.remove(); } catch (e) { b.disabled=false;toast('לא הצלחתי להיכנס ל-VR: ' + (e.message || e), true); } };
     document.body.append(b);
     new MutationObserver((_, o) => { if (!document.querySelector('#stage a-scene')) { b.remove(); o.disconnect(); } }).observe($('#stage'), {childList: true}); }
+  // 18.12 (ברוך: "בכל העולמות ששלחת לטאבלטים, הם לא נפתחים טוב… רואים רק משהו גדול, אתה לא יכול לטייל"):
+  // בטאבלט ובטלפון (בלי VR) העולם הוא חוויה מלאה במסך: מסתכלים בגרירה, הולכים בנגיעה ברצפה. לכן שם לא מכסים את העולם בחלון
+  // "אין כאן VR" ענק, אלא מציגים פס עזרה קטן בתחתית שנעלם לבד. החלון הגדול נשאר רק למשקפת (Quest או אפליקציית RoboKeff), שם באמת צריך VR
+  function flatOrNotice(c){
+    const headset = /Quest|OculusBrowser|Pico|VR\b/i.test(navigator.userAgent) || !!window.RoboKeffNative;
+    if (headset && !TV_LIB) return noVRNotice(c);
+    flatHint();
+  }
+  function flatHint(){
+    $('#rkFlatHint')?.remove();
+    const o = document.createElement('div'); o.id = 'rkFlatHint'; o.setAttribute('role', 'status');
+    o.style.cssText = 'position:fixed;inset:auto 12px 14px 12px;margin:0 auto;max-width:760px;z-index:60;display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap;padding:10px 16px;border-radius:14px;background:rgba(15,23,42,.88);color:#fff;font-size:17px;line-height:1.4;box-shadow:0 6px 24px #0007;pointer-events:auto';
+    o.innerHTML = '<span>👆 גוררים באצבע כדי להסתכל מסביב</span><span>·</span><span>👣 נוגעים ברצפה כדי ללכת</span><span>·</span><span>🎯 נוגעים בתחנות</span><button class="btn sm" style="margin-inline-start:6px">הבנתי</button>';
+    document.body.append(o); o.querySelector('button').onclick = () => o.remove(); setTimeout(() => o.isConnected && o.remove(), 12000);
+    new MutationObserver((_, ob) => { if (!document.querySelector('#stage a-scene')) { o.remove(); ob.disconnect(); } }).observe($('#stage'), {childList: true});
+  }
   // הודעה ברורה כשהדפדפן/האפליקציה שבה האתר פתוח לא תומכים במצב VR מלא
   function noVRNotice(c){
     const wv = /; wv\)/.test(navigator.userAgent);
