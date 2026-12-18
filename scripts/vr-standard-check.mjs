@@ -36,6 +36,7 @@ const checks = [
   ['לוגו VRKeff כתמונת PNG (לא SVG בתוך הסצנה)', !/<a-image src="assets\/logo\.svg"/.test(html) && (html.match(/<a-image src="assets\/icon-512\.png"/g) || []).length >= 6],
   ['פסנתר גדול קרוב (2 אוקטבות)', html.includes('rk-piano="oct:2"')],
   ['מעמד כדורים ליד המשתמש', (html.match(/rk-grab="home:6;ball:true"/g) || []).length >= 6],
+  ['בתקן יש בדיקת מומחה לפני בנייה', readFileSync(new URL('../docs/VR_WORLD_STANDARD.md', import.meta.url), 'utf8').includes('## 0. בדיקת מומחה לפני בנייה')],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }
