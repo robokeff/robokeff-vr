@@ -12,45 +12,73 @@
      (אותו צופה של עורך העולמות: תלת מימד, ו-AR במכשיר שתומך). הקישור מופיע בטאבלטים רק בקבוצות ששויכו בפאנל טאבלט כיף. -->
 <script src="../config.js"></script>
 <style>
+  /* 18.12 (ברוך: "לא רואים את זה טוב בטאבלט"): פריסה לטאבלט לאורך ולרוחב. רק שורת החיפוש דבוקה למעלה,
+     המקצועות והכיתות נשברים לשורות (לא גלילה נסתרת), כרטיסים בגובה אחד, ובמסך נמוך (טאבלט לרוחב) הכותרת קטנה */
   *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
   body{margin:0;font-family:Rubik,system-ui,Arial,sans-serif;background:#0b1020;color:#fff;min-height:100vh;
-    background-image:radial-gradient(circle at 85% -10%,#ff7a1a55,transparent 45%),radial-gradient(circle at 0% 20%,#6366f155,transparent 40%)}
-  header{padding:18px 4vw 8px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
-  header img{width:56px;height:56px;border-radius:16px}
-  header h1{margin:0;font-size:clamp(24px,4vw,38px);color:#ffcf45;line-height:1.1}
-  header p{margin:2px 0 0;opacity:.8;font-size:15px}
-  .tools{padding:6px 4vw 4px;position:sticky;top:0;z-index:5;background:#0b1020ee;backdrop-filter:blur(6px)}
-  .search{width:100%;font:inherit;font-size:18px;padding:12px 16px;border-radius:14px;border:2px solid #ffffff33;background:#ffffff12;color:#fff;outline:none}
+    background-image:radial-gradient(circle at 85% -10%,#ff7a1a55,transparent 45%),radial-gradient(circle at 0% 20%,#6366f155,transparent 40%);
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  header{padding:16px 3.5vw 6px;display:flex;align-items:center;gap:14px}
+  header img{width:56px;height:56px;border-radius:16px;flex:none}
+  header h1{margin:0;font-size:clamp(24px,3.6vw,36px);color:#ffcf45;line-height:1.15}
+  header p{margin:3px 0 0;opacity:.85;font-size:16px;line-height:1.4}
+  .bar{padding:8px 3.5vw;position:sticky;top:0;z-index:5;background:#0b1020f2;border-bottom:1px solid #ffffff14}
+  .search{display:block;width:100%;font:inherit;font-size:18px;padding:12px 16px;border-radius:14px;border:2px solid #ffffff33;background:#ffffff12;color:#fff;outline:none;-webkit-appearance:none;appearance:none}
+  .search::placeholder{color:#ffffffa0}
   .search:focus{border-color:#ffcf45}
-  .chips{display:flex;gap:8px;overflow-x:auto;padding:10px 0 4px;scrollbar-width:none}
-  .chips::-webkit-scrollbar{display:none}
-  .chip{flex:none;font:inherit;font-size:16px;padding:8px 14px;border-radius:99px;border:2px solid #ffffff2a;background:#ffffff10;color:#fff;cursor:pointer;white-space:nowrap}
+  .filters{padding:6px 3.5vw 0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px;padding:6px 0}
+  .chip{font:inherit;font-size:16px;line-height:1.2;min-height:44px;padding:8px 14px;border-radius:99px;border:2px solid #ffffff2a;background:#ffffff10;color:#fff;cursor:pointer;white-space:nowrap;-webkit-tap-highlight-color:transparent}
   .chip.on{background:var(--c,#ffcf45);border-color:var(--c,#ffcf45);color:#0b1020;font-weight:700}
-  .chip small{opacity:.75;margin-inline-start:4px}
-  .count{padding:6px 4vw 0;opacity:.75;font-size:14px}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:16px;padding:12px 4vw 40px}
-  .card{display:flex;flex-direction:column;text-decoration:none;color:#fff;background:#151c33;border-radius:18px;overflow:hidden;border:2px solid #ffffff14;
-    box-shadow:0 6px 20px #0006;transition:transform .15s,border-color .15s}
-  .card:active{transform:scale(.97)} .card:hover{border-color:var(--c)}
-  .ph{position:relative;aspect-ratio:16/10;background:linear-gradient(135deg,var(--c),#151c33);display:grid;place-items:center;font-size:56px}
-  .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-  .tag{position:absolute;top:8px;right:8px;background:#0b1020cc;border-radius:99px;padding:3px 10px;font-size:13px}
-  .in{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1}
-  .in h2{margin:0;font-size:19px;line-height:1.25}
-  .in p{margin:0;font-size:14px;opacity:.78;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
-  .go{margin-top:auto;align-self:flex-start;background:var(--c);color:#0b1020;font-weight:700;border-radius:12px;padding:7px 14px;font-size:15px}
+  .chip small{opacity:.75;margin-inline-start:6px}
+  #grades .chip{min-height:40px;padding:6px 12px;font-size:15px}
+  .count{padding:6px 3.5vw 0;opacity:.8;font-size:15px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px;padding:12px 3.5vw 36px;align-items:stretch}
+  .card{display:flex;flex-direction:column;min-width:0;text-decoration:none;color:#fff;background:#151c33;border-radius:18px;overflow:hidden;border:2px solid #ffffff14;
+    box-shadow:0 6px 20px #0006;transition:transform .15s,border-color .15s;-webkit-tap-highlight-color:transparent}
+  .card:active{transform:scale(.97);border-color:var(--c)}
+  @media (hover:hover){.card:hover{border-color:var(--c)}}
+  .ph{position:relative;width:100%;padding-top:58%;background:linear-gradient(135deg,var(--c),#151c33);overflow:hidden}
+  .ph .ic{position:absolute;top:0;right:0;bottom:0;left:0;display:flex;align-items:center;justify-content:center;font-size:52px}
+  .ph img{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;object-fit:cover}
+  .tag{position:absolute;top:8px;right:8px;max-width:calc(100% - 16px);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:#0b1020d9;border-radius:99px;padding:4px 10px;font-size:14px}
+  .in{padding:10px 12px 12px;display:flex;flex-direction:column;gap:6px;flex:1;min-width:0}
+  .in h2{margin:0;font-size:19px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .in p{margin:0;font-size:15px;opacity:.82;line-height:1.4;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .in .gr{opacity:.7;font-size:14px;-webkit-line-clamp:1}
+  .go{margin-top:auto;align-self:flex-start;background:var(--c);color:#0b1020;font-weight:700;border-radius:12px;padding:9px 16px;font-size:16px}
+  /* הלובי: כרטיס רחב ראשון, תמיד מופיע (גם בסינון), עם תמונת הלובי האמיתית */
+  .card.lobby{grid-column:1/-1;flex-direction:row;border-color:#ff7a1a88;background:linear-gradient(90deg,#2a1640,#151c33)}
+  .card.lobby .ph{flex:0 0 42%;padding-top:0;min-height:170px}
+  .card.lobby .in{justify-content:center;padding:14px 18px;gap:8px}
+  .card.lobby h2{font-size:24px;color:#ffcf45}
+  .card.lobby p{-webkit-line-clamp:3}
   .msg{margin:40px auto;max-width:560px;text-align:center;font-size:19px;line-height:1.6;padding:0 20px}
-  .btn{font:inherit;font-size:17px;font-weight:700;padding:10px 20px;border-radius:12px;border:0;background:#ff7a1a;color:#1a0d00;cursor:pointer;margin:6px}
-  .btn.ghost{background:#ffffff1a;color:#fff}
-  .sk{aspect-ratio:16/13;border-radius:18px;background:linear-gradient(90deg,#151c33,#1f2847,#151c33);background-size:200% 100%;animation:sk 1.2s infinite}
+  .btn{font:inherit;font-size:17px;font-weight:700;min-height:44px;padding:10px 20px;border-radius:12px;border:0;background:#ff7a1a;color:#1a0d00;cursor:pointer;margin:6px}
+  .sk{height:260px;border-radius:18px;background:linear-gradient(90deg,#151c33,#1f2847,#151c33);background-size:200% 100%;animation:sk 1.2s infinite}
   @keyframes sk{to{background-position:-200% 0}}
-  footer{padding:0 4vw 24px;opacity:.6;font-size:13px}
+  footer{padding:0 3.5vw 24px;opacity:.6;font-size:13px}
+  /* טאבלט לרוחב / מסך נמוך: פחות גובה לכותרת כדי שהעולמות ייראו בלי לגלול */
+  @media (max-height:640px){
+    header{padding-top:10px}header img{width:42px;height:42px;border-radius:12px}
+    header h1{font-size:24px}header p{display:none}
+    .search{padding:9px 14px;font-size:17px}
+    .card.lobby .ph{min-height:140px}
+  }
+  /* טאבלט לאורך / טלפון: כרטיס הלובי בעמודה, שני עולמות בשורה */
+  @media (max-width:620px){
+    .grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .card.lobby{flex-direction:column}.card.lobby .ph{flex:none;padding-top:46%;min-height:0}
+    .in h2{font-size:17px}.go{font-size:15px;padding:8px 12px}
+  }
+  @media (max-width:380px){.grid{grid-template-columns:1fr}}
 </style></head>
 <body>
 <header><img src="../assets/icon-192.png" alt="VR כיף" onerror="this.remove()">
   <div><h1>ספריית העולמות · VR כיף</h1><p>בוחרים עולם וצופים בו בתלת מימד. במכשיר שתומך אפשר גם מציאות רבודה (AR).</p></div></header>
-<div class="tools">
-  <input class="search" id="q" type="search" placeholder="🔎 חיפוש עולם…" autocomplete="off">
+<div class="bar"><input class="search" id="q" type="search" placeholder="🔎 חיפוש עולם…" autocomplete="off" enterkeyhint="search"></div>
+<div class="filters">
   <div class="chips" id="subj"></div>
   <div class="chips" id="grades"></div>
 </div>
@@ -104,19 +132,27 @@
     $('grades').innerHTML = '<button class="chip' + (st.g ? '' : ' on') + '" data-g="">🎒 כל הכיתות</button>' +
       gs.map(function(g){ return '<button class="chip' + (st.g === g ? ' on' : '') + '" data-g="' + g + '">כיתה ' + g + '</button>'; }).join('');
   }
+  // הלובי של VR כיף (18.12, ברוך: "למה לא רואים את הלובי בספריית העולמות?"): הלובי לא שורה ב-vr_content אלא חלק מהנגן,
+  // ולכן הוא לא הגיע מהמסד. כרטיס קבוע ראשון שפותח ../?view=lobby&lib=1: הלובי המלא עם כל עולמות הספרייה, בתלת מימד בטאבלט
+  function lobbyCard(){
+    return '<a class="card lobby" style="--c:#ff7a1a" href="../?view=lobby&lib=1">' +
+      '<div class="ph"><span class="ic">🏫</span><img src="../assets/tour/overview.webp" alt="" onerror="this.remove()"><span class="tag">🏫 לובי</span></div>' +
+      '<div class="in"><h2>🏫 הלובי של VR כיף</h2><p>המקום שבו מתחילים: פסנתר, סל, רדיו וצעצועים, ומשם נכנסים לכל העולמות לפי כיתה ומקצוע.</p>' +
+      '<span class="go">🏫 כניסה ללובי ←</span></div></a>';
+  }
   function render(){
     chips();
     var list = all.filter(match);
     $('count').textContent = list.length === all.length ? all.length + ' עולמות' : list.length + ' מתוך ' + all.length + ' עולמות';
-    if (!list.length) { $('grid').innerHTML = '<div class="msg" style="grid-column:1/-1">לא נמצאו עולמות שמתאימים לחיפוש.<br><button class="btn" id="clr">ניקוי החיפוש</button></div>';
+    if (!list.length) { $('grid').innerHTML = lobbyCard() + '<div class="msg" style="grid-column:1/-1">לא נמצאו עולמות שמתאימים לחיפוש.<br><button class="btn" id="clr">ניקוי החיפוש</button></div>';
       $('clr').onclick = function(){ st.s = st.g = ''; $('q').value = ''; save(); render(); }; return; }
-    $('grid').innerHTML = list.map(function(c){
+    $('grid').innerHTML = lobbyCard() + list.map(function(c){
       var m = SUBJ[c._s] || ['✨', '#94a3b8'], u = img(c), icon = (c.world && c.world.icon) || m[0];
       return '<a class="card" style="--c:' + m[1] + '" href="../?view=' + encodeURIComponent(c.id) + '&lib=1">' +
-        '<div class="ph">' + esc(icon) + (u ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.remove()">' : '') +
+        '<div class="ph"><span class="ic">' + esc(icon) + '</span>' + (u ? '<img loading="lazy" src="' + esc(u) + '" alt="" onerror="this.remove()">' : '') +
         '<span class="tag">' + m[0] + ' ' + esc(c._s) + '</span></div>' +
         '<div class="in"><h2>' + esc(c.title) + '</h2>' + (c.description ? '<p>' + esc(c.description) + '</p>' : '') +
-        '<p>' + (c._g.length ? 'כיתות ' + c._g.join(', ') : '') + '</p><span class="go">🧊 צפייה ←</span></div></a>';
+        (c._g.length ? '<p class="gr">כיתות ' + c._g.join(', ') + '</p>' : '') + '<span class="go">🧊 צפייה ←</span></div></a>';
     }).join('');
   }
   $('subj').onclick = function(e){ var b = e.target.closest('[data-s]'); if (!b) return; st.s = b.getAttribute('data-s'); save(); render(); };
@@ -124,7 +160,7 @@
   var t; $('q').oninput = function(){ clearTimeout(t); t = setTimeout(function(){ save(); render(); }, 200); };
 
   function load(){
-    $('grid').innerHTML = new Array(9).join('<div class="sk"></div>');
+    $('grid').innerHTML = new Array(7).join('<div class="sk"></div>');
     if (!CFG.SUPABASE_URL) { $('grid').innerHTML = '<div class="msg" style="grid-column:1/-1">הספרייה לא מחוברת למסד הנתונים (חסר config.js).</div>'; return; }
     var url = CFG.SUPABASE_URL + '/rest/v1/vr_content?select=id,type,url,title,description,category,thumbnail,thumb_sm,thumb_src,' +
       'icon:world->>icon,grades:world->grades,subjects:world->subjects&school_id=is.null&type=in.(world,webxr)&order=title';

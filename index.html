@@ -386,7 +386,7 @@
   .rkx-btns button,.rkx-intro>.rkx-skip{font:inherit;font-size:20px;font-weight:700;border:0;border-radius:14px;padding:12px 26px;cursor:pointer}
   .rkx-go{background:var(--c);color:#0b1020}.rkx-skip{background:rgba(255,255,255,.14);color:#fff}
   .rkx-intro>.rkx-skip{position:absolute;bottom:24px;left:24px}
-  .tv-intro{position:relative;height:100%;min-height:100%;display:grid;align-items:center;padding:24px 6vw;overflow:auto;color:#fff;background:radial-gradient(circle at 20% 30%,color-mix(in srgb,var(--c) 55%,#0b1020),#0b1020 70%)}
+  .tv-intro{position:relative;height:100%;min-height:100%;display:grid;align-items:center;align-items:safe center;padding:24px 6vw;overflow:auto;-webkit-overflow-scrolling:touch;color:#fff;background:radial-gradient(circle at 20% 30%,color-mix(in srgb,var(--c) 55%,#0b1020),#0b1020 70%)}
   .tv-intro .tv-bg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:.55}
   .tv-intro::after{content:'';position:absolute;inset:0;background:linear-gradient(270deg,#0b1020f5,#0b1020cc 38%,transparent 88%);pointer-events:none}
   .tv-box{position:relative;z-index:1;max-width:40em}
@@ -394,6 +394,9 @@
   .tv-box p{font-size:clamp(15px,1.3vw,20px);line-height:1.5;margin:10px 0}
   .tv-st{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}.tv-st span{background:#ffffff1f;border:1px solid #ffffff33;border-radius:99px;padding:6px 14px;font-size:16px}
   .tv-how{color:#ffe27a}.tv-note{font-size:14px!important;opacity:.75}
+  /* 18.12 טאבלט: במסך נמוך (טאבלט לרוחב) העמוד נגלל מלמעלה ולא נחתך, ובמסך צר (לאורך) התמונה מאחור כהה יותר כדי שהטקסט ייקרא */
+  @media (max-height:640px){.tv-intro{align-items:start;padding:14px 5vw}.tv-box h1{font-size:30px;margin:6px 0}.tv-box p{margin:6px 0}.tv-st{margin:8px 0}.tv-st span{font-size:14px;padding:4px 10px}}
+  @media (max-width:820px){.tv-intro{padding:18px 5vw}.tv-intro::after{background:linear-gradient(180deg,#0b1020b3,#0b1020ee 45%)}.tv-box p{font-size:17px}.tv-box .bigbtn{width:100%;margin:6px 0}}
   .tv-ar{font-size:15px!important;background:#ffffff14;border:1px solid #ffffff33;border-radius:12px;padding:8px 12px}.tv-ar.ok{border-color:#4ade80;background:#16a34a33}
   .tv-bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 8px}
   .rkx-hud{position:absolute;top:12px;left:12px;z-index:30;display:flex;gap:8px}
@@ -582,6 +585,8 @@ const previewMode=beePreview||!!TV_ID;
 // ספריית VR כיף לטאבלטים (18.12, ברוך): lib/ פותח ?view=<id>&lib=1. עולם שלא נשמר בדפדפן נטען מהספרייה הכללית במסד (קריאה ציבורית),
 // ובדף הפתיחה יש "חזרה לספרייה" ומצב מציאות רבודה (AR) אמיתי של המכשיר
 const TV_LIB=PARAMS.get('lib')==='1', TV_OK=/^[0-9a-f-]{36}$/i.test(TV_ID);
+// 18.12 (ברוך: "למה לא רואים את הלובי בספריית העולמות?"): lib/ פותח גם ?view=lobby&lib=1, הלובי המלא עם כל עולמות הספרייה הכללית
+const TV_LOBBY=TV_LIB&&TV_ID==='lobby';
 const beeContent={id:'78700000-0000-4000-8000-000000000787',type:'webxr',url:'builtin:bee787',category:'מדע',title:'בעקבות הדבורה',thumbnail:'games/bee787/cover.jpg',description:'נבחרת המובילים 787 · המנחיל, רמת גן'};
 // כיתות לעולמות המובנים (אין להם כיתות במסד): בלי זה הם נעלמים מהלובי אחרי שבוחרים כיתה
 const BUILTIN_GRADES={'builtin:solar':['ה','ו'],'builtin:heart':['ה','ו'],'builtin:digestion':['ה','ו'],'builtin:robot-parts':['ה','ו','ז','ח'],
@@ -9519,6 +9524,13 @@ async function startDevice(){
       if(!res.ok)throw new Error('vr_content '+res.status);
       return (await res.json())[0]||null;
     },
+    // הלובי בספרייה: כל העולמות של הספרייה הכללית (school_id ריק), כמו שהם מופיעים ב-lib/
+    async loadLibrary(){
+      const res=await fetch(CFG.SUPABASE_URL+'/rest/v1/vr_content?select=*&school_id=is.null&type=in.(world,webxr)&order=title',{
+        headers:{apikey:CFG.SUPABASE_ANON_KEY,Authorization:'Bearer '+CFG.SUPABASE_ANON_KEY}});
+      if(!res.ok)throw new Error('vr_content '+res.status);
+      return await res.json();
+    },
     async logError(row){
       await fetch(CFG.SUPABASE_URL+'/rest/v1/vr_error_log',{method:'POST',headers:{apikey:CFG.SUPABASE_ANON_KEY,Authorization:'Bearer '+CFG.SUPABASE_ANON_KEY,
         'Content-Type':'application/json',Prefer:'return=minimal'},body:JSON.stringify(row)});
@@ -10703,10 +10715,20 @@ const pcOn=()=>!!window.__rkPC;
     if(beePreview){
       el.innerHTML='<div class="bee-intro" dir="rtl"><div><b>מדע וסביבה · 6–8 דקות</b><h1>בעקבות הדבורה</h1><p>האם נצליח להגן על הפרח ולשמור על אוורור החממה?</p><button class="btn primary bigbtn" data-play>כניסה למטע ←</button> <button class="btn bigbtn" data-campus>לובי VR</button><p>המובילים 787 · בית הספר המנחיל, רמת גן</p></div></div>';
       el.querySelector('[data-play]').onclick=()=>open(beeContent,true);
+    }else if(TV_LOBBY&&P.content.length){
+      // הלובי בספרייה: דף פתיחה כמו של כל עולם, וכניסה ללובי בלחיצה (הדפדפן מאפשר קול רק אחרי נגיעה)
+      const n=P.content.length;
+      el.innerHTML=`<div class="tv-intro" dir="rtl" style="--c:#ff7a1a"><img class="tv-bg" src="assets/tour/overview.webp" alt="" onerror="this.remove()">
+        <div class="tv-box"><b>VR כיף · ${n} עולמות · כל הכיתות</b><h1><span>🏫</span> הלובי של VR כיף</h1>
+          <p>המקום שבו כל שיעור מתחיל: פסנתר, סל, רדיו וצעצועים, ומשם בוחרים כיתה ומקצוע ונכנסים לעולם.</p>
+          <div class="tv-st"><span>🎹 פסנתר</span><span>🏀 סל</span><span>📻 רדיו</span><span>🧸 צעצועים</span><span>🔎 חיפוש עולמות</span></div>
+          <p><button class="btn primary bigbtn" data-campus>🏫 כניסה ללובי ←</button> <a class="btn bigbtn" href="lib/">→ חזרה לספרייה</a></p>
+          <p class="tv-note">בטאבלט מסתכלים מסביב בגרירת אצבע, נוגעים ברצפה כדי לזוז ונוגעים בכרטיסים כדי להיכנס לעולם.</p></div></div>`;
     }else if(previewMode){
-      const c=P.content[0];
+      const c=TV_LOBBY?null:P.content[0];
       el.innerHTML=c?teacherIntro(c):`<div class="empty" style="margin:40px auto;max-width:680px;font-size:20px;line-height:1.6">${
         P.tvErr==='net'?'לא הצלחתי לטעון את העולם. בדקו את החיבור לאינטרנט ונסו שוב.<br><button class="btn primary bigbtn" onclick="location.reload()">נסו שוב</button>'
+        :TV_LOBBY?'עוד אין עולמות בספרייה, ולכן הלובי ריק.'
         :TV_LIB||P.tvErr?'העולם הזה כבר לא נמצא בספרייה, או שהוא שייך לבית ספר מסוים ואינו פתוח לצפייה כללית.'
         :'לא מצאתי את העולם לתצוגת המורה.<br>פותחים אותה שוב מלוח הניהול: תצוגה מקדימה של העולם ← "🎬 פתיחה בתצוגת מורה".'}${
         TV_LIB?' <a class="btn bigbtn" href="lib/">→ חזרה לספרייה</a>':''}</div>`;
@@ -10974,11 +10996,15 @@ const pcOn=()=>!!window.__rkPC;
   if(previewMode){
     P.token=null;P.welcomed=true;P.tvErr='';
     let tv=tvContent;
-    if(!beePreview&&!tv&&TV_ID&&!DEMO){
+    let lobbyRows=null;
+    if(TV_LOBBY&&!DEMO){
+      try{lobbyRows=await api.loadLibrary();if(!lobbyRows.length)P.tvErr='missing';}
+      catch(e){lobbyRows=[];P.tvErr='net';errLog('view','טעינת הלובי בספרייה נכשלה: '+(e?.message||e),{lib:true});}
+    }else if(!beePreview&&!tv&&TV_ID&&!DEMO){
       try{tv=await api.loadWorld(TV_ID);if(!tv)P.tvErr='missing';}
       catch(e){P.tvErr='net';errLog('view','טעינת עולם לצפייה נכשלה: '+(e?.message||e),{id:TV_ID,lib:TV_LIB});}
     }
-    P.content=beePreview?[beeContent]:tv?[tv]:[];
+    P.content=beePreview?[beeContent]:lobbyRows?lobbyRows:tv?[tv]:[];
     P.school={name:beePreview?'המובילים 787 · בית הספר המנחיל, רמת גן':TV_LIB?'ספריית העולמות · VR כיף':'תצוגת מורה · VRKeff'};
     shell();goHome();
     if(URL_OPEN==='bee787')await open(beeContent,true);
