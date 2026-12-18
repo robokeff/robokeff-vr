@@ -42,7 +42,7 @@ const checks = [
   ['פסנתר אמיתי: תווים על הקלידים, צליל נמשך כל עוד לוחצים', html.includes("noteOn(i){") && html.includes("'דו#'")],
   ['שלט גרסה חדשה יוצא מ-VR לפני טעינה', html.includes("s.end().catch(fin)")],
   ['רדיו מרחוק וכפתור רדיו בתפריט', html.includes("sign(window.__rkRadioOn?'⏹ עצירת הרדיו':'📻 רדיו'")],
-  ['לוגו מעוגל על מעמד עגול', html.includes('theta-length="41"')],
+  ['לוגו מעוגל על מעמד עגול (לוגו VR כיף ביחס ריבועי)', html.includes('theta-length="34.6"') && html.includes('theta-length="37.9"')],
   ['הגנה מלחיצה בטעות בכניסה (1.8 שניות, הידעת בלי נגיעה)', html.includes('performance.now()-(window.__rkEnterAt||0)<1800') && html.includes("hit.classList.add('clickable','rk-nopoke')")],
   ['גבול חדר: bounded-floor עם העברת הידיים, וחזרה ל-local-floor', html.includes("requestReferenceSpace('bounded-floor')") && html.includes("xr.setReferenceSpace(null)") && html.includes('window.__rkRefSpace = got')],
   ['העברה מיד ליד (rkGrabNear עם holder)', html.includes('window.rkGrabNear = (p, max, holder)') && html.includes('if (!this.holder) this.parent = o.parent;')],
@@ -64,7 +64,7 @@ const checks = [
   ['אותיות ABC תלת־ממדיות נפרדות (במקום קובייה)', html.includes("registerComponent('rk-letter3d'") && (html.match(/rk-grab="home:25;stay:true" rk-letter3d/g) || []).length === 3],
   ['סל מאחור מימין, לא מסתיר שלטים, עם הידעת על קשת הזריקה', html.includes('rk-hoop position="2.55 0 -2.05" rotation="0 -51 0"') && html.includes('מסלול פרבולי')],
   ['מיתוג: כותרת סגולה גדולה "VR כיף", בלי כיתובים קטנים', (html.match(/value:\*VR כיף; width:[^;]+; height:[^;]+; size:1[0-9]{2}; bg:#6d28d9/g) || []).length >= 4 && !html.includes('*VR כיף|עולמות למידה חדשנית')],
-  ['לוגו רובוכיף 2026 על הרצפה ובלובי (בלי טלפון)', html.includes("registerComponent('rk-floorlogo'") && html.includes('<a-entity rk-floorlogo') && (html.match(/assets\/robokeff-logo-2026\.png/g) || []).length >= 5 && existsSync(new URL('../assets/floor-logo.png', import.meta.url))],
+  ['לוגו רובוכיף 2026 על הרצפה באמצע הלובי (בלי טלפון)', html.includes("registerComponent('rk-floorlogo'") && html.includes('<a-entity rk-floorlogo') && existsSync(new URL('../assets/floor-logo.png', import.meta.url))],
   ['פסנתר: אצבע אחת = קליד אחד, לחיצה כלפי מטה', html.includes('keyAt(p){') && html.includes('if (!this.arm.get(id) || y > k.top - 0.004') && html.includes('const W = 0.078')],
   ['פסנתר: שמות תווים גדולים בפס מעל הקלידים', html.includes('position="${x} 0.075 -0.1135" rotation="-12 0 0"') && html.includes("this.hov.has(i) ? (k.black ? '#6d28d9' : '#fde68a')")],
   ['לחיצה ביד: שטח גדול, מסלול האצבע והדגשה', html.includes('pokeHover(h, tip)') && html.includes('box.expandByScalar(0.022)')],
@@ -107,6 +107,8 @@ const checks = [
   ['שליחת תוכן כגלריה: תמונה לכל עולם, הלובי ראשון ותמיד מוצג, החלפת תמונה מהכרטיס, והלובי סוגר קודם את העולם הפתוח', html.includes('<div class="pick gal">${lobbyCard()}${ok.map(c => sendCard(c))') && html.includes('data-cid="__campus" data-always="1"') && html.includes("if (b.dataset.always) { b.style.display = ''; return; }") && html.includes("api.send(ids, 'home', {lobby: true})") && html.includes("if (c.payload?.lobby) { if (campus && window.rkCampusHome) window.rkCampusHome(); else if (campus?.home) campus.home(); else { goHome(); startCampus(); } }") && html.includes('id="cdup"') && html.includes('api.saveCover(')],
   ['צפייה במסך המשקפת: מסך מלא אמיתי (Fullscreen API ונפילה לכל הדף), כל בורר מסך מלא בכלל נפרד, רקע מטושטש לתמונה האנכית, והודעה שאין קול', html.includes('const req = stage.requestFullscreen || stage.webkitRequestFullscreen;') && html.includes("stage.classList.add('cast-max')") && html.includes('.cast-stage:fullscreen{') && html.includes('.cast-stage:-webkit-full-screen{') && !html.includes('.cast-stage:fullscreen,.cast-stage:-webkit-full-screen') && html.includes('img.src = bgImg.src =') && html.includes('הצפייה מעבירה רק תמונה, בלי קול')],
   ['פעילות לכל עמדה (activities): הכפתור הירוק מתחלף לפעילות של העמדה, נבנית פעילות אחת בכל רגע, והבודק מוודא תבניות שונות', html.includes("const stAct = (cfg.activities || [])") && html.includes("el.querySelectorAll('.rk-act, .rk-act-extra').forEach(x => x.remove())") && readFileSync(new URL('../tools/world-expert.mjs', import.meta.url), 'utf8').includes('Array.isArray(W.activities)')],
+  ['לובי: לוגו VR כיף והסלוגן על כל העמדות, לוגו רובוכיף רק באמצע (על הרצפה), וקוביות רגילות לצד האותיות', (() => { const a = html.indexOf('function lobbyEnv(){'), b = html.indexOf('rk-floorlogo position="0 .004 0"'); if (a < 0 || b < a) return false; const L = html.slice(a, b);
+    return !L.includes('robokeff-logo-2026.png') && (L.match(/class="rk-slogan"/g) || []).length >= 5 && L.includes('למידה חווייתית חדשנית בעידן ה־AI') && (L.match(/src:assets\/icon-512\.png|src="assets\/icon-512\.png"/g) || []).length >= 5 && L.includes('rk-letter3d="t:A;') && (L.match(/width="\.07" height="\.07" depth="\.07"/g) || []).length >= 4; })()],
   ['חלון התחלת שיעור מציג תמונה לכל שיעור, כמו הגלריה של שליחת תוכן', html.includes('function pickThumb(c, ic)') && html.includes('${pickThumb(contentById(l.steps[0])')],
 ];
 let bad = 0;
