@@ -6283,6 +6283,17 @@ function worldQA(W){
   if (!W.welcome) warn.push('חסרה ברכת קריין'); if (!W.badge) warn.push('חסר תג הישג');
   if (!(W.grades || []).length) warn.push('לא נבחרו כיתות'); if (!(W.subjects || []).length) warn.push('לא נבחרו מקצועות');
   if (W.layout === 'gallery' && items.length > 6) warn.push('תבנית גלריה מתאימה לעד 6 תחנות');
+  // 18.12 (ברוך: "אתה משתמש בכל התבניות... שלא יהיה אותו דבר?"): כל עולם שונה מהאחרים. אין שני עולמות עם אותה תבנית ואותו סגנון,
+  // תבנית שכבר בשימוש הרבה יותר מאחרות מקבלת הערה, ואותה פעילות באותו מקצוע מקבלת הערה (docs/VR_WORLD_STANDARD.md, "אין עולמות חוזרים")
+  try { const others = (typeof st !== 'undefined' && st?.data?.content || []).filter(c => c.type === 'world' && c.world && c.title !== W.title && c.world.layout !== 'code'),
+      lay = w => WLAYOUTS[w.layout] ? w.layout : (WLAYOUT_BY_STYLE[w.style] || 'arc'), L = lay(W);
+    const twin = others.find(c => lay(c.world) === L && c.world.style === W.style);
+    if (twin) warn.push(`תבנית "${WLAYOUTS[L].name}" וסגנון זהים לעולם "${twin.title}". בחרו תבנית או סגנון אחרים, כדי שהעולמות לא ייראו אותו דבר`);
+    const cnt = {}; others.forEach(c => { const l = lay(c.world); cnt[l] = (cnt[l] || 0) + 1; });
+    const free = Object.keys(WLAYOUTS).filter(k => k !== 'map' && k !== 'timeline'), min = Math.min(...free.map(k => cnt[k] || 0));
+    if ((cnt[L] || 0) >= min + 3) warn.push(`התבנית "${WLAYOUTS[L].name}" כבר בשימוש ב־${cnt[L]} עולמות. פחות בשימוש: ${free.filter(k => (cnt[k] || 0) === min).map(k => WLAYOUTS[k].name).join(', ')}`);
+    const act = W.activity?.type, sub = (W.subjects || [])[0], same = act && sub && others.find(c => c.world.activity?.type === act && (c.world.subjects || []).includes(sub));
+    if (same) warn.push(`הפעילות (${act}) כבר קיימת בעולם "${same.title}" באותו מקצוע. כדאי פעילות אחרת`); } catch {}
   const all = [W.title, W.subtitle, W.welcome, W.badge, ...(W.lines || []), ...items.flatMap(it => [it.name, it.fun, ...(it.facts || []), it.task?.q, ...(it.task?.options || [])]), ...quiz.map(q => q.q)].join(' ');
   if (/[*|]/.test(all)) warn.push('יש בטקסט כוכבית או קו | (לא מוצגים טוב בעולם)');
   if (/\S\/(ת|ה|ות|ים)\b/.test(all)) warn.push('יש ניסוח עם לוכסן (כמו "חוקר/ת"). עדיף פנייה ברבים');
