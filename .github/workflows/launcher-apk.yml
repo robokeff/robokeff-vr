@@ -89,3 +89,19 @@ jobs:
           prerelease: true
           body: "Waiting for approval. Not sent to headsets. Merging launcher-next to main publishes it to launcher-latest."
           files: launcher/VRKeff-next.apk
+
+      # Lockdown test (18.12.2026): separate release for one headset only (משקפת3). Headsets never update to it by themselves.
+      - name: Lockdown test file name
+        if: github.ref == 'refs/heads/claude/vr-lockdown-20261218'
+        run: cp RoboKeffLauncher.apk VRKeff-lockdown-test.apk
+
+      - name: Publish to release "launcher-lockdown-test"
+        if: github.ref == 'refs/heads/claude/vr-lockdown-20261218'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: launcher-lockdown-test
+          target_commitish: ${{ github.sha }}
+          name: "VRKeff lockdown test 1.${{ github.run_number }}"
+          prerelease: true
+          body: "Test only (browser guard + per-headset admin code). Install on one headset. Not sent to headsets."
+          files: launcher/VRKeff-lockdown-test.apk
