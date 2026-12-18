@@ -114,6 +114,10 @@ const checks = [
     return !L.includes('robokeff-logo-2026.png') && (L.match(/class="rk-slogan"/g) || []).length >= 5 && L.includes('למידה חווייתית חדשנית בעידן ה־AI') && (L.match(/src:assets\/icon-512\.png|src="assets\/icon-512\.png"/g) || []).length >= 5 && L.includes('rk-letter3d="t:A;') && (L.match(/width="\.07" height="\.07" depth="\.07"/g) || []).length >= 4; })()],
   ['תבנית אולם תצוגה: לוח פתיחה עם לוגו רובוכיף, ובכל עמדה תמונה אמיתית, לוח מידע (מה עושים, מושגים, מה מתפתח) ודגם ללחיצה', html.includes("showroom:{name: 'אולם תצוגה") && html.includes("case 'showroom':") && html.includes("if (L === 'showroom') return WSHOW.intro(w, S);") && html.includes('*🎯 מה הילדים עושים בשיעור') && html.includes('${WSHOW.lines(it)}') && html.includes('assets/robokeff-logo-2026.png" position="1.3') && existsSync(new URL('../assets/robokeff-room/metalab.jpg', import.meta.url))],
   ['חלון התחלת שיעור מציג תמונה לכל שיעור, כמו הגלריה של שליחת תוכן', html.includes('function pickThumb(c, ic)') && html.includes('${pickThumb(contentById(l.steps[0])')],
+  ['סדנת הבנייה (builtin:clics-builder): רשומה בכל המקומות, נפתחת בבחירת כיתה, ידיים בצבע עור, ושומרת דגמים עם מגבלה והודעות שגיאה', (() => {
+    const at = html.indexOf('async function buildClicsBuilder('), body = at < 0 ? '' : html.slice(at, html.indexOf('async function buildGeometryLab(', at));
+    return body.includes("btn('grade:kids'") && body.includes("btn('grade:teen'") && body.includes('modelColor: #f2c9a0') && body.includes('CLX_MAX_SAVED')
+      && (html.match(/builtin:clics-builder/g) || []).length >= 8 && html.includes("u === 'builtin:clics-builder'") && html.includes("key==='builtin:clics-builder')await buildClicsBuilder(el,session)"); })()],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }

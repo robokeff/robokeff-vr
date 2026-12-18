@@ -585,7 +585,7 @@ const TV_LIB=PARAMS.get('lib')==='1', TV_OK=/^[0-9a-f-]{36}$/i.test(TV_ID);
 const beeContent={id:'78700000-0000-4000-8000-000000000787',type:'webxr',url:'builtin:bee787',category:'מדע',title:'בעקבות הדבורה',thumbnail:'games/bee787/cover.jpg',description:'נבחרת המובילים 787 · המנחיל, רמת גן'};
 // כיתות לעולמות המובנים (אין להם כיתות במסד): בלי זה הם נעלמים מהלובי אחרי שבוחרים כיתה
 const BUILTIN_GRADES={'builtin:solar':['ה','ו'],'builtin:heart':['ה','ו'],'builtin:digestion':['ה','ו'],'builtin:robot-parts':['ה','ו','ז','ח'],
-  'builtin:geometry':['ו','ז','ח'],'builtin:art-studio':['א','ב','ג','ד','ה','ו'],'builtin:ride-safe':['ב','ג','ד','ה','ו'],'builtin:bee787':['ה','ו','ז','ח']};
+  'builtin:geometry':['ו','ז','ח'],'builtin:art-studio':['א','ב','ג','ד','ה','ו'],'builtin:clics-builder':['ג','ד','ה','ו','ז','ח'],'builtin:ride-safe':['ב','ג','ד','ה','ו'],'builtin:bee787':['ה','ו','ז','ח']};
 const gradesOf=c=>c?.world?.grades?.length?c.world.grades:(BUILTIN_GRADES[c?.url]||[]);
 // המשך מאיפה שעצרתי: העולמות האחרונים שנפתחו במשקפת הזו (נשמר במשקפת, עד 6)
 const RECENT_KEY='rk_recent_worlds';
@@ -742,7 +742,7 @@ function authLost(){
 function seed(){
   const s1 = uid(), s2 = uid();
   const c = {
-    city: uid(), cubes: uid(), lab: uid(), geo: uid(), solar: uid(), parts: uid(), dig: uid(), heart: uid(), bunny: uid(), ww: uid(), rk: uid()
+    city: uid(), cubes: uid(), lab: uid(), clics: uid(), geo: uid(), solar: uid(), parts: uid(), dig: uid(), heart: uid(), bunny: uid(), ww: uid(), rk: uid()
   };
   const ago = sec => new Date(Date.now() - sec * 1000).toISOString();
   const dev = (school_id, name, classroom, extra = {}) => ({
@@ -764,6 +764,7 @@ function seed(){
       {id: c.heart, school_id: null, title: 'מסע בזרם הדם: הלב ומחזור הדם', type: 'webxr', url: 'builtin:heart', category: 'מדע', description: 'לב פועם, ריאות, עורקים, ורידים ותאי דם בזכוכית מגדלת, וחידון (כיתות ה-ו)'},
       {id: c.dig, school_id: null, title: 'מסע במערכת העיכול', type: 'webxr', url: 'builtin:digestion', category: 'מדע', description: 'עוקבים אחרי ביס מהפה ועד המעי הגס, לומדים על 7 איברים ופותרים חידון (כיתה ה)'},
       {id: c.parts, school_id: null, title: 'חלקי הרובוט', type: 'webxr', url: 'builtin:robot-parts', category: 'רובוטיקה', description: 'בקר, מנוע, חיישנים וסוללה: מה כל חלק עושה, וחידון'},
+      {id: c.clics, school_id: null, title: 'סדנת הבנייה: רובוטים מקוביות', type: 'webxr', url: 'builtin:clics-builder', category: 'רובוטיקה', description: 'בונים דגמים ורובוטים מקוביות, מחברים מנוע, גלגלים וחיישנים, ומתכנתים אותם בבלוקים'},
       {id: c.lab,   school_id: null, title: 'מעבדת רובוטיקה תלת-ממדית', type: 'webxr',    url: 'builtin:robot-lab', category: 'רובוטיקה', description: 'סצנת VR לדוגמה: צובעים את הרובוט'},
       {id: c.city,  school_id: null, title: 'סיור 360: נוף עירוני',      type: 'image360', url: 'https://cdn.aframe.io/360-image-gallery-boilerplate/img/city.jpg', category: 'סיורים'},
       {id: c.cubes, school_id: null, title: 'סיור 360: חלל קוביות',      type: 'image360', url: 'https://cdn.aframe.io/360-image-gallery-boilerplate/img/cubes.jpg', category: 'סיורים'},
@@ -2216,6 +2217,432 @@ async function buildArtStudio(el, session){
   setTool('draw'); st.ch = Math.floor(Math.random() * ART_CHALLENGES.length); $e('#artCh').setAttribute('he-text', 'value', `*🎯 אתגר|${ART_CHALLENGES[st.ch]}`);
   say('*🎨 סטודיו האמנות|לוחצים על ההדק ומציירים באוויר|בפאנל משמאל: צורות, צבעים, הזזה והגדלה');
 }
+// ===== סדנת הבנייה של רובוכיף (builtin:clics-builder), 18.12 =====
+// בונים דגמים ורובוטים מקוביות בסגנון קליקס על שולחן בנייה, מחברים מנוע, גלגלים, מדחף, נורה וחיישנים,
+// ומתכנתים אותם בבלוקים בשמות של "תכנות קליקס" (motor_forward, lamp_color_red, touch_wait...). הדגם רץ על מסלול הניסוי.
+// הפורמט נשמר במכשיר (rk_clics_models) וניתן להמרה לעורך התלת־ממד של Learn Hub (clxToLearnHub).
+const CLX_COLORS = [
+  {id: 'red', hex: '#e53935', he: 'אדום'}, {id: 'yellow', hex: '#fdd835', he: 'צהוב'}, {id: 'blue', hex: '#1f5fd1', he: 'כחול'},
+  {id: 'green', hex: '#2fbf4a', he: 'ירוק'}, {id: 'black', hex: '#2a2f37', he: 'שחור'}, {id: 'white', hex: '#f2f2f2', he: 'לבן'},
+  {id: 'gray', hex: '#8b9099', he: 'אפור'}, {id: 'lightblue', hex: '#79c6ec', he: 'תכלת'}, {id: 'orange', hex: '#fb8c00', he: 'כתום'}];
+const CLX_PARTS = {
+  motor: {icon: '⚙️', he: 'מנוע', k: 'המנוע הופך חשמל לתנועה. בלי מנוע הדגם לא זז.', t: 'המנוע החשמלי הופך אנרגיה חשמלית מהסוללה לתנועה סיבובית שמניעה גלגלים או מדחף.'},
+  wheel: {icon: '🛞', he: 'גלגל', k: 'הגלגל מסתובב כשהמנוע עובד, וכך הדגם נוסע.', t: 'הגלגל הופך סיבוב לתנועה קדימה. גלגל גדול עובר יותר דרך בכל סיבוב.'},
+  prop: {icon: '🌀', he: 'מדחף', k: 'המדחף מסתובב ודוחף אוויר, כמו במאוורר.', t: 'כנפי המדחף נטויות, ולכן כשהן מסתובבות הן דוחפות אוויר לכיוון אחד.'},
+  lamp: {icon: '💡', he: 'נורה', k: 'הנורה מאירה בצבע שבוחרים בתוכנית.', t: 'נורת לד מאירה כשזורם בה חשמל. הבקר בוחר את הצבע ומתי להדליק.'},
+  dist: {icon: '📡', he: 'חיישן מרחק', k: 'חיישן המרחק בודק כמה רחוק הקיר, כמו עטלף שמקשיב להד.', t: 'חיישן אולטרסוני שולח גל קול ומודד כמה זמן לוקח להד לחזור. כך הוא מחשב מרחק.'},
+  touch: {icon: '👆', he: 'חיישן מגע', k: 'חיישן המגע מרגיש כשלוחצים עליו, כמו כפתור.', t: 'חיישן מגע הוא מתג: לחיצה סוגרת מעגל חשמלי, והבקר יודע שנגעו בו.'}};
+// דגמים מקוריים (השראה מקורסי קליקס, לא העתקה). תא: [x, y(שכבה), z, צבע, חלק]. z קטן = חזית הדגם (הכיוון שבו הוא נוסע)
+const CLX_MODELS = [
+  {id: 'lighthouse', icon: '🗼', name: 'מגדלור מהבהב', level: '⭐', lead: 'מגדל עם נורה שמהבהבת כשנוגעים בחיישן',
+    cells: [[4,0,4,2],[5,0,4,2],[6,0,4,2],[4,0,5,2],[5,0,5,2],[6,0,5,2],[4,0,6,2],[5,0,6,2],[6,0,6,2],
+      [5,1,5,0],[6,1,6,0,'touch'],[5,2,5,5],[5,3,5,0],[5,4,5,5],[5,5,5,5,'lamp']],
+    prog: ['touch_wait', 'lamp_color_red', 'wait', 'lamp_color_white', 'wait', 'lamp_color_red', 'wait', 'lamp_off']},
+  {id: 'fan', icon: '🌀', name: 'מאוורר שולחני', level: '⭐', lead: 'מנוע מסובב מדחף, ומפעילים אותו בחיישן מגע',
+    cells: [[4,0,4,6],[5,0,4,6],[6,0,4,6],[4,0,5,6],[5,0,5,6],[6,0,5,6],[4,0,6,6],[5,0,6,6],[6,0,6,6],
+      [5,1,5,4],[6,1,4,0,'touch'],[5,2,5,4],[5,3,5,6,'motor'],[5,3,6,4,'prop']],
+    prog: ['touch_wait', 'motor_rotate_cw', 'motor_rotate_cw', 'note']},
+  {id: 'car', icon: '🚗', name: 'רובי הנוסע', level: '⭐⭐', lead: 'רובוט על גלגלים עם חיישן מרחק: נוסע עד הקיר ועוצר לבד',
+    cells: [[4,0,4,2],[5,0,4,2],[6,0,4,2],[4,0,5,2],[5,0,5,2],[6,0,5,2],[4,0,6,2],[5,0,6,2],[6,0,6,2],[4,0,7,2],[5,0,7,2],[6,0,7,2],
+      [3,0,4,4,'wheel'],[7,0,4,4,'wheel'],[3,0,7,4,'wheel'],[7,0,7,4,'wheel'],
+      [5,1,4,4,'dist'],[4,1,4,0],[6,1,4,0],[4,1,5,1],[5,1,5,1],[6,1,5,1],[4,1,6,1],[5,1,6,6,'motor'],[6,1,6,1],[4,1,7,1],[5,1,7,1],[6,1,7,1],
+      [4,2,5,5],[6,2,5,5],[5,2,5,5,'lamp'],[5,2,7,0,'touch']],
+    prog: ['lamp_color_green', 'distance_wait_near', 'lamp_color_red', 'note', 'motor_backward', 'motor_right', 'lamp_off']}];
+// בלוקי התכנות: אותם שמות כמו ב"תכנות קליקס" (רובוט אלפא). kids = מופיע גם בכיתות א׳–ג׳
+const CLX_BLOCKS = [
+  ['motor_forward', '⬆️ קדימה', 1], ['motor_backward', '⬇️ אחורה', 1], ['motor_left', '↩️ פנייה שמאלה', 1], ['motor_right', '↪️ פנייה ימינה', 1],
+  ['motor_rotate_cw', '🔄 המנוע מסתובב', 1], ['distance_wait_near', '📡 נוסעים עד הקיר', 1], ['touch_wait', '👆 מחכים למגע', 1], ['wait', '⏳ מחכים שנייה', 1],
+  ['lamp_color_red', '🔴 נורה אדומה', 1], ['lamp_color_green', '🟢 נורה ירוקה', 1], ['lamp_color_blue', '🔵 נורה כחולה', 0], ['lamp_color_white', '⚪ נורה לבנה', 1],
+  ['lamp_off', '⚫ מכבים נורה', 1], ['note', '🎵 צליל', 1], ['repeat_3', '🔁 חוזרים 3 פעמים', 0], ['repeat_end', '🔚 סוף החזרה', 0]];
+const CLX_KEY = 'rk_clics_models', CLX_MAX_SAVED = 12, CLX_MAX_BRICKS = 300, CLX_N = 12, CLX_CELL = 0.05;
+// המרה לפורמט העורך של Learn Hub (Model3DData: שכבות של 16×16, הדגם במרכז)
+function clxToLearnHub(cells){
+  const G = 16, off = 2, layers = [];
+  cells.forEach(([x, y, z, c]) => { while (layers.length <= y) layers.push({id: 'layer-' + layers.length, name: 'שכבה ' + (layers.length + 1), visible: true,
+    grid: Array.from({length: G}, () => Array.from({length: G}, () => ({colorId: null})))});
+    const row = layers[y].grid[z + off]; if (row && row[x + off]) row[x + off] = {colorId: CLX_COLORS[c]?.id || 'gray'}; });
+  return {layers, mechanicalParts: cells.filter(q => q[4]).map(([x, y, z, , p]) => ({type: p, x: x + off, y: z + off, z: y}))};
+}
+window.clxToLearnHub = clxToLearnHub;
+async function buildClicsBuilder(el, session){
+  registerHebrewText(); registerWorldFx(); registerPolish(); registerGfx(); registerSky();
+  try { await document.fonts?.load('700 40px Rubik'); } catch {}
+  const later = (fn, ms) => setTimeout(() => { if (!session?.signal.aborted) fn(); }, ms);
+  const btn = (id, label, x, y, w = 0.46, bg = '#1e40af', h = 0.11, size = 58) => `<a-entity class="clickable ui" data-b="${id}" position="${x} ${y} 0.01" he-text="value:${label}; width:${w}; height:${h}; size:${size}; bg:${bg}; color:#fff"
+    animation__e="property: scale; to: 1.06 1.06 1; startEvents: mouseenter; dur: 100" animation__l="property: scale; to: 1 1 1; startEvents: mouseleave; dur: 100"></a-entity>`;
+  const PARTS = Object.keys(CLX_PARTS);
+  const markup = `<a-scene embedded loading-screen="enabled:false" device-orientation-permission-ui="enabled: false" xr-mode-ui="XRMode: xr" webxr="optionalFeatures: local-floor, bounded-floor, hand-tracking"
+      cursor="rayOrigin: mouse" raycaster="objects: .clickable" renderer="antialias:true; colorManagement:true; toneMapping:ACESFilmic; exposure:1.05" rk-polish>
+    <a-sky color="#13233f" material="fog:false" rk-sky="top: #0c1830; mid: #24406e; bottom: #18294a"></a-sky>
+    <a-entity light="type:hemisphere; color:#fff6ee; groundColor:#2a3550; intensity:0.95"></a-entity>
+    <a-entity light="type:directional; color:#fff; intensity:1.15" position="2 5 3"></a-entity>
+    <a-circle rotation="-90 0 0" radius="9" material="color:#22304d; roughness:0.9"></a-circle>
+    <a-plane class="clickable rk-floor" rotation="-90 0 0" width="17" height="17" position="0 0.004 0" material="opacity:0; transparent:true; depthWrite:false"></a-plane>
+    ${Array.from({length: 12}, (_, i) => { const a = i / 12 * Math.PI * 2, x = Math.sin(a) * 6.5, z = Math.cos(a) * 6.5;
+      return `<a-box position="${x.toFixed(2)} ${(0.4 + (i % 3) * 0.35).toFixed(2)} ${z.toFixed(2)}" rotation="0 ${(a * 180 / Math.PI + 20).toFixed(0)} 0" width="0.7" height="${(0.8 + (i % 3) * 0.7).toFixed(2)}" depth="0.7" material="color:${CLX_COLORS[i % 9].hex}; roughness:0.6"></a-box>`; }).join('')}
+    <!-- שולחן הבנייה: 12×12 תאים של 5 ס"מ, בגובה 78 ס"מ (נוח בישיבה ובעמידה) -->
+    <a-box position="0 0.37 -0.75" width="0.74" height="0.74" depth="0.74" material="color:#3b4a6b; roughness:0.8"></a-box>
+    <a-box position="0 0.755 -0.75" width="0.8" height="0.03" depth="0.8" material="color:#ff7a1a; roughness:0.6"></a-box>
+    <a-entity id="clxBuild" class="clickable rk-nopoke" position="0 0.772 -0.75"></a-entity>
+    <!-- מסלול הניסוי: הדגם רץ כאן, מאחורי השולחן ומעט גבוה ממנו כדי שיראו גם בישיבה -->
+    <a-box position="0 0.44 -2.3" width="1.3" height="0.88" depth="2.1" material="color:#2b3856; roughness:0.85"></a-box>
+    <a-box position="0 0.885 -2.3" width="1.26" height="0.01" depth="2.06" material="color:#dfe7f2; roughness:0.9"></a-box>
+    ${[-0.45, -0.15, 0.15, 0.45].map(x => `<a-plane rotation="-90 0 0" position="${x} 0.892 -2.3" width="0.012" height="2" material="color:#9fb3cc; shader:flat"></a-plane>`).join('')}
+    <a-box position="0 1.05 -3.33" width="1.3" height="0.34" depth="0.04" material="color:#ff7a1a"></a-box>
+    <a-entity position="0 1.06 -3.305" he-text="value:🧱 קיר הניסוי; width:0.8; height:0.16; size:70; bg:rgba(0,0,0,0); color:#1a0d00"></a-entity>
+    <a-box position="-0.64 0.93 -2.3" width="0.03" height="0.08" depth="2.1" material="color:#ffc53d"></a-box>
+    <a-box position="0.64 0.93 -2.3" width="0.03" height="0.08" depth="2.1" material="color:#ffc53d"></a-box>
+    <a-entity id="clxRun" class="clickable rk-nopoke" position="0 0.89 -1.55"></a-entity>
+    <a-entity id="clxTitle" position="0 1.86 -1.35" he-text="value:*🧱 סדנת הבנייה של רובוכיף|בונים, מחברים ומתכנתים; width:1.8; height:0.4; size:54; bg:rgba(10,18,36,0.9); border:#ffc53d"></a-entity>
+    <a-entity position="0 2.18 -1.4" he-text="value:*VR כיף; width:0.62; height:0.18; size:110; bg:#6d28d9; color:#fde047; border:#fde047"></a-entity>
+    <!-- בחירת כיתה בפתיחה -->
+    <a-entity id="clxGrade" position="0 1.3 -0.95" rotation="-12 0 0">
+      <a-entity he-text="value:*באיזו כיתה אתם?|כדי שההסברים והקול יתאימו לכם; width:1.2; height:0.3; size:56; bg:rgba(10,18,36,0.94); border:#ffc53d"></a-entity>
+      ${btn('grade:kids', '🧒 כיתות א׳–ג׳', -0.3, -0.26, 0.56, '#16a34a', 0.16, 70)}${btn('grade:teen', '🧑 כיתה ד׳ ומעלה', 0.3, -0.26, 0.56, '#2563eb', 0.16, 70)}
+    </a-entity>
+    <!-- לוח הבנייה (משמאל) -->
+    <a-entity id="clxLeft" position="-0.82 1.16 -0.58" rotation="-8 52 0" scale="0.9 0.9 0.9" visible="false">
+      <a-plane width="1.05" height="1.42" position="0 -0.06 -0.01" material="color:#0c1424; opacity:0.9; transparent:true"></a-plane>
+      ${btn('tool:build', '🧱 בנייה', -0.33, 0.56, 0.3)}${btn('tool:paint', '🎨 צביעה', 0, 0.56, 0.3)}${btn('tool:erase', '🧽 מחיקה', 0.33, 0.56, 0.3)}
+      <a-entity position="0 0.43 0.01" he-text="value:צבע הקובייה; width:0.6; height:0.07; size:48; bg:rgba(0,0,0,0); color:#ffc53d"></a-entity>
+      ${CLX_COLORS.map((c, k) => `<a-circle class="clickable ui" data-b="color:${k}" position="${(-0.4 + k * 0.1).toFixed(2)} 0.34 0.01" radius="0.042" material="color:${c.hex}; shader:flat"></a-circle>`).join('')}
+      <a-ring id="clxColorMark" position="-0.4 0.34 0.012" radius-inner="0.046" radius-outer="0.058" material="color:#fff; shader:flat"></a-ring>
+      <a-entity position="0 0.24 0.01" he-text="value:חלקים מיוחדים; width:0.6; height:0.07; size:48; bg:rgba(0,0,0,0); color:#ffc53d"></a-entity>
+      ${PARTS.map((p, k) => btn('part:' + p, CLX_PARTS[p].icon + ' ' + CLX_PARTS[p].he, k % 2 ? 0.25 : -0.25, 0.14 - Math.floor(k / 2) * 0.13, 0.46, '#7c3aed')).join('')}
+      <a-entity id="clxPartInfo" position="0 -0.3 0.01" he-text="value:בחרו צבע או חלק, ולחצו על השולחן; width:0.98; height:0.17; size:40; bg:rgba(30,41,59,0.9); color:#e2e8f0"></a-entity>
+      ${btn('turn:1', '⟲ סיבוב', -0.25, -0.46, 0.46, '#334155')}${btn('turn:-1', '⟳ סיבוב', 0.25, -0.46, 0.46, '#334155')}
+      ${btn('undo', '↩ ביטול', -0.25, -0.59, 0.46, '#475569')}${btn('clear', '🗑 ניקוי השולחן', 0.25, -0.59, 0.46, '#b91c1c')}
+      <a-entity id="clxCount" position="0 -0.71 0.01" he-text="value:קוביות: 0; width:0.6; height:0.07; size:44; bg:rgba(0,0,0,0); color:#cbd5e1"></a-entity>
+    </a-entity>
+    <!-- לוח ימני: מדריך, תכנות, הדגמים שלי -->
+    <a-entity id="clxRight" position="0.82 1.16 -0.58" rotation="-8 -52 0" scale="0.9 0.9 0.9" visible="false">
+      <a-plane width="1.05" height="1.42" position="0 -0.06 -0.01" material="color:#0c1424; opacity:0.9; transparent:true"></a-plane>
+      ${btn('tab:guide', '📘 מדריך', -0.33, 0.56, 0.3)}${btn('tab:prog', '🤖 תכנות', 0, 0.56, 0.3)}${btn('tab:saved', '📂 שמורים', 0.33, 0.56, 0.3)}
+      <a-entity id="clxTabGuide" position="0 0 0">
+        <a-entity position="0 0.43 0.01" he-text="value:בונים דגם צעד אחר צעד; width:0.8; height:0.07; size:48; bg:rgba(0,0,0,0); color:#ffc53d"></a-entity>
+        ${CLX_MODELS.map((m, k) => btn('model:' + m.id, `${m.icon} ${m.name} ${m.level}`, 0, 0.32 - k * 0.13, 0.9, '#0e7490')).join('')}
+        <a-entity id="clxGuideTxt" position="0 -0.2 0.01" he-text="value:בחרו דגם, וקוביות שקופות יראו איפה לבנות; width:0.98; height:0.3; size:40; bg:rgba(30,41,59,0.9); color:#e2e8f0"></a-entity>
+        ${btn('show', '🪄 הראו לי', -0.25, -0.43, 0.46, '#a16207')}${btn('guideoff', '✋ בנייה חופשית', 0.25, -0.43, 0.46, '#475569')}
+      </a-entity>
+      <a-entity id="clxTabProg" position="0 0 0" visible="false">
+        <a-entity id="clxProgTxt" position="0 0.27 0.01" he-text="value:*התוכנית ריקה|לחצו על בלוקים כדי להוסיף; width:0.98; height:0.46; size:36; bg:rgba(30,41,59,0.92); color:#e2e8f0; border:#22c55e"></a-entity>
+        <a-entity id="clxBlocks"></a-entity>
+        <a-entity id="clxRunRow" position="0 -0.6 0">
+          ${btn('run', '▶️ הפעלה', -0.36, 0, 0.26, '#16a34a', 0.1, 50)}${btn('stop', '⏹ עצירה', -0.1, 0, 0.24, '#b91c1c', 0.1, 50)}${btn('back', '⌫ מחיקה', 0.13, 0, 0.21, '#475569', 0.1, 50)}${btn('ready', '📋 מוכנה', 0.36, 0, 0.23, '#4338ca', 0.1, 50)}
+        </a-entity>
+      </a-entity>
+      <a-entity id="clxTabSaved" position="0 0 0" visible="false">
+        ${btn('save', '💾 שמירה', -0.33, 0.43, 0.3, '#16a34a')}${btn('saveas', '➕ שמירה כחדש', 0, 0.43, 0.3, '#0e7490')}${btn('newm', '🆕 דגם חדש', 0.33, 0.43, 0.3, '#334155')}
+        ${Array.from({length: CLX_MAX_SAVED}, (_, k) => btn('slot:' + k, '—', k % 2 ? 0.25 : -0.25, 0.29 - Math.floor(k / 2) * 0.11, 0.46, '#1e293b', 0.095, 44)).join('')}
+        ${btn('open', '📂 פתיחה', -0.25, -0.43, 0.46, '#2563eb')}${btn('del', '🗑 מחיקת דגם', 0.25, -0.43, 0.46, '#b91c1c')}
+        <a-entity id="clxSavedTxt" position="0 -0.58 0.01" he-text="value:בחרו דגם מהרשימה; width:0.98; height:0.12; size:40; bg:rgba(30,41,59,0.9); color:#e2e8f0"></a-entity>
+      </a-entity>
+      ${btn('touchnow', '👆 לחיצה על חיישן המגע', 0, -0.76, 0.9, '#db2777', 0.12, 60)}
+    </a-entity>
+    <a-entity id="rkRig" rk-move>
+      <a-entity camera look-controls="reverseMouseDrag: true" position="0 1.6 0"></a-entity>
+      <a-entity id="clxR" laser-controls="hand: right" raycaster="objects: .clickable; far: 8; lineColor: #ffc53d"></a-entity>
+      <a-entity id="clxL" laser-controls="hand: left" raycaster="objects: .clickable; far: 8; lineColor: #ffc53d"></a-entity>
+      <a-entity hand-tracking-controls="hand: left; modelColor: #f2c9a0"></a-entity><a-entity hand-tracking-controls="hand: right; modelColor: #f2c9a0"></a-entity>
+      <a-entity class="clickable" data-btn="exit" position="-1.05 0.72 -0.2" rotation="-30 70 0" he-text="value:✖ סיום; width:0.36; height:0.14; size:80; bg:rgba(239,68,68,0.95); color:#ffffff"></a-entity>
+    </a-entity>
+  </a-scene>`;
+  if (session) { if (!session.mount(markup)) return; } else el.innerHTML = markup;
+  const sc = el.querySelector('a-scene'), $e = q => el.querySelector(q);
+  await new Promise(r => sc.hasLoaded ? r() : sc.addEventListener('loaded', r, {once: true}));
+  const buildEl = $e('#clxBuild'), runEl = $e('#clxRun');
+  const fx = n => { try { RKX.fx(n); } catch {} }, buzz = (p, ms) => { try { RKX.buzz(p, ms); } catch {} };
+  const speakTxt = t => { try { RKX.speak(String(t).replace(/^\*/, '').split('|').join('. ')); } catch {} };
+  // say: הלוח העליון. talk=true גם מקריא (רק משפטים קבועים, בלי מספרים שמשתנים)
+  const say = (t, talk) => { $e('#clxTitle').setAttribute('he-text', 'value', t); if (talk) speakTxt(t); };
+  const setTxt = (q, t) => $e(q).setAttribute('he-text', 'value', t);
+  const st = {tool: 'build', color: 2, part: null, grade: null, tab: 'guide', guide: null, gstep: 0, prog: [], slot: -1, openId: null, stars: 0, done: new Set(), told: new Set(), clearAt: 0, delAt: 0};
+  const kids = () => st.grade === 'kids';
+  const listen = (t, ev, fn) => t.addEventListener(ev, fn, {signal: session?.signal});
+  // ---- הצגה והסתרה: קבוצה מוסתרת לא נלחצת ----
+  const show = (q, on) => { const g = typeof q === 'string' ? $e(q) : q; if (!g) return; g.setAttribute('visible', on);
+    [g, ...g.querySelectorAll('[data-b]')].forEach(b => { if (b.dataset?.b) b.classList.toggle('clickable', !!on); }); refreshRays(); };
+  const refreshRays = () => [sc, ...sc.querySelectorAll('[raycaster]')].forEach(n => { try { n.components?.raycaster?.refreshObjects?.(); } catch {} });
+  // ---- גאומטריה וחומרים משותפים (ביצועים במשקפת) ----
+  const C = CLX_CELL, half = (CLX_N - 1) / 2;
+  const tex = (() => { const cv = document.createElement('canvas'); cv.width = cv.height = 64; const g = cv.getContext('2d');
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 64, 64); g.strokeStyle = 'rgba(0,0,0,0.22)'; g.lineWidth = 6; g.strokeRect(3, 3, 58, 58);
+    g.strokeStyle = 'rgba(0,0,0,0.13)'; g.lineWidth = 4; g.strokeRect(22, 22, 20, 20); const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t; })();
+  const GEO = {brick: new THREE.BoxGeometry(C * 0.97, C * 0.97, C * 0.97), cyl: new THREE.CylinderGeometry(1, 1, 1, 20), sph: new THREE.SphereGeometry(1, 18, 12), box: new THREE.BoxGeometry(1, 1, 1)};
+  const mats = {}; const brickMat = c => mats['b' + c] || (mats['b' + c] = new THREE.MeshStandardMaterial({color: CLX_COLORS[c].hex, map: tex, roughness: 0.5, metalness: 0.02}));
+  const solid = hex => mats[hex] || (mats[hex] = new THREE.MeshStandardMaterial({color: hex, roughness: 0.45, metalness: 0.15}));
+  const piece = (geo, mat, sx, sy, sz, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(GEO[geo], mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); return m; };
+  // חלק מיוחד כקבוצת צורות. fresh = חומר נפרד לנורה (במסלול היא משנה צבע)
+  const partObj = (p, fresh) => { const g = new THREE.Group(), s = C * 0.97;
+    if (p === 'motor') { g.add(piece('box', solid('#4b5563'), s, s * 0.8, s, 0, -s * 0.1)); const ax = piece('cyl', solid('#fb8c00'), s * 0.16, s * 0.5, s * 0.16, 0, 0, s * 0.45); ax.rotation.x = Math.PI / 2; g.add(ax);
+      g.add(piece('box', solid('#facc15'), s * 0.5, s * 0.08, s * 0.3, 0, s * 0.32)); }
+    else if (p === 'wheel') { const w = new THREE.Group(); w.name = 'wheel'; const t = piece('cyl', solid('#1f2328'), s * 0.62, s * 0.5, s * 0.62); t.rotation.z = Math.PI / 2; w.add(t);
+      const h = piece('cyl', solid('#cbd5e1'), s * 0.26, s * 0.54, s * 0.26); h.rotation.z = Math.PI / 2; w.add(h); w.add(piece('box', solid('#94a3b8'), s * 0.56, s * 0.08, s * 0.7)); g.add(w); }
+    else if (p === 'prop') { const hub = piece('cyl', solid('#94a3b8'), s * 0.12, s * 0.5, s * 0.12); hub.rotation.x = Math.PI / 2; g.add(hub); const sp = new THREE.Group(); sp.name = 'prop';
+      [0, 1, 2].forEach(i => { const b = piece('box', solid('#38bdf8'), s * 0.22, s * 1.15, s * 0.05); const arm = new THREE.Group(); b.position.y = s * 0.55; b.rotation.y = 0.35; arm.add(b); arm.rotation.z = i * Math.PI * 2 / 3; sp.add(arm); });
+      sp.add(piece('sph', solid('#fb8c00'), s * 0.14, s * 0.14, s * 0.14)); sp.position.z = s * 0.25; g.add(sp); }
+    else if (p === 'lamp') { g.add(piece('cyl', solid('#475569'), s * 0.45, s * 0.35, s * 0.45, 0, -s * 0.32));
+      const bulb = new THREE.Mesh(GEO.sph, fresh ? new THREE.MeshStandardMaterial({color: '#fff7d6', emissive: '#000000', roughness: 0.2, transparent: true, opacity: 0.92}) : solid('#fff3b0'));
+      bulb.scale.setScalar(s * 0.42); bulb.position.y = s * 0.1; bulb.name = 'bulb'; g.add(bulb); }
+    else if (p === 'dist') { g.add(piece('box', solid('#1d4ed8'), s, s * 0.6, s * 0.7, 0, -s * 0.15));
+      [-1, 1].forEach(k => { const e = piece('cyl', solid('#d1d5db'), s * 0.2, s * 0.25, s * 0.2, k * s * 0.24, -s * 0.12, -s * 0.42); e.rotation.x = Math.PI / 2; g.add(e); }); }
+    else if (p === 'touch') { g.add(piece('box', solid('#334155'), s, s * 0.6, s, 0, -s * 0.2)); g.add(piece('cyl', solid('#ef4444'), s * 0.3, s * 0.3, s * 0.3, 0, s * 0.22)); }
+    return g; };
+  const cellPos = (x, y, z, v = new THREE.Vector3()) => v.set((x - half) * C, (y + 0.5) * C, (z - half) * C);
+  // ---- השולחן: קבוצת הדגם (מסתובבת), לוח בסיס עם קווי רשת ----
+  // setObject3D: כך הקרניים של A-Frame בודקות את הקוביות (הן עוברות רק על object3DMap)
+  const grid = new THREE.Group(); buildEl.setObject3D('clx', grid);
+  const runRoot = new THREE.Group(); runEl.setObject3D('clx', runRoot);
+  const base = new THREE.Mesh(new THREE.BoxGeometry(CLX_N * C, 0.012, CLX_N * C), new THREE.MeshStandardMaterial({color: '#e9eef5', roughness: 0.85}));
+  base.position.y = -0.006; base.userData.base = true; base.el = buildEl; grid.add(base);
+  { const pts = []; for (let i = 0; i <= CLX_N; i++) { const a = (i - CLX_N / 2) * C, e = CLX_N / 2 * C; pts.push(-e, 0.001, a, e, 0.001, a, a, 0.001, -e, a, 0.001, e); }
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+    const lines = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({color: '#9fb0c8'})); lines.raycast = () => {}; grid.add(lines);
+    const front = new THREE.Mesh(new THREE.BoxGeometry(CLX_N * C, 0.004, 0.012), new THREE.MeshBasicMaterial({color: '#ef4444'})); front.position.set(0, 0.002, -CLX_N / 2 * C - 0.006); front.raycast = () => {}; grid.add(front); }
+  const cells = new Map(), hist = []; const key = (x, y, z) => x + ',' + y + ',' + z;
+  const inside = (x, y, z) => x >= 0 && z >= 0 && y >= 0 && x < CLX_N && z < CLX_N && y < CLX_N;
+  const meshFor = (x, y, z, c, p, fresh) => { const o = p ? partObj(p, fresh) : new THREE.Mesh(GEO.brick, brickMat(c)); cellPos(x, y, z, o.position); return o; };
+  const tag = (o, k, owner) => o.traverse(m => { m.userData.clx = k; m.el = owner; });
+  const updCount = () => { setTxt('#clxCount', `קוביות וחלקים: ${cells.size} מתוך ${CLX_MAX_BRICKS}`); };
+  const add = (x, y, z, c, p, rec = true) => { const k = key(x, y, z); if (cells.has(k) || !inside(x, y, z)) return false;
+    const o = meshFor(x, y, z, c, p); tag(o, k, buildEl); grid.add(o); cells.set(k, {x, y, z, c, p: p || '', o});
+    if (rec) { hist.push({t: 'add', k}); if (hist.length > 200) hist.shift(); }
+    o.scale.setScalar(0.2); const t0 = performance.now(); ticks.add(function grow(){ const q = Math.min(1, (performance.now() - t0) / 180); o.scale.setScalar(0.2 + 0.8 * q); if (q >= 1) ticks.delete(grow); });
+    updCount(); return true; };
+  const del = (k, rec = true) => { const d = cells.get(k); if (!d) return null; grid.remove(d.o); cells.delete(k); if (rec) hist.push({t: 'del', d: {...d}}); updCount(); return d; };
+  const repaint = (k, c, rec = true) => { const d = cells.get(k); if (!d || d.p || d.c === c) return false; if (rec) hist.push({t: 'paint', k, c0: d.c}); d.c = c; d.o.material = brickMat(c); return true; };
+  const clearAll = rec => { const list = [...cells.values()].map(d => ({...d})); [...cells.keys()].forEach(k => del(k, false)); if (rec && list.length) hist.push({t: 'clear', list}); };
+  const undo = () => { const a = hist.pop(); if (!a) { say('*↩ אין מה לבטל|עוד לא בניתם כלום'); return; }
+    if (a.t === 'add') del(a.k, false); else if (a.t === 'del') add(a.d.x, a.d.y, a.d.z, a.d.c, a.d.p, false); else if (a.t === 'paint') repaint(a.k, a.c0, false);
+    else if (a.t === 'clear') a.list.forEach(d => add(d.x, d.y, d.z, d.c, d.p, false));
+    fx('whoosh'); guideCheck(); };
+  // ---- תנועה בכל פריים (בתוך ה-VR ה-requestAnimationFrame של הדף נעצר) ----
+  const ticks = new Set();
+  if (!AFRAME.components['rk-clx-tick']) AFRAME.registerComponent('rk-clx-tick', {tick(t, dt){ (this.el.__clxTicks || []).forEach(f => f(t, dt)); }});
+  sc.__clxTicks = ticks; sc.setAttribute('rk-clx-tick', ''); session?.signal.addEventListener('abort', () => ticks.clear());
+  // ---- הלחיצה: תא היעד מתוך הפגיעה (פאה של קובייה או לוח הבסיס) ----
+  const tmpV = new THREE.Vector3();
+  const target = I => { if (!I?.object) return null; let o = I.object; while (o && o.userData.clx === undefined && !o.userData.base) o = o.parent; if (!o) return null;
+    if (o.userData.base) { const p = grid.worldToLocal(tmpV.copy(I.point)); const x = Math.floor(p.x / C + CLX_N / 2), z = Math.floor(p.z / C + CLX_N / 2);
+      return {hit: null, at: inside(x, 0, z) ? {x, y: 0, z} : null}; }
+    const k = o.userData.clx, d = cells.get(k); if (!d) return null;
+    let n = I.face?.normal && !d.p ? I.face.normal.clone() : null;
+    if (n) { if (I.object !== d.o) n = null; else n.set(Math.round(n.x), Math.round(n.y), Math.round(n.z)); }
+    const at = n ? {x: d.x + n.x, y: d.y + n.y, z: d.z + n.z} : {x: d.x, y: d.y + 1, z: d.z};
+    return {hit: k, at: inside(at.x, at.y, at.z) && !cells.has(key(at.x, at.y, at.z)) ? at : null}; };
+  const tellPart = p => { const P = CLX_PARTS[p]; setTxt('#clxPartInfo', `*${P.icon} ${P.he}|${kids() ? P.k : P.t}`); if (!st.told.has(p)) { st.told.add(p); speakTxt(`${P.he}. ${kids() ? P.k : P.t}`); } };
+  const place = I => { const T = target(I); if (!T) return;
+    if (st.tool === 'erase') { if (!T.hit) { say('*🧽 מחיקה|כוונו אל קובייה ולחצו'); return; } del(T.hit); fx('whoosh'); buzz(0.4, 40); guideCheck(); return; }
+    if (st.tool === 'paint') { if (!T.hit) return; const d = cells.get(T.hit); if (d?.p) { say('*🎨 צביעה|את החלקים המיוחדים לא צובעים|צובעים רק קוביות'); return; }
+      if (repaint(T.hit, st.color)) { fx('select'); buzz(0.3, 30); guideCheck(); } return; }
+    if (!T.at) { say('*🧱 אין כאן מקום|בוחרים פאה פנויה של קובייה או את לוח השולחן'); fx('wrong'); return; }
+    if (cells.size >= CLX_MAX_BRICKS) { say(`*🧱 הגעתם למקסימום|אפשר עד ${CLX_MAX_BRICKS} קוביות וחלקים בדגם אחד|מחקו כמה או שמרו והתחילו דגם חדש`); fx('wrong'); return; }
+    const {x, y, z} = T.at; add(x, y, z, st.color, st.part); fx('pop'); buzz(0.45, 40);
+    if (st.part) tellPart(st.part); guideCheck({x, y, z}); };
+  listen(buildEl, 'click', e => place(e.detail?.intersection));
+  // ---- קובייה שקופה שמראה איפה תיבנה הקובייה (בכל קרן: שלט, יד, עכבר) ----
+  const ghostMat = new THREE.MeshBasicMaterial({color: '#ffffff', transparent: true, opacity: 0.45, depthWrite: false});
+  const ghost = new THREE.Mesh(new THREE.BoxGeometry(C * 1.02, C * 1.02, C * 1.02), ghostMat); ghost.visible = false; ghost.raycast = () => {}; grid.add(ghost);
+  const rays = () => [...el.querySelectorAll('[laser-controls], .rk-hray')].concat(sc);
+  const hover = () => { let T = null;
+    for (const r of rays()) { const rc = r.components?.raycaster; const I = rc?.intersections?.[0]; if (I && I.object?.el === buildEl) { T = target(I); if (T) break; } }
+    if (!T || st.running) { ghost.visible = false; return; }
+    if (st.tool === 'build' && T.at) { cellPos(T.at.x, T.at.y, T.at.z, ghost.position); ghostMat.color.set(st.part ? '#c4b5fd' : CLX_COLORS[st.color].hex); ghost.visible = true; }
+    else if (st.tool !== 'build' && T.hit) { const d = cells.get(T.hit); cellPos(d.x, d.y, d.z, ghost.position); ghostMat.color.set(st.tool === 'erase' ? '#ff2d2d' : CLX_COLORS[st.color].hex); ghost.visible = true; }
+    else ghost.visible = false; };
+  let hT = 0; ticks.add(t => { if (t - hT > 60) { hT = t; hover(); } });
+  // ---- כלים ----
+  const setTool = t => { st.tool = t; el.querySelectorAll('[data-b^="tool:"]').forEach(b => b.setAttribute('he-text', 'bg', b.dataset.b === 'tool:' + t ? '#f59e0b' : '#1e40af'));
+    if (t !== 'build') { st.part = null; markParts(); } };
+  const markParts = () => el.querySelectorAll('[data-b^="part:"]').forEach(b => b.setAttribute('he-text', 'bg', b.dataset.b === 'part:' + st.part ? '#f59e0b' : '#7c3aed'));
+  const setColor = k => { st.color = k; const m = $e('#clxColorMark'); m.setAttribute('position', `${(-0.4 + k * 0.1).toFixed(2)} 0.34 0.012`); };
+  const pickColor = k => { setColor(k); st.part = null; markParts(); if (st.tool === 'erase') setTool('build');
+    setTxt('#clxPartInfo', `*🧱 קובייה ${CLX_COLORS[k].he}|לחצו על השולחן או על פאה של קובייה`); };
+  const pickPart = p => { st.part = p; setTool('build'); st.part = p; markParts(); tellPart(p); };
+  // ---- מדריך צעד אחר צעד ----
+  const gGroup = new THREE.Group(); grid.add(gGroup);
+  const gMat = new THREE.MeshBasicMaterial({color: '#7dd3fc', transparent: true, opacity: 0.35, depthWrite: false});
+  ticks.add(t => { if (gGroup.children.length) gMat.opacity = 0.22 + 0.18 * (0.5 + 0.5 * Math.sin(t / 260)); });
+  const okCell = q => { const d = cells.get(key(q[0], q[1], q[2])); return d && (q[4] ? d.p === q[4] : !d.p && d.c === q[3]); };
+  const guideCheck = justAt => { const M = st.guide; if (!M) return;
+    const layers = [...new Set(M.cells.map(q => q[1]))].sort((a, b) => a - b);
+    let layer = layers.find(L => M.cells.some(q => q[1] === L && !okCell(q)));
+    if (justAt) { const want = M.cells.find(q => q[0] === justAt.x && q[1] === justAt.y && q[2] === justAt.z), d = cells.get(key(justAt.x, justAt.y, justAt.z));
+      if (want && d && !okCell(want)) { const need = want[4] ? CLX_PARTS[want[4]].icon + ' ' + CLX_PARTS[want[4]].he : 'קובייה ' + CLX_COLORS[want[3]].he;
+        say(`*💡 כמעט!|כאן צריך ${need}|${want[4] ? 'מחקו ובנו שוב עם החלק הנכון' : 'אפשר לצבוע עם 🎨 צביעה'}`); fx('wrong'); }
+      else if (!want) say('*🧱 בנייה חופשית|הקובייה הזאת לא בדגם, וזה בסדר|הקוביות השקופות מראות את הדגם'); }
+    gGroup.clear();
+    if (layer === undefined) { const first = !st.done.has(M.id); st.done.add(M.id); st.guide = null;
+      setTxt('#clxGuideTxt', `*🎉 ${M.name} מוכן!|עכשיו מתכנתים: לשונית 🤖 תכנות, 📋 מוכנה ואז ▶️ הפעלה`);
+      say('*🎉 כל הכבוד! הדגם מוכן|עכשיו מתכנתים אותו ומפעילים', true); fx('correct'); buzz(0.8, 160);
+      if (first) { st.prog = M.prog.map(blockOf); drawProg(); }
+      st.stars++; try { document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: st.done.size, total: CLX_MODELS.length, kind: 'build'}})); } catch {}
+      return; }
+    const left = M.cells.filter(q => q[1] === layer && !okCell(q));
+    left.forEach(q => { const o = q[4] ? partObj(q[4]) : new THREE.Mesh(GEO.brick, gMat); if (q[4]) o.traverse(m => { if (m.isMesh) m.material = gMat; });
+      cellPos(q[0], q[1], q[2], o.position); o.traverse(m => { m.raycast = () => {}; }); gGroup.add(o); });
+    const L = layers.indexOf(layer) + 1, next = left[0], need = next[4] ? CLX_PARTS[next[4]].icon + ' ' + CLX_PARTS[next[4]].he : '🧱 קובייה ' + CLX_COLORS[next[3]].he;
+    setTxt('#clxGuideTxt', `*${M.icon} ${M.name} · שכבה ${L} מתוך ${layers.length}|נשארו בשכבה: ${left.length}|הבא: ${need}`);
+    // בכיתות א׳–ג׳ הצבע או החלק הבא נבחר לבד
+    if (kids() && st.tool === 'build') { if (next[4]) { if (st.part !== next[4]) { st.part = next[4]; markParts(); } } else { st.part = null; markParts(); setColor(next[3]); } } };
+  const startGuide = id => { const M = CLX_MODELS.find(m => m.id === id); if (!M) return;
+    if (cells.size && !confirmClear('guide')) { say('*🧱 על השולחן כבר יש דגם|לחצו שוב על הדגם כדי לפנות את השולחן ולהתחיל|(שמרו קודם ב-📂 שמורים אם צריך)'); return; }
+    clearAll(true); st.guide = M; st.openId = null; setTool('build'); say(`*${M.icon} ${M.name}|${M.lead}|בונים לפי הקוביות השקופות, שכבה אחרי שכבה`); speakTxt(M.name + '. ' + M.lead);
+    guideCheck(); fx('whoosh'); };
+  let confirmKey = '', confirmAt = 0;
+  const confirmClear = k => { const now = performance.now(); if (confirmKey === k && now - confirmAt < 4000) { confirmKey = ''; return true; } confirmKey = k; confirmAt = now; return false; };
+  const showMe = () => { const M = st.guide; if (!M) { say('*🪄 הראו לי|קודם בוחרים דגם במדריך'); return; }
+    const layers = [...new Set(M.cells.map(q => q[1]))].sort((a, b) => a - b), layer = layers.find(L => M.cells.some(q => q[1] === L && !okCell(q)));
+    const q = M.cells.find(q => q[1] === layer && !okCell(q)); if (!q) return; const k = key(q[0], q[1], q[2]); if (cells.has(k)) del(k);
+    add(q[0], q[1], q[2], q[3], q[4]); fx('pop'); if (q[4]) tellPart(q[4]); guideCheck(); };
+  // ---- תכנות ----
+  const blockOf = type => { const b = CLX_BLOCKS.find(x => x[0] === type); return {type, label: b ? b[1] : type, value: type === 'repeat_3' ? 3 : 1}; };
+  const drawBlocks = () => { const list = CLX_BLOCKS.filter(b => !kids() || b[2]); const g = $e('#clxBlocks'); g.innerHTML = list.map((b, k) =>
+      btn('blk:' + b[0], b[1], [-0.33, 0, 0.33][k % 3], -0.02 - Math.floor(k / 3) * 0.1, 0.31, b[0].startsWith('lamp') ? '#a16207' : b[0].startsWith('motor') || b[0] === 'distance_wait_near' ? '#1d4ed8' : b[0].startsWith('repeat') ? '#7c3aed' : '#0f766e', 0.088, 40)).join('');
+    g.querySelectorAll('.ui').forEach(bindUi); show('#clxTabProg', st.tab === 'prog'); };
+  const drawProg = () => { if (!st.prog.length) { setTxt('#clxProgTxt', '*התוכנית ריקה|לחצו על בלוקים כדי להוסיף, או על 📋 מוכנה'); return; }
+    let depth = 0; const rows = st.prog.map((b, i) => { if (b.type === 'repeat_end') depth = Math.max(0, depth - 1); const r = `${i + 1}. ${'   '.repeat(depth)}${b.label}`; if (b.type === 'repeat_3') depth++; return r; });
+    const cols = rows.length > 6 ? [rows.slice(0, 6), rows.slice(6)] : [rows];
+    setTxt('#clxProgTxt', '*🤖 התוכנית|' + (cols.length > 1 ? cols[0].map((r, i) => (cols[1][i] ? cols[1][i] + '      ' : '') + r).join('|') : rows.join('|'))); };
+  const MAXP = 12;
+  const addBlock = t => { if (st.running) return; if (st.prog.length >= MAXP) { say(`*🤖 התוכנית מלאה|אפשר עד ${MAXP} בלוקים|לחצו ⌫ כדי למחוק את האחרון`); fx('wrong'); return; }
+    st.prog.push(blockOf(t)); drawProg(); buzz(0.3, 30); };
+  // ---- המסלול: הדגם עובר למסלול בגודל כפול ונוסע ----
+  const RS = 2, run = {g: null, wheels: [], props: [], bulbs: [], x: 0, z: -1.55, h: 0, v: 0, turn: 0, spin: 0, r: 0.1, waitTouch: null};
+  const STAGE = {x0: -0.6, x1: 0.6, z0: -3.3, z1: -1.3};
+  const has = p => [...cells.values()].some(d => d.p === p), count = p => [...cells.values()].filter(d => d.p === p).length;
+  const buildRunner = () => { if (run.g) runRoot.remove(run.g); const g = new THREE.Group(), m = new THREE.Group(); g.add(m); run.wheels = []; run.props = []; run.bulbs = [];
+    cells.forEach(d => { const o = meshFor(d.x, d.y, d.z, d.c, d.p, true); tag(o, 'run', runEl); m.add(o);
+      o.traverse(q => { if (q.name === 'wheel') run.wheels.push(q); if (q.name === 'prop') run.props.push(q); if (q.name === 'bulb') run.bulbs.push(q); }); });
+    m.scale.setScalar(RS); const b = new THREE.Box3().setFromObject(m), c = b.getCenter(new THREE.Vector3()); m.position.set(-c.x, -b.min.y, -c.z);
+    run.r = Math.max(b.max.x - b.min.x, b.max.z - b.min.z) / 2; run.g = g; runRoot.add(g); run.x = 0; run.z = STAGE.z1 - run.r - 0.05; run.h = 0; place2(); };
+  const place2 = () => { if (!run.g) return; runEl.object3D.position.set(run.x, 0.89, run.z); run.g.rotation.y = run.h; };
+  const dir = () => tmpV.set(-Math.sin(run.h), 0, -Math.cos(run.h));
+  const distAhead = () => { const d = dir(); let t = 9; if (d.x > 1e-3) t = Math.min(t, (STAGE.x1 - run.x) / d.x); if (d.x < -1e-3) t = Math.min(t, (STAGE.x0 - run.x) / d.x);
+    if (d.z > 1e-3) t = Math.min(t, (STAGE.z1 - run.z) / d.z); if (d.z < -1e-3) t = Math.min(t, (STAGE.z0 - run.z) / d.z); return Math.max(0, t - run.r); };
+  let bumped = false;
+  ticks.add((t, dt) => { const s = Math.min(0.05, (dt || 16) / 1000); if (!run.g) return;
+    if (run.v && run.wheels.length >= 2) { const d = dir(), nx = run.x + d.x * run.v * s, nz = run.z + d.z * run.v * s;
+      if (nx - run.r < STAGE.x0 || nx + run.r > STAGE.x1 || nz - run.r < STAGE.z0 || nz + run.r > STAGE.z1) { if (!bumped) { bumped = true; fx('boing'); buzz(0.6, 80); } }
+      else { run.x = nx; run.z = nz; bumped = false; } }
+    if (run.turn) { const k = Math.sign(run.turn) * Math.min(Math.abs(run.turn), 2.0 * s); run.h += k; run.turn -= k; }
+    const wheelSpd = run.wheels.length >= 2 ? (run.v / 0.03 + (run.turn ? 6 : 0)) : 0;
+    run.wheels.forEach(w => { w.rotation.x -= wheelSpd * s; });
+    if (run.spin) run.props.forEach(p => { p.rotation.z += run.spin * s; });
+    place2(); });
+  const sleep = ms => new Promise((res, rej) => { const t0 = performance.now(); const f = () => { if (!st.running || st.running.stop) { ticks.delete(f); rej('stop'); } else if (performance.now() - t0 >= ms) { ticks.delete(f); res(); } }; ticks.add(f); });
+  const lamp = hex => run.bulbs.forEach(b => { b.material.emissive.set(hex || '#000000'); b.material.emissiveIntensity = hex ? 1.6 : 0; b.material.color.set(hex || '#fff7d6'); });
+  const NOTES = [523, 587, 659, 698, 784, 880]; let noteI = 0;
+  const note = () => { try { if (RKX.init()) RKX.tone(NOTES[noteI++ % NOTES.length], RKX.ctx.currentTime + 0.01, 0.35, {type: 'triangle', g: 0.22, dest: RKX.dest('fx', new THREE.Vector3(run.x, 1.0, run.z))}); } catch {} };
+  const moving = async (v, sec) => { run.v = v; run.spin = 14; try { await sleep(sec * 1000); } finally { run.v = 0; run.spin = 0; } };
+  const exec = async (list) => { for (let i = 0; i < list.length; i++) { const b = list[i]; if (st.running?.stop) throw 'stop'; st.running.at = b;
+      if (b.type === 'repeat_3') { let d = 1, j = i + 1; for (; j < list.length; j++) { if (list[j].type === 'repeat_3') d++; if (list[j].type === 'repeat_end' && !--d) break; }
+        const body = list.slice(i + 1, j); for (let r = 0; r < (b.value || 3); r++) await exec(body); i = j; continue; }
+      if (b.type === 'motor_forward') await moving(0.3, 1.2); else if (b.type === 'motor_backward') await moving(-0.3, 1.2);
+      else if (b.type === 'motor_left' || b.type === 'motor_right') { run.spin = 14; run.turn = (b.type === 'motor_left' ? 1 : -1) * Math.PI / 2; await sleep(900); run.spin = 0; }
+      else if (b.type === 'motor_rotate_cw') { run.spin = 26; if (run.wheels.length >= 2) run.turn = -Math.PI * 2; await sleep(1800); run.spin = 0; }
+      else if (b.type === 'distance_wait_near') { run.v = 0.3; run.spin = 14; const t0 = performance.now();
+        try { while (distAhead() > 0.18) { if (performance.now() - t0 > 9000) break; await sleep(50); } } finally { run.v = 0; run.spin = 0; }
+        if (distAhead() <= 0.18) say(kids() ? '*📡 החיישן ראה את הקיר!|התוכנית עצרה את המנוע' : '*📡 חיישן המרחק מדד שהקיר קרוב|המדידה גרמה לתוכנית לעצור את המנוע: זה משוב מחיישן'); }
+      else if (b.type === 'touch_wait') { say('*👆 הרובוט מחכה למגע|לחצו על חיישן המגע של הדגם במסלול|או על הכפתור הוורוד בלוח', true); show($e('[data-b="touchnow"]'), true);
+        try { await new Promise((res, rej) => { run.waitTouch = res; sleep(30000).then(() => rej('timeout'), rej); }); }
+        catch (e) { if (e === 'timeout') say('*👆 חיכינו למגע ולא הגיע|לחצו ▶️ הפעלה ונסו שוב'); throw e === 'timeout' ? 'stop' : e; }
+        finally { run.waitTouch = null; show($e('[data-b="touchnow"]'), false); } fx('select'); }
+      else if (b.type === 'wait') await sleep(1000);
+      else if (b.type.startsWith('lamp_color_')) { lamp({red: '#ff2a2a', green: '#22ff55', blue: '#3b82ff', white: '#ffffff', yellow: '#ffe14d'}[b.type.slice(11)]); await sleep(250); }
+      else if (b.type === 'lamp_off') { lamp(null); await sleep(150); }
+      else if (b.type === 'note') { note(); await sleep(400); }
+      else if (b.type === 'repeat_end') continue; } };
+  const check = () => { if (!cells.size) return '*🧱 עוד אין דגם|קודם בונים דגם על השולחן, או בוחרים דגם במדריך';
+    if (!st.prog.length) return '*🤖 התוכנית ריקה|הוסיפו בלוקים, או לחצו 📋 מוכנה לתוכנית לדוגמה';
+    const T = new Set(st.prog.map(b => b.type));
+    const motor = [...T].some(t => t.startsWith('motor_') || t === 'distance_wait_near');
+    if (motor && !has('motor')) return '*⚙️ חסר מנוע|כדי שהדגם יזוז צריך מנוע|הוסיפו ⚙️ מנוע לדגם';
+    if ((T.has('motor_forward') || T.has('motor_backward') || T.has('motor_left') || T.has('motor_right') || T.has('distance_wait_near')) && count('wheel') < 2 && !has('prop')) return '*🛞 חסרים גלגלים|כדי לנסוע צריך לפחות 2 גלגלים';
+    if (T.has('distance_wait_near') && !has('dist')) return '*📡 חסר חיישן מרחק|בלי חיישן הרובוט לא יודע שהקיר קרוב|הוסיפו 📡 חיישן מרחק בחזית';
+    if (T.has('distance_wait_near') && count('wheel') < 2) return '*📡 נוסעים עד הקיר|כדי לנסוע צריך לפחות 2 גלגלים';
+    if (T.has('touch_wait') && !has('touch')) return '*👆 חסר חיישן מגע|התוכנית מחכה למגע, אבל בדגם אין חיישן מגע';
+    if ([...T].some(t => t.startsWith('lamp')) && !has('lamp')) return '*💡 חסרה נורה|בתוכנית יש נורה, אבל בדגם אין נורה';
+    let d = 0; for (const b of st.prog) { if (b.type === 'repeat_3') d++; if (b.type === 'repeat_end' && --d < 0) return '*🔚 סוף חזרה בלי התחלה|לפני 🔚 צריך 🔁 חוזרים 3 פעמים'; }
+    return null; };
+  const runProg = async () => { if (st.running) return; const err = check(); if (err) { say(err, true); fx('wrong'); return; }
+    buildRunner(); st.running = {stop: false}; bumped = false; ghost.visible = false; say('*▶️ התוכנית רצה|מסתכלים על מסלול הניסוי מאחורי השולחן', true); fx('whoosh');
+    let ok = true; try { await exec(st.prog); } catch (e) { ok = false; if (e !== 'stop') { console.error(e); try { errLog('vr', 'clics run', {message: String(e?.message || e)}); } catch {} say('*⚠️ משהו השתבש בהרצה|לחצו ▶️ הפעלה ונסו שוב'); } }
+    run.v = 0; run.spin = 0; run.turn = 0; const stopped = st.running.stop; st.running = null;
+    if (ok) { say('*✅ התוכנית הסתיימה|רוצים לשנות? מוסיפים בלוקים ומפעילים שוב', true); fx('correct');
+      try { document.dispatchEvent(new CustomEvent('rk-quiz', {detail: {correct: Math.max(1, st.done.size), total: CLX_MODELS.length, kind: 'build'}})); } catch {} }
+    else if (stopped) say('*⏹ עצרנו|לחצו ▶️ הפעלה כדי להתחיל מההתחלה'); };
+  listen(runEl, 'click', () => { if (run.waitTouch) run.waitTouch(); });
+  // ---- הדגמים שלי: שמירה במכשיר, פתיחה, מחיקה ----
+  const loadSaved = () => { try { const a = JSON.parse(localStorage.getItem(CLX_KEY) || '[]'); return Array.isArray(a) ? a.filter(m => m && Array.isArray(m.cells)) : []; } catch { return []; } };
+  const writeSaved = a => { try { localStorage.setItem(CLX_KEY, JSON.stringify(a)); return true; } catch { say('*⚠️ אין מקום לשמור|מחקו דגם ישן ונסו שוב'); fx('wrong'); return false; } };
+  const snapshot = () => [...cells.values()].map(d => d.p ? [d.x, d.y, d.z, d.c, d.p] : [d.x, d.y, d.z, d.c]);
+  const drawSaved = () => { const a = loadSaved(); el.querySelectorAll('[data-b^="slot:"]').forEach(b => { const k = +b.dataset.b.slice(5), m = a[k];
+      b.setAttribute('he-text', 'value', m ? `${m.icon || '🤖'} ${m.name} · ${m.cells.length}` : '—'); b.setAttribute('he-text', 'bg', k === st.slot ? '#f59e0b' : m ? '#1e3a8a' : '#1e293b'); }); };
+  const saveModel = asNew => { if (!cells.size) { say('*💾 אין מה לשמור|בנו קודם משהו על השולחן'); fx('wrong'); return; }
+    const a = loadSaved(); let i = asNew ? -1 : a.findIndex(m => m.id === st.openId);
+    if (i < 0 && a.length >= CLX_MAX_SAVED) { say(`*💾 הרשימה מלאה|יש כבר ${CLX_MAX_SAVED} דגמים שמורים|מחקו אחד כדי לשמור חדש`); fx('wrong'); return; }
+    const M = CLX_MODELS.find(m => m.id === st.lastModel), n = (+localStorage.getItem(CLX_KEY + '_n') || 0) + 1;
+    const rec = {id: i >= 0 ? a[i].id : 'm' + Date.now().toString(36), name: i >= 0 ? a[i].name : (M ? M.name : 'הדגם שלי ' + n), icon: i >= 0 ? a[i].icon : (M ? M.icon : '🤖'),
+      at: new Date().toISOString(), cells: snapshot(), prog: st.prog.map(b => b.type)};
+    if (i >= 0) a[i] = rec; else { a.push(rec); try { localStorage.setItem(CLX_KEY + '_n', String(n)); } catch {} }
+    if (!writeSaved(a)) return; st.openId = rec.id; st.slot = a.findIndex(m => m.id === rec.id); drawSaved();
+    setTxt('#clxSavedTxt', `💾 נשמר: ${rec.name}`); say('*💾 הדגם נשמר|הוא מחכה לכם ב-📂 שמורים', true); fx('correct'); };
+  const openModel = () => { const a = loadSaved(), m = a[st.slot]; if (!m) { setTxt('#clxSavedTxt', 'בחרו קודם דגם מהרשימה'); fx('wrong'); return; }
+    if (cells.size && st.openId !== m.id && !confirmClear('open')) { setTxt('#clxSavedTxt', 'על השולחן יש דגם. לחצו שוב על 📂 פתיחה כדי להחליף'); return; }
+    clearAll(true); st.guide = null; gGroup.clear(); let bad = 0;
+    m.cells.forEach(q => { if (!Array.isArray(q) || !CLX_COLORS[q[3]] || (q[4] && !CLX_PARTS[q[4]]) || !add(q[0], q[1], q[2], q[3], q[4] || '', false)) bad++; });
+    st.prog = (m.prog || []).filter(t => CLX_BLOCKS.some(b => b[0] === t)).map(blockOf); drawProg(); st.openId = m.id;
+    setTxt('#clxSavedTxt', bad ? `נפתח: ${m.name} (${bad} חלקים פגומים דולגו)` : `נפתח: ${m.name}`); say(`*📂 ${m.name}|הדגם על השולחן. אפשר לערוך ולשמור`); fx('whoosh'); };
+  const deleteModel = () => { const a = loadSaved(), m = a[st.slot]; if (!m) { setTxt('#clxSavedTxt', 'בחרו קודם דגם מהרשימה'); fx('wrong'); return; }
+    if (!confirmClear('del' + m.id)) { setTxt('#clxSavedTxt', `למחוק את "${m.name}"? לחצו שוב על 🗑 תוך 4 שניות`); buzz(0.4, 60); return; }
+    a.splice(st.slot, 1); if (!writeSaved(a)) return; if (st.openId === m.id) st.openId = null; st.slot = -1; drawSaved(); setTxt('#clxSavedTxt', `🗑 נמחק: ${m.name}`); fx('whoosh'); };
+  // ---- לשוניות ----
+  const setTab = t => { st.tab = t; show('#clxTabGuide', t === 'guide'); show('#clxTabProg', t === 'prog'); show('#clxTabSaved', t === 'saved');
+    el.querySelectorAll('[data-b^="tab:"]').forEach(b => b.setAttribute('he-text', 'bg', b.dataset.b === 'tab:' + t ? '#f59e0b' : '#1e40af'));
+    if (t === 'saved') drawSaved(); if (t === 'prog') drawProg(); };
+  // ---- בחירת כיתה ----
+  const pickGrade = g => { st.grade = g; try { RKX.setAge(g); } catch {} show('#clxGrade', false); show('#clxLeft', true); show('#clxRight', true); setTab('guide'); show($e('[data-b="touchnow"]'), false);
+    drawBlocks(); setTool('build'); pickColor(2);
+    // ניקוד לכיתות א׳–ג׳: מציירים שוב את כל השלטים אחרי שהמילון התעדכן
+    later(() => el.querySelectorAll('[he-text]').forEach(e => { try { e.components['he-text']?.draw(); } catch {} }), 500);
+    say(g === 'kids' ? '*🧱 סדנת הבנייה|בוחרים דגם במדריך משמאל לימין|ובונים לפי הקוביות השקופות' : '*🧱 סדנת הבנייה|בונים דגם, מחברים מנוע וחיישנים|ומתכנתים אותו בבלוקים כמו בתכנות קליקס', true); };
+  // ---- כל הכפתורים ----
+  function bindUi(b){ listen(b, 'click', () => { if (!b.classList.contains('clickable')) return; const [k, v] = b.dataset.b.split(':'); buzz(0.25, 25);
+    if (k === 'grade') pickGrade(v);
+    else if (k === 'tool') { setTool(v); setTxt('#clxPartInfo', {build: '*🧱 בנייה|לחצו על השולחן או על פאה של קובייה', paint: '*🎨 צביעה|בוחרים צבע ולוחצים על קובייה', erase: '*🧽 מחיקה|לוחצים על קובייה כדי למחוק אותה'}[v]); }
+    else if (k === 'color') pickColor(+v);
+    else if (k === 'part') pickPart(v);
+    else if (k === 'turn') { grid.rotation.y += +v * Math.PI / 2; fx('whoosh'); }
+    else if (k === 'undo') undo();
+    else if (k === 'clear') { if (!cells.size) return; if (!confirmClear('clear')) { say('*🗑 לנקות את כל השולחן?|לחצו שוב על 🗑 תוך 4 שניות|(אפשר לבטל עם ↩)'); return; }
+      clearAll(true); st.guide = null; gGroup.clear(); st.openId = null; say('*🗑 השולחן נקי|התחרטתם? לחצו ↩ ביטול'); fx('whoosh'); }
+    else if (k === 'tab') setTab(v);
+    else if (k === 'model') { st.lastModel = v; startGuide(v); }
+    else if (k === 'show') showMe();
+    else if (k === 'guideoff') { st.guide = null; gGroup.clear(); setTxt('#clxGuideTxt', '*✋ בנייה חופשית|בונים מה שרוצים: רובוט, מכונית, מגדל'); say('*✋ בנייה חופשית|בונים מה שרוצים', true); }
+    else if (k === 'blk') addBlock(b.dataset.b.slice(4));
+    else if (k === 'back') { if (st.running) return; st.prog.pop(); drawProg(); }
+    else if (k === 'ready') { if (st.running) return; const M = CLX_MODELS.find(m => m.id === st.lastModel) || CLX_MODELS.find(m => m.cells.every(q => !q[4] || has(q[4]))) || CLX_MODELS[0];
+      st.prog = M.prog.filter(t => !kids() || CLX_BLOCKS.find(x => x[0] === t)?.[2]).map(blockOf); drawProg(); say(`*📋 תוכנית לדוגמה: ${M.name}|לחצו ▶️ הפעלה`); }
+    else if (k === 'run') runProg();
+    else if (k === 'stop') { if (st.running) st.running.stop = true; }
+    else if (k === 'touchnow') { if (run.waitTouch) run.waitTouch(); }
+    else if (k === 'save') saveModel(false);
+    else if (k === 'saveas') saveModel(true);
+    else if (k === 'newm') { if (cells.size && !confirmClear('new')) { setTxt('#clxSavedTxt', 'לחצו שוב על 🆕 כדי לפנות את השולחן (שמרו קודם אם צריך)'); return; }
+      clearAll(true); st.guide = null; gGroup.clear(); st.openId = null; st.lastModel = null; st.prog = []; drawProg(); st.slot = -1; drawSaved(); setTxt('#clxSavedTxt', '🆕 דגם חדש. בונים ושומרים'); }
+    else if (k === 'slot') { st.slot = +v; drawSaved(); const m = loadSaved()[st.slot]; setTxt('#clxSavedTxt', m ? `נבחר: ${m.name}. 📂 פתיחה או 🗑 מחיקה` : 'המקום הזה ריק'); }
+    else if (k === 'open') openModel();
+    else if (k === 'del') deleteModel(); }); }
+  el.querySelectorAll('.ui').forEach(bindUi);
+  ['#clxLeft', '#clxRight'].forEach(q => show(q, false)); show('#clxGrade', true);
+  if (!session) listen($e('[data-btn=exit]'), 'click', () => { try { if (sc.is('vr-mode')) sc.exitVR(); } catch {} setTimeout(() => document.dispatchEvent(new CustomEvent('rk-exit')), 250); });
+  try { RKX.prewarm(['באיזו כיתה אתם?. כדי שההסברים והקול יתאימו לכם', 'התוכנית רצה. מסתכלים על מסלול הניסוי מאחורי השולחן', 'התוכנית הסתיימה. רוצים לשנות? מוסיפים בלוקים ומפעילים שוב',
+    'כל הכבוד! הדגם מוכן. עכשיו מתכנתים אותו ומפעילים', 'חסר מנוע. כדי שהדגם יזוז צריך מנוע. הוסיפו מנוע לדגם', ...PARTS.map(p => `${CLX_PARTS[p].he}. ${CLX_PARTS[p].k}`)]); } catch {}
+  say('*🧱 סדנת הבנייה של רובוכיף|באיזו כיתה אתם?');
+  later(() => speakTxt('באיזו כיתה אתם?|כדי שההסברים והקול יתאימו לכם'), 600);
+}
 async function buildGeometryLab(el, session){
   const later=(fn,ms)=>setTimeout(()=>{if(!session?.signal.aborted)fn()},ms);
   registerHebrewText();
@@ -3297,6 +3724,9 @@ const WORLD_EXP = {
   'builtin:ride-safe': {theme: 'city', icon: '🛴', color: '#22c55e', title: 'רוכבים בטוח',
     lines: ['קסדה על הראש', 'ידיים על הכידון', 'עיניים על הדרך', 'יוצאים לרחוב'],
     welcome: 'רכיבה ברחוב עירוני אמיתי. לאורך המסלול יקרו דברים שקורים כל יום, ובכל אחד מהם תצטרכו להחליט מה הצעד הבטוח.', badge: 'רוכבים בטוחים', particles: 'dust', voiceStyle: 'teen'},
+  'builtin:clics-builder': {theme: 'workshop', icon: '🧱', color: '#ff7a1a', title: 'סדנת הבנייה',
+    lines: ['קוביות בכל הצבעים…', 'מנוע, גלגלים וחיישנים…', 'תוכנית בבלוקים', 'בונים רובוט!'],
+    welcome: 'ברוכים הבאים לסדנת הבנייה של רובוכיף! בונים דגם מקוביות על השולחן, מחברים מנוע, גלגלים וחיישנים, ומתכנתים אותו כדי שיזוז על מסלול הניסוי.', badge: 'בוני הרובוטים', particles: 'dust'},
   'builtin:art-studio': {theme: 'lab', icon: '🎨', color: '#a855f7', title: 'סטודיו האמנות',
     lines: ['מכחול של אור…', 'צבעים באוויר…', 'צורות שאפשר להזיז ולהגדיל', 'בואו ניצור!'],
     welcome: 'ברוכים הבאים לסטודיו האמנות! מציירים באוויר עם ההדק, בונים צורות תלת-ממדיות, מזיזים, מגדילים וצובעים. נסו את האתגר שמחכה לכם למטה.', badge: 'אמני המרחב', particles: 'dust'},
@@ -6795,6 +7225,8 @@ async function renderContent(c, el, opts = {}){
       document.addEventListener('rk-ride-again', again); await go();
     } else if (c.type === 'webxr' && u === 'builtin:art-studio') {
       await loadAframe(); await playWorld(el, u, h => buildArtStudio(h));
+    } else if (c.type === 'webxr' && u === 'builtin:clics-builder') {
+      await loadAframe(); await playWorld(el, u, h => buildClicsBuilder(h));
     } else if (c.type === 'webxr' && u === 'builtin:geometry') {
       await loadAframe(); await playWorld(el, u, h => buildGeometryLab(h));
     } else if (c.type === 'webxr' && u === 'builtin:solar') {
@@ -8620,7 +9052,7 @@ const originOf = c => c.made_with === 'unity' || c.world?.engine === 'unity' || 
 const ACOL = {'מתמטיקה': '#f97316', 'מדע וטכנולוגיה': '#22c55e', 'מדע': '#22c55e', 'גאוגרפיה ומולדת': '#0ea5e9', 'היסטוריה': '#a16207', 'תנ"ך ומורשת': '#d97706', 'אמנות': '#ec4899',
   'מוזיקה': '#8b5cf6', 'אנגלית': '#3b82f6', 'עברית ולשון': '#14b8a6', 'ספרות': '#6366f1', 'רובוטיקה': '#ff7a1a', 'רובוטיקה ותכנות': '#ff7a1a', 'זהירות בדרכים': '#22c55e', 'סיורים': '#10b981'};
 function worldRouteAudit(c){
-  const builtin=['builtin:bee787','builtin:geometry','builtin:ride-safe','builtin:art-studio','builtin:solar','builtin:digestion','builtin:heart','builtin:robot-parts','builtin:robot-lab'];
+  const builtin=['builtin:bee787','builtin:geometry','builtin:ride-safe','builtin:art-studio','builtin:clics-builder','builtin:solar','builtin:digestion','builtin:heart','builtin:robot-parts','builtin:robot-lab'];
   if(c.type==='webxr'&&String(c.url||'').startsWith('builtin:'))return builtin.includes(c.url)?['מסלול קיים','עולם מובנה']:['בעיה','מזהה עולם מובנה לא מוכר'];
   if(c.type==='world'){
     const w=c.world;if(!w||typeof w!=='object')return ['בעיה','חסרים נתוני עולם'];
@@ -8756,7 +9188,7 @@ function contentForm(c){
     <label class="f">כותרת</label><input name="title" required value="${esc(c?.title || '')}">
     <label class="f">סוג</label><select name="type">${Object.entries(TYPES).filter(([k]) => k !== 'world').map(([k, v]) => `<option value="${k}" ${c?.type === k ? 'selected' : ''}>${v.ic} ${v.he}</option>`).join('')}</select>
     <label class="f">כתובת (URL) או קוד הטמעה</label><textarea name="url" required dir="ltr" rows="2" placeholder="https://...  או  <iframe src=...>">${esc(c?.url || '')}</textarea>
-    <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:bee787</code>, <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:heart</code> הלב ומחזור הדם · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה</p>
+    <p class="muted" style="font-size:12px;margin:4px 0">סצנות מובנות (סוג "סצנת VR"): <code dir="ltr">builtin:bee787</code>, <code dir="ltr">builtin:geometry</code> גופים הנדסיים · <code dir="ltr">builtin:solar</code> מערכת השמש · <code dir="ltr">builtin:robot-parts</code> חלקי הרובוט · <code dir="ltr">builtin:digestion</code> מערכת העיכול · <code dir="ltr">builtin:heart</code> הלב ומחזור הדם · <code dir="ltr">builtin:robot-lab</code> מעבדת רובוטיקה · <code dir="ltr">builtin:clics-builder</code> סדנת הבנייה (רובוטים מקוביות)</p>
     ${(() => { const seen = new Map(); (st.data.devices || []).forEach(d => (d.apps || []).forEach(a => a?.p && !OUR_PKGS.includes(a.p) && !seen.has(a.p) && seen.set(a.p, a.l || a.p)));
       return `<div data-appbox style="display:none"><label class="f">📱 אפליקציה מהמשקפות</label>
         <select data-apppick><option value="">${seen.size ? 'בחרו אפליקציה שמותקנת במשקפות...' : 'עדיין אין רשימה: פתחו את אפליקציית VRKeff במשקפת מחוברת'}</option>
@@ -9204,7 +9636,8 @@ async function startDevice(){
   const imgOf = cardImg;
   // דף הפתיחה של תצוגת המורה: תמונה, מקצוע, כיתות וזמן, כותרת המשנה, התחנות, וכניסה לעולם או ללובי
   // עולמות מובנים בקוד בלי items: התחנות ו"איך משחקים" לדף תצוגת המורה (תבנית העולם)
-  const BUILTIN_TV={'builtin:ride-safe':()=>({items:(typeof RIDE!=='undefined'?RIDE:[]).map(st=>({icon:{gear:'⛑️',walk:'🚶',door:'🚪',cross:'🚸',truck:'🚚',friend:'🧒',phone:'📱',night:'🌙'}[st.id]||'🚦',name:st.title})),
+  const BUILTIN_TV={'builtin:clics-builder':()=>({items:CLX_MODELS.map(m=>({icon:m.icon,name:m.name})),
+    how:'🧱 בונים דגם מקוביות על שולחן הבנייה (צביטה או הדק על השולחן). 📘 המדריך מראה בקוביות שקופות מה לבנות, שכבה אחרי שכבה. ⚙️ מחברים מנוע, גלגלים, נורה וחיישנים, 🤖 מתכנתים בבלוקים כמו ב"תכנות קליקס" ו-▶️ מפעילים על מסלול הניסוי. 💾 שומרים את הדגמים במשקפת'}),'builtin:ride-safe':()=>({items:(typeof RIDE!=='undefined'?RIDE:[]).map(st=>({icon:{gear:'⛑️',walk:'🚶',door:'🚪',cross:'🚸',truck:'🚚',friend:'🧒',phone:'📱',night:'🌙'}[st.id]||'🚦',name:st.title})),
     how:'🚲 בוחרים אופניים או קורקינט, רוכבים ברחוב ועוצרים ב-8 מצבים. 🎯 בכל מצב בוחרים את הצעד הבטוח, ⭐ כוכב על תשובה נכונה בניסיון הראשון, ובסוף חידון תחבורה'})};
   function teacherIntro(c){
     const bt=BUILTIN_TV[c.url]?.();
@@ -9717,6 +10150,7 @@ async function startDevice(){
             registerAnatomy();await buildShowcase(el,builtins[key],key,session);
           }else if(c.type==='webxr'&&key==='builtin:geometry')await buildGeometryLab(el,session);
           else if(c.type==='webxr'&&key==='builtin:art-studio')await buildArtStudio(el,session);
+          else if(c.type==='webxr'&&key==='builtin:clics-builder')await buildClicsBuilder(el,session);
           else if(c.type==='webxr'&&key==='builtin:ride-safe')await buildRideSafe(el,session);
           else if(c.type==='webxr'&&key==='builtin:robot-lab'){
             session.mount(ROBOT_LAB);
