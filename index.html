@@ -2402,17 +2402,37 @@ async function buildShowcase(el, cfg, key, session){
   });
   ctrlButtons(el, cfg, {session, later, active: () => active, stars, T, nItems, say, wpos, quizOn: () => !!quiz, cur: () => quiz, taskOn: () => !!task});
   // ----- 17.12: פעילות בידיים (תבנית מתוך RK_ACT), כפתור "🖐" ליד כפתורי החידון -----
-  if (cfg.activity && RK_ACT[cfg.activity.type]) {
+  // 18.12: עולם עם עמדות יכול לתת לכל עמדה פעילות משלה (cfg.activities, כל אחת עם item של תחנה).
+  // רק פעילות אחת בנויה בעולם בכל רגע: לחיצה על עמדה מחליפה את הכפתור הירוק לפעילות של העמדה, והפעילות נבנית רק כשלוחצים עליו.
+  const stAct = (cfg.activities || []).filter(a => RK_ACT[a.type] && !['scale', 'journey'].includes(a.type)), mainAct = cfg.activity && RK_ACT[cfg.activity.type] ? cfg.activity : null;
+  if (mainAct || stAct.length) {
     const ref = {cur: null}, qp = (cfg.quizPos || '0 0.95 -1.35').split(' ');
     const ab = document.createElement('a-entity'); ab.className = 'clickable'; ab.dataset.btn = 'act';
     ab.setAttribute('position', `${(+qp[0] + 1.22).toFixed(2)} ${qp[1]} ${qp[2]}`); ab.setAttribute('rotation', cfg.quizRot || '-30 0 0');
     const setEntry = v => ab.setAttribute('he-text', `value:${v}; width:0.5; height:0.18; size:72; bg:rgba(34,197,94,0.95); color:#04210f`);
-    setEntry('🖐 פעילות בידיים');
     ab.setAttribute('animation__e', 'property: scale; to: 1.08 1.08 1; startEvents: mouseenter; dur: 120'); ab.setAttribute('animation__l', 'property: scale; to: 1 1 1; startEvents: mouseleave; dur: 120');
     (el.querySelector('[data-btn=quiz]')?.parentElement || el.querySelector('#rkRig'))?.appendChild(ab);
-    ref.cur = rkActivity(el, cfg.activity, {session, later, say, ref, setEntry});
-    ab.addEventListener('click', () => ref.cur?.go());
-    later(() => { if (!quiz && !task) say(`*🖐 יש כאן גם פעילות בידיים|${RK_ACT[cfg.activity.type]}: ${String(cfg.activity.title || '').replace(/[;|*]/g, ',')}|לחצו על הכפתור הירוק "פעילות בידיים" למטה`, '#22c55e'); }, T ? 16000 : 9000);
+    const actCtx = {session, later, say, ref, setEntry}, doneActs = new Set();
+    let built = null, want = mainAct || stAct[0];
+    const nameOf = A => cfg.items.find(x => x.id === A.item)?.he || '';
+    const label = A => stAct.length ? `${doneActs.has(A) ? '✓' : '🖐'} ${String(A.title || RK_ACT[A.type]).replace(/[;|*]/g, ',').slice(0, 22)}` : '🖐 פעילות בידיים';
+    const build = A => { if (built === A && ref.cur) return;
+      if (ref.cur && built && ref.cur.done) doneActs.add(built);
+      el.querySelectorAll('.rk-act, .rk-act-extra').forEach(x => x.remove());
+      const rig = el.querySelector('#rkRig'); if (rig) { rig.removeAttribute('animation__rkscale'); rig.object3D.scale.setScalar(1); }
+      ref.cur = rkActivity(el, A, actCtx); built = A; };
+    setEntry(label(want));
+    if (!stAct.length) build(want);
+    if (stAct.length) el.querySelectorAll('.item').forEach(it => it.addEventListener('click', () => {
+      if (it.dataset.dragged || quiz) return; const A = stAct.find(a => a.item === it.dataset.id); if (!A) return;
+      if (ref.cur && built && ref.cur.done) doneActs.add(built);
+      want = A; setEntry(label(A));
+      later(() => { if (!quiz && !task && want === A) say(`*🖐 בעמדה הזו יש פעילות בידיים|${RK_ACT[A.type]}: ${String(A.title || '').replace(/[;|*]/g, ',')}|לחצו על הכפתור הירוק למטה`, '#22c55e'); }, 7000);
+    }));
+    ab.addEventListener('click', () => { build(want); ref.cur?.go(); });
+    later(() => { if (!quiz && !task) say(stAct.length
+      ? `*🖐 בכל עמדה יש פעילות בידיים|${stAct.length} פעילויות שונות בחדר|לחצו על עמדה ואז על הכפתור הירוק למטה`
+      : `*🖐 יש כאן גם פעילות בידיים|${RK_ACT[mainAct.type]}: ${String(mainAct.title || '').replace(/[;|*]/g, ',')}|לחצו על הכפתור הירוק "פעילות בידיים" למטה`, '#22c55e'); }, T ? 16000 : 9000);
   }
 }
 // ----- כפתורי השלטים (מובנה בכל עולם, בלי הגדרה) -----
@@ -6235,7 +6255,7 @@ function registerWorld(key, w){
     items: w.items.map(it => ({id: it.id, he: it.name, info: [...(it.facts || []), ...(it.fun ? ['🤩 ' + it.fun] : [])]})),
     envmap: `assets/env/${WENV[w.style] || 'sky'}.png`, envInt: WENV_INT[w.style] || 0.9,
     quiz: quizOf(w), tasks: w.quest === false ? null : Object.fromEntries(w.items.map(it => [it.id, taskOf(it, w)]).filter(([, t]) => t)),
-    activity: w.activity || null, learn: w.learn || null
+    activity: w.activity || null, activities: Array.isArray(w.activities) ? w.activities.filter(a => a && w.items.some(it => it.id === a.item)) : null, learn: w.learn || null
   };
 }
 // פתיח כללי לעולמות שנוצרו: סמל הנושא, טבעות, התחנות מקיפות במסלול, מונים
@@ -7205,9 +7225,9 @@ function pickLesson(ids){
     ...st.data.content.filter(c => c.type === 'world' && schools.every(s => allowedSet(s).has(c.id)))
       .map(c => ({id: 'w:' + c.id, name: (c.world?.icon || '✨') + ' ' + c.title, steps: [c.id], world: true}))]
     .map(l => { const m = l.steps.map(id => pickMeta(contentById(id))); return {...l, g: [...new Set(m.flatMap(x => x.g.split(',')).filter(Boolean))].join(','), s: [...new Set(m.flatMap(x => x.s.split(',')).filter(Boolean))].join(',')}; });
-  const mm = modal({title: `התחלת שיעור ב-${ids.length} משקפות`, wide: true, body: ls.length ? `${pickFilterBar(ls)}<div class="pick">${ls.map(l => {
+  const mm = modal({title: `התחלת שיעור ב-${ids.length} משקפות`, wide: true, body: ls.length ? `${pickFilterBar(ls)}<div class="pick gal">${ls.map(l => {
       const blocked = l.steps.filter(id => !schools.every(s => allowedSet(s).has(id))).length;
-      return `<button type="button" data-lid="${l.id}" data-g="${esc(l.g)}" data-s="${esc(l.s)}"><div style="font-size:24px">${l.world ? '🌍' : '🧑‍🏫'}</div><b>${esc(l.name)}</b><div class="muted" style="font-size:12px">${l.world ? 'עולם' : l.steps.length + ' שלבים'}${blocked ? ` · ${blocked} לא מאושרים ידלגו` : ''}</div></button>`;
+      return `<button type="button" data-lid="${l.id}" data-g="${esc(l.g)}" data-s="${esc(l.s)}">${pickThumb(contentById(l.steps[0]), l.world ? '🌍' : '🧑‍🏫')}<div class="pt"><b>${esc(l.name)}</b><div class="muted" style="font-size:12px">${l.world ? 'עולם' : l.steps.length + ' שלבים'}${blocked ? ` · ${blocked} לא מאושרים ידלגו` : ''}</div></div></button>`;
     }).join('')}</div>` : '<div class="empty">אין שיעורים זמינים. אפשר ליצור בלשונית "שיעורים".</div>'});
   wirePickFilter(mm.el);
   mm.el.querySelectorAll('[data-lid]').forEach(b => b.onclick = async () => {
@@ -8235,6 +8255,11 @@ function cardImg(c){
 function imgFallback(c, img){
   const full = c.thumbnail && img !== c.thumbnail ? c.thumbnail : '';
   return full ? `data-full="${esc(full)}" onerror="if(this.dataset.full){this.src=this.dataset.full;this.removeAttribute('data-full')}else this.remove()"` : 'onerror="this.remove()"';
+}
+// כרטיס גלריה בחלונות הבחירה (שליחת תוכן, התחלת שיעור): תמונת השער למעלה, ואם אין תמונה, סמל על רקע צבעוני.
+function pickThumb(c, ic){
+  const img = c ? cardImg(c) : '';
+  return `<div class="ph"><span>${ic}</span>${img ? `<img src="${esc(img)}" alt="" loading="lazy" ${imgFallback(c, img)}>` : ''}</div>`;
 }
 /* ---------- הקלטה מראש: כל משפטי הקריין בכל העולמות, פעם אחת (השמעה אחר כך לא עולה כלום) ---------- */
 async function prerecordAll(list){

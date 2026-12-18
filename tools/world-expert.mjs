@@ -124,7 +124,18 @@ export function checkWorld(W, {library} = {}){
   const miss = cons.filter(c => !body.includes(c.split(' ')[0]))
   if (cons.length >= 2 && miss.length) S(`מושגים שלא מופיעים בתחנות או בחידון: ${miss.join(', ')}`)
   // 17.12 (ברוך: "כל פעם רק חידון... זה משעמם"): פעילות בידיים מתוך ספריית התבניות, שמשרתת את מטרת הלמידה
-  activityIssues(W.activity, items).forEach(([k, m]) => (k === 'M' ? M : S)(m))
+  // 18.12: עולם עם עמדות (כמו "חדר הרובוטיקה") יכול לתת לכל עמדה פעילות משלה: activities: [{item: id של תחנה, type, ...}]
+  const acts = Array.isArray(W.activities) ? W.activities : []
+  if (acts.length) {
+    if (W.activity) activityIssues(W.activity, items).forEach(([k, m]) => (k === 'M' ? M : S)(m))
+    acts.forEach((A, i) => { const at = items.find(it => it.id === A?.item), n = `פעילות עמדה ${i + 1}${at ? ' (' + at.name + ')' : ''}`
+      if (!at) M(`${n}: item צריך להצביע על תחנה קיימת`)
+      if (['scale', 'journey'].includes(A?.type)) M(`${n}: תבנית ${A.type} משנה את כל העולם ולא מתאימה לעמדה אחת. שימו אותה ב-activity`)
+      activityIssues(A, items).forEach(([k, m]) => (k === 'M' ? M : S)(`${n}: ${m}`)) })
+    const ai = acts.map(a => a?.item); if (new Set(ai).size < ai.length) M('יש שתי פעילויות לאותה תחנה')
+    const types = acts.map(a => a?.type), rep = types.filter((t, i) => types.indexOf(t) !== i)
+    if (acts.length >= 3 && new Set(types).size < Math.ceil(acts.length * 0.6)) S(`הפעילויות בעמדות חוזרות על אותן תבניות (${[...new Set(rep)].join(', ')}). כדאי לגוון`)
+  } else activityIssues(W.activity, items).forEach(([k, m]) => (k === 'M' ? M : S)(m))
   const tasks = items.filter(it => it.task?.q).length
   if (items.length && tasks < Math.ceil(items.length / 2) && quiz.length < 6) M('עולם של אווירה בלבד: כמעט אין משימות ואין חידון. עולם כזה נפסל')
 
