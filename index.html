@@ -138,6 +138,15 @@
   .pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:8px;margin-top:10px}
   .pick button{text-align:right;padding:12px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:pointer}
   .pick button:hover{border-color:var(--brand)}
+  .pick.gal{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px}
+  .pick.gal button{padding:0;overflow:hidden;position:relative;display:flex;flex-direction:column;transition:transform .12s}
+  .pick.gal button:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.25)}
+  .pick.gal button.lobby{outline:2px solid #facc15;outline-offset:-2px}
+  .pick .ph{aspect-ratio:16/9;width:100%;background:linear-gradient(135deg,#3b2a7a,#0e7490);display:grid;place-items:center;font-size:42px;position:relative;overflow:hidden}
+  .pick .ph img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .pick .pt{padding:8px 10px 10px;text-align:right}
+  .pick .cv{position:absolute;top:6px;left:6px;background:rgba(10,8,40,.8);color:#fff;border-radius:999px;padding:4px 9px;font-size:12px;z-index:1}
+  .pick .cv:hover{background:var(--brand);color:#1a0d00}
   .preview{height:60vh;border-radius:12px;overflow:hidden;background:#000;position:relative}
   .toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--panel2);border:1px solid var(--line);padding:12px 18px;border-radius:12px;z-index:99}
   .toast.bad{border-color:var(--bad);color:#ffb3bb}
@@ -7184,7 +7193,7 @@ function pickFilterBar(items){
 function wirePickFilter(root){
   const q = root.querySelector('[data-pf=q]'), g = root.querySelector('[data-pf=g]'), sj = root.querySelector('[data-pf=s]'), n = root.querySelector('[data-pf=n]');
   if (!q) return;
-  const run = () => { let k = 0; root.querySelectorAll('.pick button').forEach(b => {
+  const run = () => { let k = 0; root.querySelectorAll('.pick button').forEach(b => { if (b.dataset.always) { b.style.display = ''; return; }
       const ok = (!q.value || b.textContent.includes(q.value.trim())) && (!g.value || (b.dataset.g || '').split(',').includes(g.value)) && (!sj.value || (b.dataset.s || '').split(',').includes(sj.value));
       b.style.display = ok ? '' : 'none'; k += ok; }); n.textContent = k + ' מוצגים'; };
   [q, g, sj].forEach(x => x.addEventListener('input', run)); run();
@@ -7932,13 +7941,18 @@ async function doAction(act){
     const shared = st.data.content.filter(c => schools.every(s => allowedSet(s).has(c.id)));
     const ok = schools.length===1 ? withSchoolBee(shared,st.data.schools.find(s=>s.id===schools[0])) : shared;
     const mm = modal({title: `שליחת תוכן ל-${ids.length} משקפות`, noFoot: false, wide: true,
-      body: ok.length ? `<p class="muted">רק תכנים שאושרו לבית הספר מוצגים כאן.</p>${pickFilterBar(ok.map(pickMeta))}<div class="pick">${ok.map(c =>
-        `<button type="button" data-cid="${c.id}" data-g="${esc(pickMeta(c).g)}" data-s="${esc(pickMeta(c).s)}"><div style="font-size:26px">${TYPES[c.type]?.ic || '📦'}</div><b>${esc(c.title)}</b><div class="muted" style="font-size:12px">${TYPES[c.type]?.he || c.type}</div></button>`).join('')}</div>`
+      body: ok.length ? `<p class="muted">רק תכנים שאושרו לבית הספר מוצגים כאן.</p>${pickFilterBar(ok.map(pickMeta))}<div class="pick gal">${lobbyCard()}${ok.map(c => sendCard(c)).join('')}</div>`
         : `<div class="empty">אין תכנים מאושרים משותפים למשקפות שנבחרו. אפשר לאשר בלשונית "תכנים מאושרים".</div>`});
     wirePickFilter(mm.el);
-    mm.el.querySelectorAll('[data-cid]').forEach(b => b.onclick = async () => {
-      await api.send(ids, 'open', {content_id: b.dataset.cid}); mm.close();
-      toast(`נשלח: ${ok.find(c => c.id === b.dataset.cid)?.title}`);
+    // 18.12 (ברוך: "לראות את התמונות של העולמות כמו בגלריה"): מנהל-על מחליף תמונה ישר מהכרטיס, בלי לשלוח
+    mm.el.querySelectorAll('[data-cov]').forEach(x => x.onclick = e => { e.stopPropagation(); const c = ok.find(y => y.id === x.dataset.cov);
+      coverDialog(c, () => { const b = mm.el.querySelector(`[data-cid="${c.id}"]`); if (b) b.outerHTML = sendCard(c); mm.el.querySelector(`[data-cid="${c.id}"]`)?.addEventListener('click', () => send(c.id)); refresh?.().catch?.(() => {}); }); });
+    const send = async cid => {
+      // 18.12 (ברוך: "אני רוצה אפשרות לשלוח את הלובי"): הלובי נשלח כפקודת חזרה ללובי, שסוגרת קודם את העולם הפתוח כולל השמע
+      try { if (cid === '__campus') await api.send(ids, 'home', {lobby: true}); else await api.send(ids, 'open', {content_id: cid}); }
+      catch (e) { return toast('השליחה נכשלה: ' + (e.message || 'בדקו את החיבור ונסו שוב'), true); }
+      mm.close(); toast(cid === '__campus' ? `המשקפות חוזרות ללובי (${ids.length})` : `נשלח: ${ok.find(c => c.id === cid)?.title}`); };
+    mm.el.querySelectorAll('[data-cid]').forEach(b => b.onclick = async e => { if (e.target.closest('[data-cov]')) return; return send(b.dataset.cid);
     });
     return;
   }
@@ -8265,6 +8279,18 @@ async function captureCover(c){
     return data;
   } finally { try { exitVR(box); } catch {} try { RKX.stop?.(); } catch {} box.remove(); }
 }
+// כרטיס בחלון "שליחת תוכן": תמונת השער השמורה של העולם (אותה תמונה כמו בספרייה, לא נוצרת מחדש), ואם אין, צבע וסמל
+// כרטיס הלובי: תמיד ראשון ותמיד מוצג, גם כשמסננים לפי כיתה או מקצוע
+function lobbyCard(){
+  return `<button type="button" class="lobby" data-cid="__campus" data-always="1" title="החזרת המשקפות ללובי"><div class="ph">🏫<img src="assets/tour/overview.webp" alt="" loading="lazy" onerror="this.remove()"></div>
+    <div class="pt"><b>🏫 הלובי</b><div class="muted" style="font-size:12px">סוגר את מה שפתוח ומחזיר לחדר הכניסה</div></div></button>`;
+}
+function sendCard(c){
+  const m = pickMeta(c), img = cardImg(c);
+  return `<button type="button" data-cid="${c.id}" data-g="${esc(m.g)}" data-s="${esc(m.s)}" title="${esc(c.title)}"><div class="ph">${TYPES[c.type]?.ic || '📦'}${img ? `<img src="${esc(img)}" alt="" loading="lazy" ${imgFallback(c, img)}>` : ''}</div>
+    ${isSuper() && ['world', 'webxr'].includes(c.type) && !String(c.id).startsWith('78700000') ? `<span class="cv" data-cov="${c.id}" role="button" title="החלפת תמונת השער">🎨 תמונה</span>` : ''}
+    <div class="pt"><b>${esc(c.title)}</b><div class="muted" style="font-size:12px">${TYPES[c.type]?.he || c.type}</div></div></button>`;
+}
 // חלון תמונת שער לעולם אחד: תמונה נוכחית, יצירה ב-AI (עם הנחיה לא חובה), ציור חדש, הסרה
 function coverDialog(c, done){
   if (!c) return;
@@ -8273,6 +8299,7 @@ function coverDialog(c, done){
     <label class="muted" style="font-size:13px">הנחיה לתמונה (לא חובה), למשל: "שקיעה מעל ירושלים", "בסגנון מצויר", "בלי אנשים"</label>
     <input id="cdhint" class="inp" maxlength="200" style="width:100%;margin:4px 0 10px" placeholder="אפשר להשאיר ריק: התמונה תיווצר לפי נושא השיעור">
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn primary" id="cdgo">🎨 ${c.thumbnail ? 'צור תמונה חדשה' : 'צור תמונה'}</button>
+      <button class="btn" id="cdup">📁 העלאת תמונה משלכם</button><input type="file" id="cdfile" accept="image/*" hidden>
       ${c.thumbnail ? '<button class="btn danger" id="cddel">🗑 הסרת התמונה</button>' : ''}<div style="flex:1"></div><button class="btn" id="cdx">סגירה</button></div>
     <div id="cdmsg" class="muted" style="margin-top:8px;font-size:14px"></div>`});
   const msg = t => { $('#cdmsg', mm.el).innerHTML = t; };
@@ -8284,6 +8311,20 @@ function coverDialog(c, done){
       b.textContent = '🎨 צור תמונה חדשה'; done?.(); }
     catch (e) { msg(`<span style="color:#f87171">לא הצלחתי ליצור תמונה: ${esc(e.message || String(e))}</span>`); b.textContent = '🎨 נסו שוב'; }
     b.disabled = false; };
+  // העלאה ידנית: מקטינים ל-1280x720 (חיתוך למרכז, 16:9) ושומרים כ-JPEG דרך שרת תמונות השער
+  $('#cdup', mm.el).onclick = () => $('#cdfile', mm.el).click();
+  $('#cdfile', mm.el).onchange = async e => { const f = e.target.files?.[0]; if (!f) return; const b = $('#cdup', mm.el); b.disabled = true; b.textContent = '⏳ מעלה…'; msg('');
+    try {
+      if (!/^image\//.test(f.type)) throw new Error('צריך לבחור קובץ תמונה (JPG או PNG)');
+      const im = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => no(new Error('הקובץ לא נפתח כתמונה')); i.src = URL.createObjectURL(f); });
+      const W = 1280, H = 720, cv = document.createElement('canvas'); cv.width = W; cv.height = H; const g = cv.getContext('2d');
+      const k = Math.max(W / im.width, H / im.height), w = im.width * k, h = im.height * k; g.drawImage(im, (W - w) / 2, (H - h) / 2, w, h);
+      let q = 0.86, data = cv.toDataURL('image/jpeg', q); while (data.length > 1.15e6 && q > 0.5) { q -= 0.08; data = cv.toDataURL('image/jpeg', q); }
+      const r = await api.saveCover(c.id, data); c.thumbnail = r.url;
+      $('#cdimg', mm.el).innerHTML = `<img src="${esc(r.url)}" style="width:100%;height:100%;object-fit:cover">`;
+      msg('✅ התמונה נשמרה, והיא תופיע בספרייה, בחלון השליחה ובמשקפות.'); done?.();
+    } catch (er) { msg(`<span style="color:#f87171">ההעלאה נכשלה: ${esc(er.message || String(er))}</span>`); }
+    b.disabled = false; b.textContent = '📁 העלאת תמונה משלכם'; e.target.value = ''; };
   const del = $('#cddel', mm.el); if (del) del.onclick = async () => { if (!await confirmBox('להסיר את תמונת השער? בכרטיס יוצג שוב צבע המקצוע והסמל.')) return;
     try { await api.clearCover(c.id); delete c.thumbnail; c.thumbnail = null; mm.close(); toast('התמונה הוסרה'); done?.(); } catch (e) { msg(`<span style="color:#f87171">ההסרה נכשלה: ${esc(e.message || String(e))}</span>`); } };
 }
@@ -10182,7 +10223,10 @@ const pcOn=()=>!!window.__rkPC;
       for (const c of r.commands || []) {
         ids.push(c.id);
         if (c.type === 'open') { const ct = P.content.find(x => x.id === c.payload?.content_id); if (ct) open(ct); }
-        else if (c.type === 'home') { closeGate(); if(campus?.home)campus.home();else goHome(); }
+        else if (c.type === 'home') { closeGate();
+          // הלובי שנשלח מהמורה: חוזרים למרכז הלובי; אם המשקפת לא בלובי, סוגרים הכול ופותחים אותו
+          if (c.payload?.lobby) { if (campus && window.rkCampusHome) window.rkCampusHome(); else if (campus?.home) campus.home(); else { goHome(); startCampus(); } }
+          else if(campus?.home)campus.home();else goHome(); }
         else if (c.type === 'lock') { P.locked = true; P.localUnlock = false; closeGate(); }
         else if (c.type === 'unlock') { P.locked = false; P.localUnlock = false; }
         else if (c.type === 'message') showMessage(c.payload?.text || '');

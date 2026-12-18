@@ -104,6 +104,7 @@ const checks = [
     return ids.length >= 40 && ids.every(i => icons.has(i + '.svg')) && readFileSync(new URL('../AGENTS.md', import.meta.url), 'utf8').includes('VR_BLOCKS_CATALOG.md') && readFileSync(new URL('../docs/VR_WORLD_STANDARD.md', import.meta.url), 'utf8').includes('VR_BLOCKS_CATALOG.md'); } catch { return false; } })()],
   ['צימוד נשאר בהחלפת רשת: config.js במטמון, משקפת מצומדת לא עוברת למצב הדגמה, ורק השרת האמיתי מנתק', (() => { const sw = readFileSync(new URL('../sw.js', import.meta.url), 'utf8');
     return sw.includes("'./config.js'") && !sw.includes("|| url.pathname.endsWith('config.js') ||") && html.includes("if (DEMO && !previewMode && !AUTO_PAIR && LS.get('rk_dev_token'))") && html.includes("/unpaired/.test(e.message) && !api.demo") && !/unpaired\/\.test\(e\.message\)\) \{ TS\.del/.test(html); })()],
+  ['שליחת תוכן כגלריה: תמונה לכל עולם, הלובי ראשון ותמיד מוצג, החלפת תמונה מהכרטיס, והלובי סוגר קודם את העולם הפתוח', html.includes('<div class="pick gal">${lobbyCard()}${ok.map(c => sendCard(c))') && html.includes('data-cid="__campus" data-always="1"') && html.includes("if (b.dataset.always) { b.style.display = ''; return; }") && html.includes("api.send(ids, 'home', {lobby: true})") && html.includes("if (c.payload?.lobby) { if (campus && window.rkCampusHome) window.rkCampusHome(); else if (campus?.home) campus.home(); else { goHome(); startCampus(); } }") && html.includes('id="cdup"') && html.includes('api.saveCover(')],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }
