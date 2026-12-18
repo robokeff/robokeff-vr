@@ -531,6 +531,17 @@ window.addEventListener('error', e => { if (!e.message || /ResizeObserver|Script
   errLog('js', e.message, {file: e.filename, line: e.lineno, col: e.colno, stack: String(e.error?.stack || '').slice(0, 1500)}); });
 window.addEventListener('unhandledrejection', e => { const r = e.reason; if (r?.name === 'AbortError' || /play\(\)|NotAllowedError/.test(r?.message || '')) return;
   errLog('promise', String(r?.message || r), {stack: String(r?.stack || '').slice(0, 1500)}); });
+// 18.12 (ברוך: "הם יוצאים החוצה"): רשת כפתורים בתוך מסגרת. המסגרת נבנית מהכפתורים, ובדיקה בזמן ריצה רושמת ליומן אם משהו חורג.
+// כל תפריט עם מסגרת (☰ בלובי ובעולמות, לוחות) משתמש ב-rkMenuGrid ו-rkFrameCheck. ראו docs/VR_WORLD_STANDARD.md, "תפריט בתוך מסגרת"
+window.rkMenuGrid = (n, o) => {
+  const k = o.shrink ?? .86, cols = Math.max(1, Math.min(o.cols, n)), rows = Math.ceil(n / cols), bw = o.bw * k, bh = o.bh * k;
+  const at = []; for (let i = 0; i < n; i++) { const r = Math.floor(i / cols), c = i % cols, inRow = Math.min(cols, n - r * cols);
+    at.push({x: ((inRow - 1) / 2 - c) * o.dx, y: o.top - o.pad - o.head - o.dy / 2 - r * o.dy, w: bw, h: bh}); }
+  const w = (cols - 1) * o.dx + bw + 2 * o.pad, h = o.pad * 2 + o.head + rows * o.dy;
+  return {at, frame: {w, h, y: o.top - h / 2}, head: {y: o.top - o.pad - o.head / 2, w: w - 2 * o.pad}};
+};
+window.rkFrameCheck = (name, g) => { const f = g.frame, top = f.y + f.h / 2, bot = f.y - f.h / 2, bad = g.at.filter(b => Math.abs(b.x) + b.w / 2 > f.w / 2 + 1e-3 || b.y + b.h / 2 > top + 1e-3 || b.y - b.h / 2 < bot - 1e-3);
+  if (bad.length) { console.warn('rkFrameCheck', name, bad); try { errLog?.('ui', 'כפתור יוצא מהמסגרת: ' + name, {n: bad.length, v: APP_NUM}); } catch {} } return !bad.length; };
 const APP_VERSION = '20261218002736'; // מתעדכן אוטומטית בכל העלאה לאתר
 // 18.12 (ברוך: "אל תסבך אותי, שים לי מספרים פשוטים"): מספר גרסה פשוט שעולה ב-0.01 בכל עדכון (הבוט מעלה אותו)
 const APP_NUM = 138; const VER_TXT = (APP_NUM / 100).toFixed(2);
@@ -9467,15 +9478,19 @@ async function startDevice(){
         if(mode!=='room'){
           // מעבר בין שתי סביבות הלובי בלחיצה אחת, ליד כפתור התפריט (נשמר במשקפת)
           // 18.12: מעבר סביבת הלובי נמצא רק בתפריט ☰ (כדי שלא יעלה על העמודה הימנית)
-          sign(state.menuOpen?'✖ סגירה':'☰ תפריט',-1.5,ROW_Y,.95,.34,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}menu()},'#264978',ROW_Z);
+          sign(state.menuOpen?'✖ סגירה':'☰ תפריט',-1.5,ROW_Y,.95,.34,()=>{state.menuOpen=!state.menuOpen;try{RKX.fx('select')}catch{}if(state.menuOpen)try{window.rkCheckVersion?.()}catch{}menu()},'#264978',ROW_Z);
           if(state.menuOpen){
             const pick=fn=>()=>{state.menuOpen=false;try{RKX.fx('select')}catch{}fn()};
+            // 18.12 (ברוך: "תקטין את הדברים שייכנסו בתוך המסגרת. הם יוצאים החוצה"): המסגרת מחושבת מהכפתורים עצמם (רשת 4 עמודות),
+            // כך שכל כפתור תמיד בתוכה, גם כשנוספים כפתורים. שלטים בלובי מוקטנים פי .86 בתוך sign, ולכן החישוב לפי הגודל המצויר
+            const MG={cols:4,dx:.9,dy:.42,bw:.84,bh:.36,top:2.62,pad:.1,head:.4};
             const shade=document.createElement('a-plane');
-            shade.setAttribute('width',3.5);shade.setAttribute('height',1.9);shade.setAttribute('position','0 1.5 -3.02');
             shade.setAttribute('material','shader:flat;color:#081a2e;opacity:.94;transparent:true');
             shade.setAttribute('rk-ontop','49');shade.classList.add('clickable');gallery.append(shade);
-            sign('תפריט  ·  גרסה '+VER_TXT+(window.__rkRefSpace?'  ·  '+(/^bounded/.test(window.__rkRefSpace)?'אזור המשחק מהמשקפת':'בלי אזור משחק'):''),0,2.2,3.3,.3,null,'#0a2c46',-3);
-            const acts=[['🏠 נקודת ההתחלה',state.lobbyStart],['🔁 שמע שוב',()=>{try{RKX.speak('בחרו עולם. לוחצים על הכרטיס שמתחת לדגם כדי להיכנס.')}catch{}}],
+            const headTxt='תפריט  ·  גרסה '+VER_TXT+(window.__rkRefSpace?'  ·  '+(/^bounded/.test(window.__rkRefSpace)?'אזור המשחק מהמשקפת':'בלי אזור משחק'):'');
+            // 18.12 (ברוך: "התפריט גרסה 1.37"): כשעלתה גרסה חדשה, הכפתור הראשון בתפריט הוא העדכון אליה (בלי לצאת מ-VR)
+            const upd=window.__rkNewVer&&window.__rkNewVer>APP_VERSION?[['⬆ עדכון לגרסה '+(window.__rkNewNum?(window.__rkNewNum/100).toFixed(2):'חדשה'),()=>reloadToVersion(window.__rkNewVer)]]:[];
+            const acts=[...upd,['🏠 נקודת ההתחלה',state.lobbyStart],['🔁 שמע שוב',()=>{try{RKX.speak('בחרו עולם. לוחצים על הכרטיס שמתחת לדגם כדי להיכנס.')}catch{}}],
               ['🔍 חיפוש',()=>{draft=query;go('keys')}],
               ...(recent.length?[['▶ להמשיך',()=>recent.length>1?go('recent'):openWorld(recent[0])]]:[]),
               [LOBBY_STYLES[lobbyStyle()==='dark'?'light':'dark'].name,switchLobbyStyle],
@@ -9487,7 +9502,11 @@ async function startDevice(){
               [RKX.hapticOn()?'📳 רטט: פועל':'📳 רטט: כבוי',()=>RKX.setHaptic(!RKX.hapticOn())],
               ['🎓 עולם התרגול',startTraining],
               ['⏏ יציאה',goHome]];
-            acts.forEach(([t,fn],i)=>sign(t,(1-i%3)*1.1,1.77-Math.floor(i/3)*.45,1.02,.38,()=>{pick(fn)();if(campus===state&&!P.current&&!opening&&mode!=='keys')menu()},t.startsWith('⏏')?'#872e50':'#0c4953',-2.98));
+            const cells=window.rkMenuGrid(acts.length,MG);
+            shade.setAttribute('width',cells.frame.w);shade.setAttribute('height',cells.frame.h);shade.setAttribute('position',`0 ${cells.frame.y.toFixed(3)} -3.02`);
+            sign(headTxt,0,cells.head.y,cells.head.w/.86,MG.head*.8/.86,null,'#0a2c46',-3);
+            acts.forEach(([t,fn],i)=>sign(t,cells.at[i].x,cells.at[i].y,MG.bw,MG.bh,()=>{pick(fn)();if(campus===state&&!P.current&&!opening&&mode!=='keys')menu()},t.startsWith('⏏')?'#872e50':'#0c4953',-2.98));
+            window.rkFrameCheck('☰ תפריט לובי',cells);
           }
         }
         // Side rails remain visible without covering the cards or paging controls.
@@ -9982,7 +10001,7 @@ async function checkVersion(){
     } else showUpdBar(v);
   } catch {}
 }
-setInterval(checkVersion, 60e3); setTimeout(checkVersion, 8000);
+setInterval(checkVersion, 60e3); setTimeout(checkVersion, 8000); window.rkCheckVersion = checkVersion; // 18.12: גם בפתיחת ☰ בודקים מיד אם יש גרסה חדשה
 
 /* ---------- הפעלה ---------- */
 // במשקפת: דף שעבר לרקע (למשל כשחוזרים לאפליקציית VRKeff) או נסגר לא ממשיך להשמיע את העולם הקודם

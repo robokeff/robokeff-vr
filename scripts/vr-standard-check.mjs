@@ -56,6 +56,12 @@ const checks = [
   ['יד שאבדה מוסתרת', html.includes('if (h.hand.object3D.visible !== show)')],
   ['VR כיף גדול על שולחן המטקות', html.includes('he-text="value:*VR כיף; width:.72; height:.24')],
   ['ידיים בצבע עור בכל הסצנות', !/hand-tracking-controls="hand: (left|right)"/.test(html)],
+  ['תפריט ☰: מסגרת מחושבת מהכפתורים ובדיקה בזמן ריצה', html.includes('window.rkMenuGrid(acts.length,MG)') && html.includes("window.rkFrameCheck('☰ תפריט לובי',cells)") && !html.includes("shade.setAttribute('width',3.5)")],
+  ['תפריט ☰: כל כפתור בתוך המסגרת (1 עד 24 כפתורים)', (() => { try { const src = html.match(/window\.rkMenuGrid = [\s\S]*?\n};/)[0]; const f = new Function(src.replace('window.rkMenuGrid =', 'return')).call();
+    const o = {cols: 4, dx: .9, dy: .42, bw: .84, bh: .36, top: 2.62, pad: .1, head: .4};
+    for (let n = 1; n <= 24; n++) { const g = f(n, o), F = g.frame, t = F.y + F.h / 2, b = F.y - F.h / 2;
+      if (g.at.some(a => Math.abs(a.x) + a.w / 2 > F.w / 2 + 1e-6 || a.y + a.h / 2 > t - o.head + 1e-6 || a.y - a.h / 2 < b - 1e-6)) return false; } return true; } catch { return false; } })()],
+  ['עדכון גרסה מתוך ☰ ובדיקת גרסה בפתיחה', html.includes("'⬆ עדכון לגרסה '") && html.includes('window.rkCheckVersion = checkVersion')],
 ];
 let bad = 0;
 for (const [name, ok] of checks) { console.log((ok ? '✓ ' : '✗ ') + name); if (!ok) bad++; }
