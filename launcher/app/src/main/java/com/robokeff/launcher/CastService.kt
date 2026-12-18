@@ -25,16 +25,21 @@ import java.io.ByteArrayOutputStream
 
 /**
  * שיתוף מסך לבקרה החיה (בדיקה): מצלם את מה שהמשקפת מציגה ושולח תמונה בערך 3 פעמים בשנייה.
- * מתחיל רק אחרי שמישהו במשקפת אישר את חלון "להתחיל לשתף את המסך?" של Android,
- * ונעצר כשהמורה או המנהל סוגרים את הצפייה, אחרי 20 דקות, או כשהמשקפת מפסיקה את השיתוף.
+ * מתחיל רק אחרי שמישהו במשקפת אישר את חלון "להתחיל לשתף את המסך?" של Android.
+ * 18.12 (ברוך: "הילדים לא מצליחים לשתף פתאום", החלון קפץ באמצע ה-VR): האישור נשאר לכל ההפעלה של VRKeff.
+ * כשהמורה סוגר את הצפייה (או אחרי 20 דקות צפייה) השיתוף רק מושהה: לא מצלמים ולא שולחים כלום,
+ * ובצפייה הבאה ממשיכים בלי לשאול שוב. האישור עצמו מתבקש פעם אחת כשפותחים את VRKeff, לפני הלובי.
  */
 class CastService : Service() {
     companion object {
         private const val TAG = "RoboKeffCast"
         @Volatile var running = false
+        @Volatile var paused = false
         @Volatile var askingSince = 0L
+        @Volatile var askingPre = false
         private const val MAX_MS = 20 * 60_000L
-        private const val WIDTH = 960
+        private const val WIDTH = 1024
+        private const val HEIGHT = 576
     }
 
     private var proj: MediaProjection? = null
@@ -50,8 +55,11 @@ class CastService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == "stop") { stopAll("stopped", null); return START_NOT_STICKY }
+        if (intent?.action == "resume") { if (proj != null && !stopping) h?.post { resume() }; return START_NOT_STICKY }
+        if (proj != null) return START_NOT_STICKY // כבר יש אישור פעיל, לא יוצרים שני שיתופים
         startForeground(7, notification())
         askingSince = 0L
+        val pre = intent?.getBooleanExtra("pre", false) ?: false
         val code = intent?.getIntExtra("code", 0) ?: 0
         @Suppress("DEPRECATION") val data: Intent? = intent?.getParcelableExtra("data")
         if (data == null) { stopAll("error", "לא התקבל אישור לשיתוף המסך"); return START_NOT_STICKY }
@@ -65,29 +73,52 @@ class CastService : Service() {
             val real = DisplayMetrics()
             @Suppress("DEPRECATION") (getSystemService(Context.WINDOW_SERVICE) as WindowManager).defaultDisplay.getRealMetrics(real)
             val sw = real.widthPixels.coerceAtLeast(1); val sh = real.heightPixels.coerceAtLeast(1)
-            val w = minOf(WIDTH, sw) / 2 * 2
-            val hh = (sh.toLong() * w / sw).toInt() / 2 * 2
+            // 18.12: המסך "האמיתי" של המשקפת מדווח כחלון אנכי קטן (500x800), ואז מה שרואים ב-VR נדחס/נחתך לתוכו.
+            // מצלמים תמיד לתמונה רוחבית 16:9 בגודל קבוע (כמו השיתוף של Meta), כדי לראות את כל השדה.
+            val w = WIDTH
+            val hh = HEIGHT
             val r = ImageReader.newInstance(w, hh, PixelFormat.RGBA_8888, 2)
             reader = r
             vd = p.createVirtualDisplay("vrkeff-cast", w, hh, real.densityDpi, DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR, r.surface, null, null)
             running = true; startedAt = System.currentTimeMillis()
-            Log.i(TAG, "cast started ${w}x$hh (screen ${sw}x$sh)")
+            Log.i(TAG, "cast started ${w}x$hh (screen ${sw}x$sh) pre=$pre")
             th = HandlerThread("rk-cast").also { it.start() }
             h = Handler(th!!.looper)
-            h!!.postDelayed(object : Runnable {
-                override fun run() {
-                    if (stopping) return
-                    val next = try { frame() } catch (e: Exception) { Log.w(TAG, "frame", e); fails++; 1000L }
-                    if (fails >= 15) { stopAll("error", "השליחה לאתר נכשלה שוב ושוב. בדקו את האינטרנט במשקפת"); return }
-                    if (System.currentTimeMillis() - startedAt > MAX_MS) { stopAll("stopped", "הצפייה נעצרה אחרי 20 דקות. אפשר להתחיל שוב"); return }
-                    if (next > 0) h?.postDelayed(this, next)
-                }
-            }, 600L)
+            // אישור מראש (בפתיחת VRKeff): מחזיקים את האישור אבל לא מצלמים עד שמורה מבקש לצפות
+            if (pre) h!!.post { pause(null, null) } else h!!.postDelayed(loop, 600L)
         } catch (e: Exception) {
             Log.e(TAG, "start failed", e)
             stopAll("error", "לא הצלחתי להתחיל לצלם את המסך: ${e.message ?: e.javaClass.simpleName}")
         }
         return START_NOT_STICKY
+    }
+
+    private val loop: Runnable = object : Runnable {
+        override fun run() {
+            if (stopping || paused) return
+            val next = try { frame() } catch (e: Exception) { Log.w(TAG, "frame", e); fails++; 1000L }
+            if (fails >= 15) { pause("error", "השליחה לאתר נכשלה שוב ושוב. בדקו את האינטרנט במשקפת"); return }
+            if (System.currentTimeMillis() - startedAt > MAX_MS) { pause("stopped", "הצפייה נעצרה אחרי 20 דקות. אפשר להתחיל שוב"); return }
+            if (next > 0) h?.postDelayed(this, next) else if (!paused) pause("stopped", null)
+        }
+    }
+
+    /** השהיה: מנתקים את המסך הווירטואלי מהצילום (לא מצלמים ולא שולחים), אבל שומרים את האישור לצפייה הבאה */
+    private fun pause(state: String?, err: String?) {
+        paused = true
+        h?.removeCallbacks(loop)
+        try { vd?.setSurface(null) } catch (_: Exception) {}
+        Log.i(TAG, "cast paused ${state ?: ""} ${err ?: ""}")
+        if (state != null) FgReporter.castState(state, err)
+    }
+
+    /** המורה ביקש שוב לצפות: ממשיכים מיד, בלי חלון אישור במשקפת */
+    private fun resume() {
+        if (!paused || stopping) return
+        try { vd?.setSurface(reader?.surface) } catch (e: Exception) { stopAll("error", "לא הצלחתי לחזור לצלם: ${e.message ?: ""}"); return }
+        paused = false; fails = 0; startedAt = System.currentTimeMillis()
+        Log.i(TAG, "cast resumed")
+        h?.postDelayed(loop, 300L)
     }
 
     /** תמונה אחת: מצלם, מקטין, שולח. מחזיר בעוד כמה מילישניות לצלם שוב (0 = לעצור) */
@@ -111,18 +142,18 @@ class CastService : Service() {
                 if (l > maxLum) maxLum = l; x += sx }
             y += sy }
         val out = ByteArrayOutputStream()
-        bmp.compress(Bitmap.CompressFormat.JPEG, 55, out)
+        bmp.compress(Bitmap.CompressFormat.JPEG, 60, out)
         val b64 = Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP)
         val keep = FgReporter.castFrame(b64, bmp.width, bmp.height, maxLum < 14)
         if (keep == null) { fails++; return 1000L }
         fails = 0
-        if (!keep) { stopAll("stopped", null); return 0L }
+        if (!keep) return 0L // המורה סגר את הצפייה: הלולאה משהה
         return 330L
     }
 
     private fun stopAll(state: String, err: String?) {
         if (stopping) return
-        stopping = true; running = false; askingSince = 0L
+        stopping = true; running = false; paused = false; askingSince = 0L
         Log.i(TAG, "cast stop: $state ${err ?: ""}")
         try { vd?.release() } catch (_: Exception) {}
         try { reader?.close() } catch (_: Exception) {}

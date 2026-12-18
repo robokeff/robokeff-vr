@@ -69,6 +69,7 @@ object FgReporter {
 
     // ---------- שיתוף מסך (בדיקה) ----------
     private var castLoop = false
+    @Volatile private var preAsked = false
     /** בודק כל 4 שניות אם מורה או מנהל רוצים לצפות, ואם כן מבקש אישור במשקפת */
     private fun startCastLoop(ctx: Context) {
         if (castLoop) return; castLoop = true
@@ -76,13 +77,28 @@ object FgReporter {
             override fun run() {
                 try {
                     val now = System.currentTimeMillis()
+                    // 18.12: אף אחד לא ענה תוך דקה: סוגרים את החלון לבד כדי שלא יסתיר את הלחצנים ב-VR
                     if (CastService.askingSince > 0 && now - CastService.askingSince > 60_000L) {
-                        CastService.askingSince = 0L; castState("error", "אף אחד לא אישר במשקפת את שיתוף המסך תוך דקה")
+                        val wasPre = CastService.askingPre
+                        CastService.askingSince = 0L; CastService.askingPre = false
+                        CastPermissionActivity.current?.closeAsk()
+                        if (!wasPre) castState("error", "אף אחד לא אישר במשקפת את שיתוף המסך תוך דקה. החלון נסגר לבד")
                     }
-                    if (!CastService.running && CastService.askingSince == 0L && castWanted()) {
-                        CastService.askingSince = now
-                        castState("asked", null)
-                        ctx.startActivity(Intent(ctx, CastPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                    val wanted = if (token.isBlank()) false else castWanted()
+                    if (CastService.running) {
+                        // יש אישור מההפעלה: ממשיכים בלי לשאול שוב
+                        if (CastService.paused && wanted) ctx.startService(Intent(ctx, CastService::class.java).setAction("resume"))
+                    } else if (CastService.askingSince == 0L && token.isNotBlank() && (wanted || !preAsked)) {
+                        // פעם אחת בכל הפעלה של VRKeff מבקשים אישור מראש, לפני שנכנסים ללובי
+                        val pre = !wanted
+                        preAsked = true
+                        CastService.askingSince = now; CastService.askingPre = pre
+                        if (!pre) castState("asked", null)
+                        ctx.startActivity(Intent(ctx, CastPermissionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK).putExtra("pre", pre))
+                    } else if (CastService.askingSince > 0 && !CastService.askingPre && !wanted) {
+                        // המורה סגר את הצפייה בזמן שהחלון עוד פתוח: סוגרים אותו
+                        CastService.askingSince = 0L
+                        CastPermissionActivity.current?.closeAsk()
                     }
                 } catch (e: Exception) { Log.w(TAG, "cast loop", e) }
                 h?.postDelayed(this, 4_000L)
