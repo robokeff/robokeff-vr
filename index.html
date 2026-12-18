@@ -928,6 +928,7 @@ function makeDemoApi(){
     async teacherRemote(){ return 'demo'; },
     async castWant(){ throw new Error('צפייה במסך לא זמינה במצב הדגמה'); },
     async castGet(){ return null; },
+    async castSay(){},
     async remoteCast(){ throw new Error('צפייה במסך לא זמינה במצב הדגמה'); },
     async remoteSend(t, ids, type, payload = {}){ db.load(); ids.forEach(id => S().commands.push({id: ++S().seq, device_id: id, type, payload, created_at: nowISO(), acked_at: null})); db.save(); return ids.length; },
     async checkEmbed(url){ return isKnownBlocker(url) ? {embeddable: false, reason: 'ידוע שהאתר חוסם הטמעה'} : null; },
@@ -1097,7 +1098,9 @@ async function makeSupabaseApi(){
     // watching a headset's screen (VRKeff streams it while want = true)
     castWant: (id, on) => q(sb.from('vr_cast').upsert(on ? {device_id: id, want: true, state: 'off', error: null, requested_at: new Date().toISOString(), updated_at: new Date().toISOString()}
                                                          : {device_id: id, want: false})),
-    castGet: id => q(sb.from('vr_cast').select('want, state, error, frame, w, h, black, frames, updated_at').eq('device_id', id).maybeSingle()),
+    castGet: id => q(sb.from('vr_cast').select('want, state, error, frame, w, h, black, frames, updated_at, say_url, say_at').eq('device_id', id).maybeSingle()),
+    // 18.12 (ברוך: "כן" לקריינות במחשב): המשקפת מדווחת איזו קריינות התחילה, והמחשב שצופה בה מנגן אותה
+    castSay: (token, url) => q(sb.rpc('vr_cast_say', {p_token: token, p_url: url})),
     remoteCast: (t, id, on = null) => q(sb.rpc('vr_remote_cast', {p_token: t, p_device: id, p_on: on})),
     async checkEmbed(url){ const {data, error} = await sb.functions.invoke('vr-check-embed', {body: {url}}); return error ? null : data; },
     subscribe(fn){ const t = setInterval(fn, 4000); return () => clearInterval(t); },
@@ -3252,7 +3255,7 @@ const RKX = {
   // מוזיקה ודיבור עוברים דרך מנוע הצליל (AudioContext) שנפתח בנגיעה הראשונה, כך שגם באייפון ובמשקפת הם מתנגנים
   bufs: new Map(),
   load(url){ if (!this.bufs.has(url)) this.bufs.set(url, fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })
-      .then(b => new Promise((res, rej) => this.ctx.decodeAudioData(b, res, rej))).catch(e => { this.bufs.delete(url); throw e; }));
+      .then(b => new Promise((res, rej) => this.ctx.decodeAudioData(b, res, rej))).then(buf => { try { buf.rkUrl = url; } catch {} return buf; }).catch(e => { this.bufs.delete(url); throw e; }));
     return this.bufs.get(url); },
   musLevel(){ return this.music && this.on ? (this.vo ? 0.1 : 0.3) : 0; },
   // 18.12 (ברוך: "המוזיקת רקע שסתם עובדת, תבטל אותה, זה מעצבן"): אין מוזיקת רקע אוטומטית. מנגנים רק כשהמשתמש מדליק בעצמו ({user:true})
@@ -3452,7 +3455,7 @@ const RKX = {
           try { src.connect(this.meter()); } catch {}
           this.vo = src; this.fadeMusic(300);
           src.onended = () => { if (this.vo === src) { this.vo = null; this.fadeMusic(900); } done(); };
-          src.start(0, lead); return;
+          src.start(0, lead); try { window.rkCastSay?.(buf.rkUrl); } catch {} return;
         } catch (e) { if (/no_key|503/.test(String(e?.message))) this.noKey = true; if (id !== this.sayId) return done(); }
       }
       // 18.12 (ברוך: "שיהיו קולות טובים"): רק קולות Google (Gemini), בלי הקול הרובוטי של הדפדפן במשקפת. הוא נשאר רק כשהקריינות בענן כבויה במכוון (voice='browser')
@@ -5579,6 +5582,7 @@ function registerWorldMove(){
         html += `<a-box class="clickable rk-nopoke rk-pkey" data-i="${i}" width="${W * 0.52}" height="0.03" depth="0.11" position="${x} 0.018 -0.055" color="#111827"></a-box>
           <a-entity position="${x} 0.0335 -0.02" rotation="-90 0 0" he-text="value:*${l}; width:${(W * 0.5).toFixed(3)}; height:.03; size:70; bg:#111827; color:#ffffff"></a-entity>`; });
       this.el.insertAdjacentHTML('beforeend', html); this.down = new Map(); this.v = new THREE.Vector3(); this.voices = new Map();
+      this.N = N; this.KC = ['#dc2626', '#ea580c', '#ca8a04', '#16a34a', '#0891b2', '#2563eb', '#7c3aed']; this.guide = -1; this.song = null; if (O >= 2) this.mkSongs(N * W);
       setTimeout(() => this.el.querySelectorAll('.rk-pkey').forEach(k => k.addEventListener('click', () => { this.noteOn(+k.dataset.i); setTimeout(() => this.noteOff(+k.dataset.i), 450); })), 0); },
     // צליל פסנתר: התקפה מיידית, דעיכה טבעית, ממשיך כל עוד הקליד לחוץ, ושחרור רך כשמרימים
     noteOn(i){ const k = this.keys[i]; if (!k) return; try { if (!RKX.init()) return; const c = RKX.ctx; if (c.state !== 'running') c.resume().catch(() => {});
@@ -5586,9 +5590,46 @@ function registerWorldMove(){
         out.gain.setValueAtTime(0.0001, t); out.gain.linearRampToValueAtTime(0.34, t + 0.004); out.gain.exponentialRampToValueAtTime(0.16, t + 0.35); out.gain.exponentialRampToValueAtTime(0.05, t + 4);
         lp.connect(out); out.connect(RKX.dest('fx', this.keyPos(k))); const os = [[1, 'triangle', 1], [2, 'sine', 0.35], [3, 'sine', 0.12], [4.02, 'sine', 0.05]].map(([m, type, g]) => { const o = c.createOscillator(), v = c.createGain(); o.type = type; o.frequency.value = k.f * m; v.gain.value = g; o.connect(v); v.connect(lp); o.start(t); return o; }); // rk-audio-ok: פסנתר דרך RKX.dest (ערוץ fx, מרחבי)
         this.voices.set(i, {out, os}); } catch {}
+      try { this.hit(i); } catch {}
       const el = this.el.querySelector(`.rk-pkey[data-i="${i}"]`); if (el) { el.object3D.position.y = (k.black ? 0.018 : 0) - 0.012; el.setAttribute('color', k.black ? '#2563eb' : '#60a5fa'); } },
     noteOff(i, rel = 0.35){ const v = this.voices.get(i); if (v) { this.voices.delete(i); try { const t = RKX.ctx.currentTime; v.out.gain.cancelScheduledValues(t); v.out.gain.setValueAtTime(Math.max(0.0001, v.out.gain.value), t); v.out.gain.exponentialRampToValueAtTime(0.0001, t + rel); v.os.forEach(o => o.stop(t + rel + 0.05)); } catch {} }
-      if (this.hov && [...this.down.values()].includes(i)) return; const k = this.keys[i], el = this.el.querySelector(`.rk-pkey[data-i="${i}"]`); if (el && k) { el.object3D.position.y = k.black ? 0.018 : 0; el.setAttribute('color', this.hov?.has(i) ? (k.black ? '#6d28d9' : '#fde68a') : k.col); } },
+      if (this.hov && [...this.down.values()].includes(i)) return; const k = this.keys[i], el = this.el.querySelector(`.rk-pkey[data-i="${i}"]`); if (el && k) { el.object3D.position.y = k.black ? 0.018 : 0; el.setAttribute('color', this.hov?.has(i) ? (k.black ? '#6d28d9' : '#fde68a') : this.base(i)); } },
+    // 18.12 (ברוך: "אני מתחיל לנגן, נפתח לי גלריית שירים פשוטים עם הצבעים, מי שלא יודע לנגן"): בנגינה הראשונה נפתחת גלריית שירים.
+    // בוחרים שיר, והקליד הבא נדלק בצבע של התו (כמו המדבקות הצבעוניות) עם חץ מעליו. לוחצים עליו, והשיר ממשיך לתו הבא. רק לחנים עממיים ישנים (נחלת הכלל), בלי מילים
+    base(i){ const k = this.keys[i]; return k && i === this.guide && !k.black ? this.KC[i % 7] : k ? k.col : '#f8fafc'; },
+    songs: [['⭐ כוכב קטן', [0,0,4,4,5,5,4, 3,3,2,2,1,1,0, 4,4,3,3,2,2,1, 4,4,3,3,2,2,1, 0,0,4,4,5,5,4, 3,3,2,2,1,1,0]],
+      ['🐑 מרי והכבשה', [2,1,0,1,2,2,2, 1,1,1, 2,4,4, 2,1,0,1,2,2,2, 2,1,1,2,1,0]],
+      ['👦 יונתן הקטן', [4,2,2,3,1,1, 0,1,2,3,4,4,4, 4,2,2,3,1,1, 0,2,4,4,0]],
+      ['🎶 שיר השמחה (בטהובן)', [2,2,3,4,4,3,2,1,0,0,1,2,2,1,1, 2,2,3,4,4,3,2,1,0,0,1,2,1,0,0]],
+      ['🔔 האח יעקב', [7,8,9,7, 7,8,9,7, 9,10,11, 9,10,11, 11,12,11,10,9,7, 11,12,11,10,9,7, 7,4,7, 7,4,7]],
+      ['🐄 בחווה של דוד משה', [4,4,4,1,2,2,1, 6,6,5,5,4]]],
+    mkSongs(w){ const g = this.gal = document.createElement('a-entity'); g.setAttribute('position', '0 0.43 -0.14'); g.setAttribute('visible', false); this.el.append(g);
+      const btn = (val, x, y, bw, bg, fn, size = 54) => { const b = document.createElement('a-entity'); b.classList.add('clickable'); b.setAttribute('position', `${x} ${y} 0`);
+        b.setAttribute('he-text', {value: val, width: bw, height: 0.07, size, bg, color: '#ffffff', border: '#fde047'}); b.addEventListener('click', e => { e.stopPropagation?.(); fn(); try { RKX.fx('select', b); } catch {} }); g.append(b); return b; };
+      btn('*🎵 בחרו שיר, והקלידים יראו לכם מה לנגן', 0, 0.2, 0.82, 'rgba(109,40,217,.96)', () => {}, 50);
+      this.songs.forEach(([name], j) => btn('*' + name, (j % 3 - 1) * 0.39, 0.1 - Math.floor(j / 3) * 0.085, 0.37, '#1e3a5f', () => this.startSong(j)));
+      btn('✕ נגינה חופשית', 0, -0.08, 0.3, 'rgba(15,23,42,.92)', () => this.showGal(false), 46);
+      // שורת השיר: שם, התקדמות, ועצירה
+      const bar = this.bar = document.createElement('a-entity'); bar.classList.add('clickable'); bar.setAttribute('position', '0 0.3 -0.14'); bar.setAttribute('visible', false);
+      bar.addEventListener('click', () => this.stopSong(true)); this.el.append(bar);
+      const open = this.songBtn = document.createElement('a-entity'); open.classList.add('clickable'); open.setAttribute('position', `${(w / 2 - 0.09).toFixed(3)} 0.2 -0.135`);
+      open.setAttribute('he-text', {value: '*🎵 שירים', width: 0.15, height: 0.06, size: 56, bg: '#6d28d9', color: '#fde047', border: '#fde047'});
+      open.addEventListener('click', () => this.showGal(!this.galOpen)); this.el.append(open);
+      const ar = this.arrow = document.createElement('a-cone'); ar.setAttribute('radius-bottom', 0.022); ar.setAttribute('radius-top', 0); ar.setAttribute('height', 0.05); ar.setAttribute('rotation', '180 0 0');
+      ar.setAttribute('material', 'shader:flat;color:#fde047'); ar.setAttribute('visible', false); this.el.append(ar); },
+    showGal(on){ this.galOpen = on; this.galShown = true; this.gal?.setAttribute('visible', on); this.gal?.querySelectorAll('.clickable').forEach(b => b.classList.toggle('clickable', true)); if (on) this.stopSong(false); },
+    startSong(j){ this.song = {j, at: 0}; this.showGal(false); this.galOpen = false; this.gal.setAttribute('visible', false); this.next(); },
+    stopSong(back){ const g = this.guide; this.song = null; this.guide = -1; if (g >= 0) this.paint0(g); this.arrow?.setAttribute('visible', false); this.bar?.setAttribute('visible', false); if (back) this.showGal(true); },
+    paint0(i){ const k = this.keys[i], el = this.el.querySelector(`.rk-pkey[data-i="${i}"]`); if (el && k) el.setAttribute('color', this.base(i)); },
+    next(){ const S = this.song; if (!S) return; const [name, notes] = this.songs[S.j], old = this.guide;
+      if (S.at >= notes.length) { this.guide = -1; if (old >= 0) this.paint0(old); this.arrow.setAttribute('visible', false);
+        this.bar.setAttribute('he-text', {value: '*🎉 כל הכבוד! ניגנתם את "' + name.replace(/^\S+ /, '') + '" · לחצו כאן לשיר אחר', width: 0.82, height: 0.075, size: 50, bg: 'rgba(22,163,74,.96)', color: '#ffffff', border: '#fde047'});
+        this.song = null; try { RKX.fx('win', this.el); } catch {} return; }
+      const i = notes[S.at]; this.guide = i; if (old >= 0 && old !== i) this.paint0(old); this.paint0(i);
+      const k = this.keys[i]; this.arrow.setAttribute('position', `${k.x} 0.075 0.02`); this.arrow.setAttribute('material', 'color', this.KC[i % 7]); this.arrow.setAttribute('visible', true);
+      this.bar.setAttribute('he-text', {value: '*' + name + '  ·  ' + S.at + '/' + notes.length + '  ·  ✕ עצירה', width: 0.7, height: 0.065, size: 50, bg: 'rgba(15,23,42,.95)', color: '#fde047', border: this.KC[i % 7]});
+      this.bar.setAttribute('visible', true); },
+    hit(i){ if (!this.song) { if (!this.galShown && this.gal) this.showGal(true); return; } if (i === this.guide) { this.song.at++; this.next(); } },
     keyPos(k){ return this.el.object3D.localToWorld(new THREE.Vector3(k.x, 0.02, -0.05)); },
     play(i){ this.noteOn(i); setTimeout(() => this.noteOff(i), 450); },
     remove(){ for (const i of [...this.voices.keys()]) this.noteOff(i, 0.05); },
@@ -5601,7 +5642,7 @@ function registerWorldMove(){
     // 3. הקליד שמתחת לאצבע נצבע בצהוב לפני הלחיצה, כדי לדעת מה עומדים לנגן. כל אצבע = קליד אחד, אצבע שכנה של אותה יד לא מפעילה קליד צמוד באותו רגע
     keyAt(p){ let w = -1; for (let i = 0; i < this.keys.length; i++) { const k = this.keys[i]; if (Math.abs(p.x - k.x) > k.hw || p.z < k.z0 - 0.005 || p.z > k.z1) continue; if (k.black) return i; if (w < 0) w = i; } return w; },
     paint(i){ const k = this.keys[i], el = this.el.querySelector(`.rk-pkey[data-i="${i}"]`); if (!el || !k) return; const pressed = [...this.down.values()].includes(i);
-      el.object3D.position.y = (k.black ? 0.018 : 0) - (pressed ? 0.012 : 0); el.setAttribute('color', pressed ? (k.black ? '#2563eb' : '#60a5fa') : this.hov.has(i) ? (k.black ? '#6d28d9' : '#fde68a') : k.col); },
+      el.object3D.position.y = (k.black ? 0.018 : 0) - (pressed ? 0.012 : 0); el.setAttribute('color', pressed ? (k.black ? '#2563eb' : '#60a5fa') : this.hov.has(i) ? (k.black ? '#6d28d9' : '#fde68a') : this.base(i)); },
     tick(){ let o = this.el.object3D; while (o) { if (!o.visible) return; o = o.parent; }
       const hands = document.querySelector('[rk-hands]')?.components?.['rk-hands']; if (!hands?.H) return;
       const P = this.el.object3D; P.updateMatrixWorld(); this.arm = this.arm || new Map(); this.lastHit = this.lastHit || {}; this.hov = this.hov || new Set(); const now = performance.now(), PAD = 0.008, live = new Set(), hov = new Set();
@@ -7733,23 +7774,33 @@ function castViewer(opts){
       <span class="muted" data-info style="flex:1;font-size:13px"></span>
       <button type="button" class="btn sm primary" data-full>⛶ מסך מלא</button>
       <button type="button" class="btn sm" data-fit></button>
+      <button type="button" class="btn sm" data-snd></button>
       <button type="button" class="btn sm" data-again>↻ לבקש שוב</button>
       <button type="button" class="btn sm danger" data-stop>⏹ עצירה</button>
       <button type="button" class="btn sm" data-x>סגור</button></div>
-    <p class="muted" style="font-size:13px;margin:8px 0 0">מסך מלא: הכפתור, לחיצה כפולה על התמונה, ו-Esc ליציאה. "מילוי המסך" מגדיל את התמונה על כל המסך וחותך את השוליים, "תמונה שלמה" מראה הכול. בפעם הראשונה מופיע במשקפת חלון "שיתוף מסך" ומאשרים אותו. השידור נעצר כשסוגרים את החלון הזה, ולבד אחרי 20 דקות. צריך את VRKeff עם שידור מסך. 🔇 הצפייה מעבירה רק תמונה, בלי קול: המשקפת שולחת את המסך שלה כתמונה אנכית כ-3 פעמים בשנייה. במסך מלא התמונה כולה במרכז, והצדדים מתמלאים בגרסה מטושטשת שלה.</p>`});
+    <p class="muted" style="font-size:13px;margin:8px 0 0">מסך מלא: הכפתור, לחיצה כפולה על התמונה, ו-Esc ליציאה. "מילוי המסך" מגדיל את התמונה על כל המסך וחותך את השוליים, "תמונה שלמה" מראה הכול. בפעם הראשונה מופיע במשקפת חלון "שיתוף מסך" ומאשרים אותו. השידור נעצר כשסוגרים את החלון הזה, ולבד אחרי 20 דקות. צריך את VRKeff עם שידור מסך. 🔊 הקריינות של המשקפת מושמעת גם כאן (בלי צלילי פסנתר, כדורים ורדיו). המשקפת שולחת את המסך שלה כתמונה רחבה כ-3 פעמים בשנייה. במסך מלא התמונה כולה במרכז, והצדדים מתמלאים בגרסה מטושטשת שלה.</p>`});
   const E = mm.el, img = E.querySelector('[data-img]'), bgImg = E.querySelector('[data-bgimg]'), big = E.querySelector('[data-big]'), msg = E.querySelector('[data-msg]'), info = E.querySelector('[data-info]');
   let since = Date.now(), lastAt = '', stopped = false, busy = false;
+  // 18.12: קריינות מסונכרנת. מנגנים רק קריינות שהתחילה אחרי שפתחו את החלון, וכיבוי נשמר בדפדפן
+  const openedAt = Date.now(); let sayAt = '', sayAudio = null, sndOn = true; try { sndOn = localStorage.getItem('rk_cast_snd') !== '0'; } catch {}
+  const sndBtn = E.querySelector('[data-snd]'), sndPaint = () => sndBtn.textContent = sndOn ? '🔊 קריינות במחשב' : '🔇 קריינות כבויה';
+  const sndStop = () => { if (sayAudio) { try { sayAudio.pause(); } catch {} sayAudio = null; } };
+  sndPaint(); sndBtn.onclick = () => { sndOn = !sndOn; try { localStorage.setItem('rk_cast_snd', sndOn ? '1' : '0'); } catch {} if (!sndOn) sndStop(); sndPaint(); };
+  const sayPlay = c => { if (!c.say_at || c.say_at === sayAt) return; sayAt = c.say_at; if (!sndOn || !c.say_url || !E.isConnected) return;
+    const t0 = new Date(c.say_at).getTime(); if (t0 < openedAt - 1000 || Date.now() - t0 > 20000) return; sndStop();
+    const a = new Audio(c.say_url); a.playbackRate = 1.22; sayAudio = a; a.play().catch(() => say('🔇 הדפדפן חסם את הקריינות. לוחצים פעם אחת על החלון והיא תתחיל.')); }; // rk-audio-ok: קריינות שהגיעה מהמשקפת, במחשב של המורה
   const say = (t, bad = false) => { msg.textContent = t; msg.style.display = t ? '' : 'none'; msg.style.color = bad ? '#fca5a5' : '#fff'; };
   const ask = async () => { since = Date.now(); stopped = false; lastAt = ''; say('שולח בקשה למשקפת…');
     try { await opts.want(true); } catch (e) { say('הבקשה לא נשלחה: ' + e.message, true); } };
   const tick = async () => {
-    if (!E.isConnected) { clearInterval(t); if (!stopped) opts.want(false).catch(() => {}); return; }
+    if (!E.isConnected) { clearInterval(t); sndStop(); if (!stopped) opts.want(false).catch(() => {}); return; }
     if (busy || document.hidden) return; busy = true;
     try {
       const c = await opts.get() || {};
       const age = c.updated_at ? (Date.now() - new Date(c.updated_at)) : Infinity;
+      sayPlay(c);
       if (c.frame && c.updated_at !== lastAt) { lastAt = c.updated_at; img.src = bgImg.src = c.frame.startsWith('data:') ? c.frame : 'data:image/jpeg;base64,' + c.frame; img.style.display = bgImg.style.display = ''; big.style.display = 'none'; }
-      info.textContent = c.w ? `${c.w}×${c.h}${c.h > c.w ? ' (תמונה אנכית מהמשקפת)' : ''}${c.frames ? ' · ' + c.frames + ' תמונות' : ''}` : '';
+      info.textContent = c.w ? `${c.w}×${c.h}${c.h > c.w ? ' (תמונה אנכית: במשקפת עוד הגרסה הישנה של VRKeff)' : ''}${c.frames ? ' · ' + c.frames + ' תמונות' : ''}` : '';
       const waited = (Date.now() - since) / 1000;
       if (stopped) say('השידור נעצר. לוחצים "לבקש שוב" כדי לצפות שוב.');
       else if (c.state === 'denied') say('במשקפת לחצו "ביטול" בחלון שיתוף המסך. לוחצים "לבקש שוב" ומאשרים במשקפת.', true);
@@ -8873,6 +8924,8 @@ async function startDevice(){
   if (URL_TOK&&!previewMode) { TS.set('rk_dev_token', URL_TOK); try { history.replaceState(null, '', location.pathname + '?mode=device'); } catch {} }
   const P = {token: TS.get('rk_dev_token'), current: null, content: [], device: null, school: null,
              locked: false, localUnlock: false, contentKey: '', taps: 0, tapT: 0, online: true};
+  // 18.12: קריינות לצפייה מהמחשב. השרת שומר רק כשמורה צופה במשקפת הזו (want), אחרת לא קורה כלום
+  window.rkCastSay = url => { if (!P.token || !url || api.demo) return; api.castSay(P.token, url).catch(() => {}); };
   /* ---- הגבלת זמן רצוף: סופרים זמן כשתוכן פתוח; בסוף הזמן הפסקה ---- */
   const BREAK_MS = 5 * 60e3;
   const T = (() => { try { return JSON.parse(sessionStorage.getItem('rk_session') || '{}'); } catch { return {}; } })();
